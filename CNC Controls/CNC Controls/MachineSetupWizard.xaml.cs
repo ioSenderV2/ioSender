@@ -3707,10 +3707,16 @@ namespace CNC.Controls
             btnCheckFwUpdate.IsEnabled = false;
             string currentSha = GrblInfo.DriverSha;
 
+            // Which CI builds this board: the RP23 flashes a .uf2 from the RP2040 driver repo over its
+            // own USB bootloader; everything else stamped with drv: is the Teensy 4.1 (.hex, HID loader).
+            bool rp23 = FirmwareUpdateManager.IsRP23Board;
+            string repo = rp23 ? FirmwareUpdateManager.RP23FirmwareRepo : FirmwareUpdateManager.FirmwareRepo;
+            string assetExt = rp23 ? ".uf2" : ".hex";
+
             System.Threading.ThreadPool.QueueUserWorkItem(_ =>
             {
                 string error;
-                var release = FirmwareUpdateManager.GetLatestRelease(out error);
+                var release = FirmwareUpdateManager.GetLatestRelease(repo, assetExt, out error);
 
                 Dispatcher.BeginInvoke((System.Action)(() =>
                 {
@@ -3741,7 +3747,7 @@ namespace CNC.Controls
                     string header = string.Format("Update available: {0} (you have {1}).", release.DriverSha, currentSha);
                     string changelog = string.IsNullOrEmpty(release.Changelog) ? "" : "\n\n" + release.Changelog;
 
-                    if (FirmwareUpdateManager.FindTeensyLoaderCli() == null)
+                    if (!rp23 && FirmwareUpdateManager.FindTeensyLoaderCli() == null)
                     {
                         AppDialogs.Show(owner, header + changelog + "\n\nteensy_loader_cli.exe not found - cannot flash automatically.",
                             "Check for updates", MessageBoxButton.OK, MessageBoxImage.Warning, id: "machinesetup.checkfwupdate.notoolcli");
@@ -3749,15 +3755,32 @@ namespace CNC.Controls
                     }
 
                     _pendingFwRelease = release;
-                    string prompt = header + changelog + string.Format(
-                        "\n\nFlashing disconnects ioSender. Windows can't auto-reboot the board into its " +
-                        "programming mode, so once it says \"Waiting for Teensy device...\" you must press " +
-                        "the RESET/PROGRAM button ON THE BOARD ITSELF within {0} seconds.", FlashWaitSeconds);
+                    string prompt;
+                    if (rp23)
+                    {
+                        // $UF2 reboots the board into its ROM bootloader, which is a USB mass-storage
+                        // device - so the flash itself always needs the USB cable on this PC, even
+                        // though the $UF2 command happily goes out over telnet (bench-verified: telnet
+                        // session + USB cable flashes fine).
+                        prompt = header + changelog +
+                            "\n\nFlashing disconnects ioSender: the board is rebooted into its UF2 " +
+                            "bootloader ($UF2), the new firmware is copied onto the USB drive that " +
+                            "appears, and the board restarts on the new build. No buttons to press.";
+                        if (Comms.com.StreamType != Comms.StreamType.Serial)
+                            prompt += "\n\nYou are connected over the NETWORK. The UF2 bootloader is " +
+                                "USB-only - this only works if the board's USB cable is plugged into " +
+                                "THIS PC. If it isn't, cancel and connect the cable first.";
+                    }
+                    else
+                        prompt = header + changelog + string.Format(
+                            "\n\nFlashing disconnects ioSender. Windows can't auto-reboot the board into its " +
+                            "programming mode, so once it says \"Waiting for Teensy device...\" you must press " +
+                            "the RESET/PROGRAM button ON THE BOARD ITSELF within {0} seconds.", FlashWaitSeconds);
                     var choice = AppDialogs.Show(owner, prompt, "Firmware update available",
                         MessageBoxButton.YesNo, MessageBoxImage.Question, MessageBoxResult.No,
                         id: "machinesetup.flashfirmware", yesText: "Flash Firmware", noText: "Cancel");
                     if (choice == MessageBoxResult.Yes)
-                        StartFlashFirmware(release);
+                        StartFlashFirmware(release, rp23);
                     else
                         _pendingFwRelease = null;
                 }));
@@ -3771,15 +3794,22 @@ namespace CNC.Controls
         // Flash Firmware confirmation prompt above.
         private const int FlashWaitSeconds = 180;
 
-        // Download the release's hex and flash it via the bundled teensy_loader_cli, once the user has
-        // already confirmed via the "Flash Firmware" choice in CheckFwUpdate_Click's dialog. Disconnects
-        // ioSender's own connection first (frees the port, though flashing itself only needs the board's
-        // HID bootloader interface) and does NOT reconnect afterward - the board reboots into the new
-        // firmware, so the user reconnects once it's back.
-        private void StartFlashFirmware(FirmwareUpdateManager.ReleaseInfo release)
+        // How long to wait for the RP23's UF2 bootloader drive to enumerate after $UF2 goes out. The
+        // reboot + USB re-enumeration takes a couple of seconds; a minute covers a slow hub plus the
+        // "oh, the cable isn't plugged in" scramble the confirm dialog warns network users about.
+        private const int Uf2WaitSeconds = 60;
+
+        // Download the release's firmware image and flash it, once the user has already confirmed via
+        // the "Flash Firmware" choice in CheckFwUpdate_Click's dialog. Teensy: close the connection and
+        // flash the .hex via the bundled teensy_loader_cli (user presses the board's button). RP23: send
+        // $UF2 over the live connection (the driver's Bootloader Entry command - the board reboots as a
+        // UF2 mass-storage drive), close, and copy the .uf2 onto the drive; the board auto-resets. Does
+        // NOT reconnect afterward - the board reboots into the new firmware, so the user reconnects once
+        // it's back.
+        private void StartFlashFirmware(FirmwareUpdateManager.ReleaseInfo release, bool rp23)
         {
-            string exe = FirmwareUpdateManager.FindTeensyLoaderCli();
-            if (exe == null)
+            string exe = null;
+            if (!rp23 && (exe = FirmwareUpdateManager.FindTeensyLoaderCli()) == null)
             {
                 // Defensive only - CheckFwUpdate_Click already gates the Flash Firmware choice on this.
                 AppDialogs.Show("teensy_loader_cli.exe was not found alongside ioSender - cannot flash automatically.",
@@ -3793,25 +3823,43 @@ namespace CNC.Controls
             System.Threading.ThreadPool.QueueUserWorkItem(_ =>
             {
                 string error;
-                byte[] bytes = FirmwareUpdateManager.DownloadHex(release.HexAssetUrl, out error);
+                byte[] bytes = FirmwareUpdateManager.DownloadAsset(release.AssetUrl, out error);
                 if (bytes == null)
                 {
                     SetFwFlashResult(false, "Download failed: " + error);
                     return;
                 }
 
-                string hexPath = System.IO.Path.Combine(System.IO.Path.GetTempPath(),
-                    "iosender-fw-" + release.DriverSha + ".hex");
-                try { System.IO.File.WriteAllBytes(hexPath, bytes); }
+                string imagePath = System.IO.Path.Combine(System.IO.Path.GetTempPath(),
+                    "iosender-fw-" + release.DriverSha + (rp23 ? ".uf2" : ".hex"));
+                try { System.IO.File.WriteAllBytes(imagePath, bytes); }
                 catch (Exception ex) { SetFwFlashResult(false, "Could not save the download: " + ex.Message); return; }
 
-                SetFwFlashStatus("Disconnecting...");
-                try { Comms.com.Close(); } catch { }
-                System.Threading.Thread.Sleep(500);   // let the port fully release before the loader opens it
-
-                SetFwFlashStatus("Waiting for you to press RESET/PROGRAM on the board (build " + release.DriverSha + ")...");
                 string log;
-                bool ok = FirmwareUpdateManager.FlashHex(exe, hexPath, FlashWaitSeconds, out log, out error);
+                bool ok;
+                if (rp23)
+                {
+                    // Bootloader entry goes out over the STILL-OPEN connection (works over USB serial
+                    // and telnet alike - registered .allow_blocking firmware-side, so it is accepted
+                    // even from an alarm state). The board drops the link as it reboots; close our end
+                    // right after rather than waiting for the dead link to say so.
+                    SetFwFlashStatus("Rebooting the board into its UF2 bootloader ($UF2)...");
+                    try { Comms.com.WriteCommand("$UF2"); } catch { }
+                    System.Threading.Thread.Sleep(1000);   // let the command leave before the close
+                    try { Comms.com.Close(); } catch { }
+
+                    SetFwFlashStatus("Waiting for the UF2 bootloader drive (build " + release.DriverSha + ")...");
+                    ok = FirmwareUpdateManager.FlashUf2(imagePath, Uf2WaitSeconds, out log, out error);
+                }
+                else
+                {
+                    SetFwFlashStatus("Disconnecting...");
+                    try { Comms.com.Close(); } catch { }
+                    System.Threading.Thread.Sleep(500);   // let the port fully release before the loader opens it
+
+                    SetFwFlashStatus("Waiting for you to press RESET/PROGRAM on the board (build " + release.DriverSha + ")...");
+                    ok = FirmwareUpdateManager.FlashHex(exe, imagePath, FlashWaitSeconds, out log, out error);
+                }
                 SetFwFlashResult(ok, ok
                     ? "Flashed build " + release.DriverSha + ". Reconnect once the board finishes rebooting."
                     : "Flash failed: " + error + (string.IsNullOrEmpty(log) ? "" : "\n" + log));
@@ -3864,6 +3912,7 @@ namespace CNC.Controls
             // Worth having in the copyable firmware block: it is what says whether a settings image on this
             // board matches the layout the running firmware expects.
             if (!string.IsNullOrEmpty(GrblInfo.NvsVersion)) sb.AppendLine("NVS layout:       " + GrblInfo.NvsVersion);
+            if (!string.IsNullOrEmpty(GrblInfo.Board)) sb.AppendLine("Board:            " + GrblInfo.Board);
             if (!string.IsNullOrEmpty(GrblInfo.Identity)) sb.AppendLine("Board / identity: " + GrblInfo.Identity);
             sb.AppendLine("Axes:             " + GrblInfo.NumAxes + (string.IsNullOrEmpty(axes) ? "" : " (" + axes + ")"));
             if (!string.IsNullOrEmpty(GrblInfo.Options)) sb.AppendLine("Options (OPT):    " + GrblInfo.Options);

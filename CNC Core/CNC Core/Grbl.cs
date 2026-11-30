@@ -920,6 +920,10 @@ namespace CNC.Core
         public static Action<string> HangDetectedHook { get; set; }
         private const string HangRestartPrefix = "[MSG:Restart after controller hang processing: ";
         public static string DriverSha { get; private set; } = string.Empty;
+        // $I's [BOARD:..] - the driver's board name (e.g. "T41U5XBB", "RP23U5XBB"). Selects the
+        // firmware-update path: the Teensy flashes over HID via teensy_loader_cli, the RP23 reboots
+        // into its UF2 mass-storage bootloader via $UF2. Empty when the controller doesn't report it.
+        public static string Board { get; private set; } = string.Empty;
         public static string Options { get; private set; } = string.Empty;
         public static string NewOptions { get; private set; } = string.Empty;
         // $I's [DRIVER:..] and [DRIVER VERSION:..]. Captured because nothing at connect could answer
@@ -1199,7 +1203,11 @@ namespace CNC.Core
             // would otherwise leave the PREVIOUS controller's values standing - and switching between
             // the real machine and the simulator inside one session is routine here, which is exactly
             // the case where a stale driver version is read as the truth about what is connected.
-            Driver = DriverVersion = NvsVersion = string.Empty;
+            Driver = DriverVersion = NvsVersion = Board = string.Empty;
+            // The build stamp gets the same treatment: a controller that doesn't emit [BUILD:...]
+            // must not inherit the previous controller's stamp, or the firmware-update button offers
+            // the wrong repo's builds against a board it can't flash.
+            BuildStamp = DriverRef = DriverSha = string.Empty;
 
             // Not Silent: the $I/$IE response is the controller's initial "who am I" reply at connect -
             // show it in the console rather than hiding it as boilerplate (was model.Silent = true; see
@@ -1731,6 +1739,11 @@ namespace CNC.Core
 
                     case "DRIVER":
                         Driver = valuepair[1];
+                        SystemInfo.Add(data);
+                        break;
+
+                    case "BOARD":
+                        Board = valuepair[1];
                         SystemInfo.Add(data);
                         break;
 
