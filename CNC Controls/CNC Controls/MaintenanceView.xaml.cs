@@ -379,26 +379,41 @@ namespace CNC.Controls
             var axes = GreaseAxes();
             int passes = (int)Math.Round(GreasePasses);
 
+            // ALL selected axes sweep TOGETHER - one diagonal leg moves every axis home-end to far-end
+            // simultaneously (they arrive together; a shorter-travel axis just moves slower), halving the
+            // runtime of the original one-axis-at-a-time version. F applies to the PATH, so the commanded
+            // feed is scaled up so the LONGEST-travel axis runs at the speed the operator set - the
+            // number in the box stays "how fast an axis sweeps", not "how fast the diagonal is". The
+            // controller still caps each axis at its own $11x maximum.
+            double pathLen = 0d, maxSpan = 0d;
+            var home = new double[axes.Count];
+            var far = new double[axes.Count];
+            for (int i = 0; i < axes.Count; i++)
+            {
+                home[i] = GrblInfo.ReachableLimit(axes[i], true);
+                far[i] = GrblInfo.ReachableLimit(axes[i], false);
+                double span = Math.Abs(far[i] - home[i]);
+                pathLen += span * span;
+                maxSpan = Math.Max(maxSpan, span);
+            }
+            pathLen = Math.Sqrt(pathLen);
+            double feed = maxSpan > 0d ? GreaseFeed * pathLen / maxSpan : GreaseFeed;
+
+            string letters = string.Join(" ", axes.Select(a => GrblInfo.AxisIndexToLetter(a)));
+            string homeWords = string.Join(" ", axes.Select((a, i) => GrblInfo.AxisIndexToLetter(a) + F(home[i])));
+            string farWords = string.Join(" ", axes.Select((a, i) => GrblInfo.AxisIndexToLetter(a) + F(far[i])));
+
             MacroProcessor.EmitProgramHeader(lines.Add, "connected, homed, noalarm",
                 "(ioSender maintenance - grease spread run)",
-                string.Format("({0} - {1} round trips per axis at F{2}, full travel, machine coordinates)",
-                              string.Join(" ", axes.Select(a => GrblInfo.AxisIndexToLetter(a))), passes, Feed(GreaseFeed)));
+                string.Format("({0} together - {1} round trips, full travel, machine coordinates)", letters, passes),
+                string.Format("(F{0} along the path = F{1} on the longest axis)", Feed(feed), Feed(GreaseFeed)));
             MacroProcessor.EmitModalDefaults(lines.Add);
 
-            foreach (int axis in axes)
+            lines.Add("G53 G0 " + homeWords);
+            for (int pass = 1; pass <= passes; pass++)
             {
-                string letter = GrblInfo.AxisIndexToLetter(axis);
-                // Sweep home-end -> far-end so the positioning move to the start is the short one.
-                double home = GrblInfo.ReachableLimit(axis, true);
-                double far = GrblInfo.ReachableLimit(axis, false);
-
-                lines.Add(string.Format("({0} axis - {1} to {2})", letter, F(home), F(far)));
-                lines.Add(string.Format("G53 G0 {0}{1}", letter, F(home)));
-                for (int pass = 1; pass <= passes; pass++)
-                {
-                    lines.Add(string.Format("G53 G1 {0}{1} F{2}", letter, F(far), Feed(GreaseFeed)));
-                    lines.Add(string.Format("G53 G1 {0}{1}", letter, F(home)));
-                }
+                lines.Add(string.Format("G53 G1 {0} F{1}", farWords, Feed(feed)));
+                lines.Add("G53 G1 " + homeWords);
             }
 
             lines.Add("M30");   // the line before this is motion - see MacroProcessor.EmitProgramFooter's ordering note

@@ -35,7 +35,7 @@
                         </StackPanel>
                         <local:NumericField x:Uid="fld_mxgreasefeed" Label="Speed:" ColonAt="120" Format="#####0" Unit="mm/min"
                             Value="{Binding GreaseFeed, RelativeSource={RelativeSource AncestorType={x:Type UserControl}}, Mode=TwoWay}"
-                            ToolTip="Feed rate for every pass. The controller still caps it at each axis' own maximum rate."/>
+                            ToolTip="Sweep speed of the longest axis. All selected axes run together and the feed is scaled so the longest one moves at this rate. The controller still caps each axis at its own maximum rate."/>
                         <local:NumericField x:Uid="fld_mxgreasepasses" Label="Passes:" ColonAt="120" Format="##0" Unit=""
                             Value="{Binding GreasePasses, RelativeSource={RelativeSource AncestorType={x:Type UserControl}}, Mode=TwoWay}"
                             ToolTip="Full round trips (there and back) per axis."/>
@@ -66,7 +66,7 @@
         <StackPanel Grid.Column="2" Margin="8,5,5,5">
             <TextBlock x:Uid="hlp_mxHdr" Text="About maintenance runs" FontWeight="SemiBold" Margin="0,0,0,2"/>
             <TextBlock x:Uid="hlp_mxBody" TextWrapping="Wrap"
-                       Text="Pre-canned motion programs for looking after the machine. Both run in machine coordinates over the full travel the controller reports, so the machine must be homed; no work offset is used or changed, and nothing touches Z unless you include it.&#10;&#10;Spread grease: apply grease to the ball screws and bearing blocks first, then run this - each selected axis sweeps its full travel back and forth to spread it.&#10;&#10;Stress test: squares centred on the table, growing by 50 mm per pass and speeding up from the start speed, finishing with two laps of the full envelope at the top speed. Watch and listen for lost steps, resonance or stalls; re-check accuracy afterwards.&#10;&#10;Generate loads the program into the Job tab so you can inspect it; Cycle Start runs it, and Feed Hold works as in any job."/>
+                       Text="Pre-canned motion programs for looking after the machine. Both run in machine coordinates over the full travel the controller reports, so the machine must be homed; no work offset is used or changed, and nothing touches Z unless you include it.&#10;&#10;Spread grease: apply grease to the ball screws and bearing blocks first, then run this - all selected axes sweep their full travel back and forth together to spread it.&#10;&#10;Stress test: squares centred on the table, growing by 50 mm per pass and speeding up from the start speed, finishing with two laps of the full envelope at the top speed. Watch and listen for lost steps, resonance or stalls; re-check accuracy afterwards.&#10;&#10;Generate loads the program into the Job tab so you can inspect it; Cycle Start runs it, and Feed Hold works as in any job."/>
         </StackPanel>
     </Grid>
 </local:ConfigPanel>
