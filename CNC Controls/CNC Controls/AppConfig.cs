@@ -1037,6 +1037,10 @@ namespace CNC.Controls
             // (unlike StepperCalProbe's) for a profile that predates section folding.
             RegisterFolded<ScratchParams>("StepperCalScratch",
                 () => StepperCalibrationScratchWizard.SectionConfig, v => StepperCalibrationScratchWizard.SectionConfig = v, "StepperCalScratch.xml");
+            // Maintenance runs (grease spread / stress test), Calibration's fifth tab (2026-12-01). New
+            // section - "Maintenance.xml" never existed as a standalone file, so ImportLegacy is a no-op.
+            RegisterFolded<MaintenanceParams>("Maintenance",
+                () => MaintenanceView.SectionConfig, v => MaintenanceView.SectionConfig = v, "Maintenance.xml");
             // Shared by both StartJobView instances now - the real Start Job tab and Odd Jobs' "Setup" sub-tab
             // (job-flow unification, 2026-07-31 - see StartJobConfig's own comment). Used to be two
             // independent sections; the second ("OddJobsSetup") is retired outright, no migration - Setup was

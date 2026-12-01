@@ -322,6 +322,9 @@
       <DependentUpon>MacroEditor.xaml</DependentUpon>
     </Compile>
     <Compile Include="MacroProcessor.cs" />
+    <Compile Include="MaintenanceView.xaml.cs">
+      <DependentUpon>MaintenanceView.xaml</DependentUpon>
+    </Compile>
     <Compile Include="MacroManagerDialog.xaml.cs">
       <DependentUpon>MacroManagerDialog.xaml</DependentUpon>
     </Compile>
@@ -891,6 +894,10 @@
       <Generator>MSBuild:Compile</Generator>
     </Page>
     <Page Include="StepperCalibrationProbeWizard.xaml">
+      <SubType>Designer</SubType>
+      <Generator>MSBuild:Compile</Generator>
+    </Page>
+    <Page Include="MaintenanceView.xaml">
       <SubType>Designer</SubType>
       <Generator>MSBuild:Compile</Generator>
     </Page>

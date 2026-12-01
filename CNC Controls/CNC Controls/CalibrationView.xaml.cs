@@ -108,6 +108,8 @@ namespace CNC.Controls
                 calSquarenessWizard.Activate(activate);
             else if (tab == tabCalSquarenessProbe)
                 calSquarenessProbeWizard.Activate(activate);
+            else if (tab == tabCalMaintenance)
+                calMaintenanceView.Activate(activate);
         }
 
         // Switching wizards: deactivate the outgoing one, activate the incoming one. Activating is deferred
@@ -129,6 +131,8 @@ namespace CNC.Controls
                     calSquarenessWizard.Activate(false);
                 else if (removed == tabCalSquarenessProbe)
                     calSquarenessProbeWizard.Activate(false);
+                else if (removed == tabCalMaintenance)
+                    calMaintenanceView.Activate(false);
             }
 
             Dispatcher.BeginInvoke((System.Action)(() => ActivateSelectedChild(true)),

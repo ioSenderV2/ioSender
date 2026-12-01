@@ -37,5 +37,9 @@
             <TabItem.Header><TextBlock x:Uid="cal_squareness" Text="Squareness (pins)"/></TabItem.Header>
             <local:AutoSquareWizard x:Name="calSquarenessWizard"/>
         </TabItem>
+        <TabItem x:Uid="tabcal_maintenance" x:Name="tabCalMaintenance" ToolTip="Pre-canned maintenance runs: spread fresh grease over each axis' full travel, or stress-test the machine with growing squares at rising speed.">
+            <TabItem.Header><TextBlock x:Uid="cal_maintenance" Text="Maintenance"/></TabItem.Header>
+            <local:MaintenanceView x:Name="calMaintenanceView"/>
+        </TabItem>
     </local:StretchTabControl>
 </UserControl>
