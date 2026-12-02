@@ -3713,10 +3713,18 @@ namespace CNC.Controls
             string repo = rp23 ? FirmwareUpdateManager.RP23FirmwareRepo : FirmwareUpdateManager.FirmwareRepo;
             string assetExt = rp23 ? ".uf2" : ".hex";
 
+            // On the dev machine (ioSender itself a dev build) the RP23's update source is the local
+            // repo's own build output, not GitHub: a fresh ninja build IS the update there. Falls back
+            // to the releases path when the file doesn't exist on this machine.
+            bool localCheck = rp23 && FirmwareUpdateManager.IsDevHost
+                              && System.IO.File.Exists(FirmwareUpdateManager.RP23LocalUf2Path);
+
             System.Threading.ThreadPool.QueueUserWorkItem(_ =>
             {
                 string error;
-                var release = FirmwareUpdateManager.GetLatestRelease(repo, assetExt, out error);
+                var release = localCheck
+                    ? FirmwareUpdateManager.GetLocalUf2Info(FirmwareUpdateManager.RP23LocalUf2Path, out error)
+                    : FirmwareUpdateManager.GetLatestRelease(repo, assetExt, out error);
 
                 Dispatcher.BeginInvoke((System.Action)(() =>
                 {
@@ -3739,12 +3747,17 @@ namespace CNC.Controls
 
                     if (string.Equals(release.DriverSha, currentSha, StringComparison.OrdinalIgnoreCase))
                     {
-                        AppDialogs.Show(owner, "Up to date (build " + currentSha + ").", "Check for updates",
+                        AppDialogs.Show(owner,
+                            localCheck ? "Up to date with the local build (" + currentSha + ")."
+                                       : "Up to date (build " + currentSha + ").",
+                            "Check for updates",
                             MessageBoxButton.OK, MessageBoxImage.Information, id: "machinesetup.checkfwupdate.uptodate");
                         return;
                     }
 
-                    string header = string.Format("Update available: {0} (you have {1}).", release.DriverSha, currentSha);
+                    string header = localCheck
+                        ? string.Format("Local build {0} available (you have {1}).", release.DriverSha, currentSha)
+                        : string.Format("Update available: {0} (you have {1}).", release.DriverSha, currentSha);
                     string changelog = string.IsNullOrEmpty(release.Changelog) ? "" : "\n\n" + release.Changelog;
 
                     if (!rp23 && FirmwareUpdateManager.FindTeensyLoaderCli() == null)
@@ -3818,22 +3831,31 @@ namespace CNC.Controls
             }
 
             btnCheckFwUpdate.IsEnabled = false;
-            SetFwFlashStatus("Downloading firmware...");
+            SetFwFlashStatus(release.LocalFile ? "Flashing the local build..." : "Downloading firmware...");
 
             System.Threading.ThreadPool.QueueUserWorkItem(_ =>
             {
                 string error;
-                byte[] bytes = FirmwareUpdateManager.DownloadAsset(release.AssetUrl, out error);
-                if (bytes == null)
+                string imagePath;
+                if (release.LocalFile)
                 {
-                    SetFwFlashResult(false, "Download failed: " + error);
-                    return;
+                    // A dev machine's own build output - flash it where it lies, nothing to download.
+                    imagePath = release.AssetUrl;
                 }
+                else
+                {
+                    byte[] bytes = FirmwareUpdateManager.DownloadAsset(release.AssetUrl, out error);
+                    if (bytes == null)
+                    {
+                        SetFwFlashResult(false, "Download failed: " + error);
+                        return;
+                    }
 
-                string imagePath = System.IO.Path.Combine(System.IO.Path.GetTempPath(),
-                    "iosender-fw-" + release.DriverSha + (rp23 ? ".uf2" : ".hex"));
-                try { System.IO.File.WriteAllBytes(imagePath, bytes); }
-                catch (Exception ex) { SetFwFlashResult(false, "Could not save the download: " + ex.Message); return; }
+                    imagePath = System.IO.Path.Combine(System.IO.Path.GetTempPath(),
+                        "iosender-fw-" + release.DriverSha + (rp23 ? ".uf2" : ".hex"));
+                    try { System.IO.File.WriteAllBytes(imagePath, bytes); }
+                    catch (Exception ex) { SetFwFlashResult(false, "Could not save the download: " + ex.Message); return; }
+                }
 
                 string log;
                 bool ok;

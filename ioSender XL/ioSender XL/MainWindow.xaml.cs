@@ -168,6 +168,11 @@ namespace GCode_Sender
             // same pattern as CameraConfig.DeviceEnumerator below.
             SimulatorManager.SwitchToSimulatorForRun = SwitchToSimulatorForRun;
             SimulatorManager.RestoreConnectionAfterSimulate = RestoreConnectionAfterSimulate;
+
+            // Firmware update check: a dev-build ioSender (BuildInfo.Version == "dev", the same
+            // predicate CheckForUpdatesDevBuild keys on) prefers the LOCAL firmware repo's fresh
+            // .uf2 over GitHub releases - CNC Controls can't see BuildInfo, so hand the fact over.
+            FirmwareUpdateManager.IsDevHost = BuildInfo.Version == "dev";
 //            GCodeViewer = viewer;
             Title = string.Format(Title, Version);
             BaseWindowTitle = Title;

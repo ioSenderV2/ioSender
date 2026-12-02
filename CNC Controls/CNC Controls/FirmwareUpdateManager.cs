@@ -32,6 +32,18 @@ namespace CNC.Controls
             get { return CNC.Core.GrblInfo.Board.IndexOf("RP23U5XBB", StringComparison.OrdinalIgnoreCase) >= 0; }
         }
 
+        // True when this ioSender is a local dev build (BuildInfo.Version == "dev" - set from
+        // MainWindow, which owns BuildInfo). A dev build checks the LOCAL firmware repo's build
+        // output for the RP23 instead of GitHub releases: on the dev machine the fresh build IS the
+        // update, same reasoning as the app's own CheckForUpdatesDevBuild. An installed release
+        // binary keeps the GitHub releases path.
+        public static bool IsDevHost { get; set; }
+
+        // Where the dev machine's RP2040 driver repo drops its build. Solo-user constant, same
+        // spirit as the repo names above; when the file doesn't exist the check falls back to
+        // GitHub releases, so this costs nothing on a machine without the repo.
+        public const string RP23LocalUf2Path = @"C:\github\RP2040\build\grblHAL.uf2";
+
         public class ReleaseInfo
         {
             // "<branch>@<short-sha>" parsed from the release body, e.g. "srw/local-build-config@abc1234" -
@@ -45,6 +57,64 @@ namespace CNC.Controls
             // an older release published before that step existed, or a first-ever release with nothing
             // to diff against.
             public string Changelog;
+            // AssetUrl is a local file path (a dev machine's own build output), not a download URL -
+            // flashing uses it directly, no download. See GetLocalUf2Info.
+            public bool LocalFile;
+        }
+
+        // Inspect a locally built .uf2 and pull its drv:<branch>@<sha> build stamp out of the image,
+        // so a dev build of ioSender can compare the repo's fresh firmware against the board without
+        // any GitHub release existing. The stamp is the same string the firmware prints in $I's
+        // [BUILD:...] line (gen_build_stamp.cmake bakes it into the binary), so it is IN the image -
+        // but a UF2 is 512-byte blocks each carrying its payload length, and a string can straddle
+        // two blocks' payloads, so the blocks are reassembled into the flat image before searching
+        // rather than scanning the container bytes raw.
+        public static ReleaseInfo GetLocalUf2Info(string path, out string error)
+        {
+            error = null;
+            try
+            {
+                byte[] raw = System.IO.File.ReadAllBytes(path);
+                var img = new System.IO.MemoryStream();
+                for (int off = 0; off + 512 <= raw.Length; off += 512)
+                {
+                    if (BitConverter.ToUInt32(raw, off) != 0x0A324655u        // "UF2\n"
+                     || BitConverter.ToUInt32(raw, off + 4) != 0x9E5D5157u)
+                        continue;
+                    int payload = BitConverter.ToInt32(raw, off + 16);
+                    if (payload < 1 || payload > 476)
+                        continue;
+                    img.Write(raw, off + 32, payload);
+                }
+                if (img.Length == 0)
+                {
+                    error = System.IO.Path.GetFileName(path) + " has no valid UF2 blocks - not a UF2 image.";
+                    return null;
+                }
+
+                // Lossy ASCII view is fine: the stamp is plain ASCII, and the regex's \S tokens stop
+                // at the real space that follows the sha in the image's "...drv:x@sha grbl:..." text.
+                string text = System.Text.Encoding.ASCII.GetString(img.ToArray());
+                var m = DriverRefPattern.Match(text);
+                if (!m.Success)
+                {
+                    error = "no drv: build stamp found inside " + System.IO.Path.GetFileName(path) +
+                            " - built before the build-stamp generator existed?";
+                    return null;
+                }
+
+                return new ReleaseInfo
+                {
+                    DriverRef = m.Groups["ref"].Value,
+                    DriverSha = m.Groups["sha"].Value,
+                    AssetUrl = path,
+                    AssetName = System.IO.Path.GetFileName(path),
+                    Changelog = "Local build output, written " +
+                                System.IO.File.GetLastWriteTime(path).ToString("yyyy-MM-dd HH:mm") + ".",
+                    LocalFile = true
+                };
+            }
+            catch (Exception ex) { error = ex.Message; return null; }
         }
 
         // Query the latest published release of the given repo (public, no token) and parse out its
