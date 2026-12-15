@@ -44,12 +44,15 @@ namespace CNC.Controls
         None = 0,
         Base,
         StepperCalibrationProbe,
+        StepperCalibrationScratch,
         Trinamic,
         PidTuning,
         MachineSetup,
         WorkOrder,
         AutoSquare,
-        Simulator
+        AutoSquareProbe,
+        Simulator,
+        Maintenance
     }
     interface IGrblConfigTab
     {

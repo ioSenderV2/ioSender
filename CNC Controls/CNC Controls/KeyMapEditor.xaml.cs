@@ -67,7 +67,7 @@ namespace CNC.Controls
             InitializeComponent();
 
             this.model = model;
-            keyboard = model.Keyboard;
+            keyboard = model.Keyboard as KeypressHandler;
             DataContext = this;
             groupStateConverter = Resources["GroupState"] as KeyMapGroupStateConverter;
 
@@ -86,13 +86,7 @@ namespace CNC.Controls
         public void Commit()
         {
             keyboard.ApplyJogBindings(rows.Where(r => r.IsJog).Select(r => r.Model));
-            keyboard.ApplyActionBindings(rows.Where(r => !r.IsJog && !r.IsConsole).Select(r => r.Model));
-
-            var console = rows.FirstOrDefault(r => r.IsConsole);
-            if (console != null)
-                AppConfig.Settings.Base.ConsoleShortcut = console.Model.Key == Key.None
-                    ? string.Empty
-                    : ShortcutKey.ToStorageString(console.Model.Key, console.Model.Modifiers);
+            keyboard.ApplyActionBindings(rows.Where(r => !r.IsJog).Select(r => r.Model));
 
             // Rebuild the saved tab-switch list from the bound rows only (unbound tabs are simply absent).
             AppConfig.Settings.Base.TabShortcuts = rows
@@ -108,9 +102,9 @@ namespace CNC.Controls
                 .Select(r => new TabShortcut { Id = r.Model.Method, Key = r.Model.Key == Key.None ? string.Empty : ShortcutKey.ToStorageString(r.Model.Key, r.Model.Modifiers) })
                 .ToList();
 
-            if (model.ControllerMapper != null)
+            if (GamepadInput.Mapper != null)
             {
-                var m = model.ControllerMapper;
+                var m = GamepadInput.Mapper;
                 foreach (var r in controllerRows)
                     m.SetAction(r.Button, r.Action);
 
@@ -130,7 +124,6 @@ namespace CNC.Controls
 
             keyboard.SaveMappings();   // persists into the App.config "KeyMap" section
             AppConfig.Settings.Save();
-            AppConfig.NotifyConsoleShortcutChanged();
             AppConfig.NotifyTabShortcutsChanged();
         }
 
@@ -149,13 +142,12 @@ namespace CNC.Controls
                 Add(new BindingRow(b, Label(b.Method)) { Description = Description(b.Method) });
             }
 
-            // The console toggle is just another program-level toggle - surface it alongside the rest.
-            var console = new KeypressHandler.KeyBinding { Method = "Console.Toggle", Context = "null", DefaultKey = Key.Escape };
-            ShortcutKey.TryParse(AppConfig.Settings.Base.ConsoleShortcut, out console.Key, out console.Modifiers);
-            Add(new BindingRow(console, "Toggle console window") { IsConsole = true, Description = "Show or hide the console window." });
+            // ("Toggle console window" was removed 2026-08-13. The run strip's MDI button is bindable now -
+            //  ActionKeyBinder "Program.Mdi", in this same Program group - which reaches the console without
+            //  needing a second store and a second dispatch path of its own. Esc still closes the console.)
 
             // Tab-switch shortcuts. Unbound by default (DefaultKey = None); persisted in Base.TabShortcuts and
-            // dispatched at the main-window level like the console toggle, so they fire regardless of focus.
+            // dispatched at the main-window level, so they fire regardless of focus.
             var saved = AppConfig.Settings.Base.TabShortcuts;
             foreach (var t in TabTargets)
             {
@@ -180,16 +172,138 @@ namespace CNC.Controls
                 Add(new BindingRow(b, z.Label) { IsZoomAction = true, ActionGroup = z.Group, Description = z.Description ?? z.Label });
             }
 
+            AddJogPresetRow();
+            AddCarveMouseRows();
+
             BuildGroupStates();
 
             var view = new ListCollectionView(rows);
             view.GroupDescriptions.Add(new PropertyGroupDescription(nameof(BindingRow.Category)));
             view.SortDescriptions.Add(new SortDescription(nameof(BindingRow.CategoryOrder), ListSortDirection.Ascending));
-            view.SortDescriptions.Add(new SortDescription(nameof(BindingRow.Label), ListSortDirection.Ascending));
+            view.SortDescriptions.Add(new SortDescription(nameof(BindingRow.SortKey), ListSortDirection.Ascending));
             grid.ItemsSource = view;
 
             UpdateJogPresetRadios();
             UpdateConflicts();
+        }
+
+        // ---- in-group choice rows -------------------------------------------------------------
+        // These used to be controls in the strip ABOVE the grid, where nobody found them ("they're
+        // buried in the middle of a bunch of text", 2026-12-15). Each now sits at the top of the
+        // group it governs, so picking a preset visibly rewrites the rows directly beneath it.
+
+        private const string JogPresetNumpad = "Numeric keypad";
+        private const string JogPresetTopRow = "Top-row numbers";
+        private const string ChoiceCustom = "Custom";
+
+        private BindingRow jogPresetRow;
+
+        private void AddJogPresetRow()
+        {
+            jogPresetRow = new BindingRow("Presets",
+                new List<string> { JogPresetNumpad, JogPresetTopRow, ChoiceCustom },
+                () =>
+                {
+                    var row = rows.FirstOrDefault(r => r.Model.Method == "JogBaseControl.JogStep0");
+                    Key k = row == null ? Key.None : row.Model.Key;
+                    return k >= Key.NumPad0 && k <= Key.NumPad9 ? JogPresetNumpad
+                         : k >= Key.D1 && k <= Key.D9 ? JogPresetTopRow
+                         : ChoiceCustom;
+                },
+                v =>
+                {
+                    if (v == ChoiceCustom)
+                        return;   // "Custom" is a readout, not a command - rebinding any row below produces it
+                    SetJogPreset(v == JogPresetTopRow);
+                    UpdateConflicts();
+                })
+            {
+                Description = "Set all the jog step/feed keys below at once: the numeric keypad layout, or top-row numbers for keyboards without a keypad. Rebinding any single key below shows as Custom.",
+                SortKey = "0|0"
+            };
+            jogPresetRow.Set("Jog speed & step", 1);
+            rows.Add(jogPresetRow);
+        }
+
+        // The 3D view's mouse gestures, assigned here like keys. Tokens ("Right", "Shift+Middle",
+        // "None") live in CarveViewConfig; rows show them as "Right drag" etc. CarveView re-applies
+        // the gestures through its own PropertyChanged subscription the moment one changes.
+        private static readonly string[] mouseTokens = { "Left", "Middle", "Right", "Shift+Left", "Shift+Middle", "Shift+Right", "Ctrl+Left", "Ctrl+Middle", "Ctrl+Right" };
+
+        private static string MouseDisplay(string token) { return token == "None" ? "None" : token + " drag"; }
+        private static string MouseToken(string display) { return display == "None" ? "None" : display.Substring(0, display.Length - " drag".Length); }
+
+        private static List<string> MouseChoices(bool withNone)
+        {
+            var list = new List<string>();
+            if (withNone)
+                list.Add("None");
+            foreach (var t in mouseTokens)
+                list.Add(MouseDisplay(t));
+            return list;
+        }
+
+        // Preset definitions: Classic is Helix's stock set (measured off the vendored DLL,
+        // 2026-12-15); Fusion 360 is the operator's muscle memory. Order: orbit, orbit2, pan, pan2, zoom.
+        private static readonly string[] presetClassic = { "Right", "None", "Shift+Right", "Middle", "Ctrl+Right" };
+        private static readonly string[] presetFusion = { "Right", "Shift+Middle", "Middle", "Shift+Right", "Ctrl+Right" };
+
+        private readonly List<BindingRow> carveMouseRows = new List<BindingRow>();
+
+        private void AddCarveMouseRows()
+        {
+            var cfg = AppConfig.Settings.CarveView;
+
+            Func<string[]> current = () => new[] { cfg.OrbitMouse, cfg.OrbitMouse2, cfg.PanMouse, cfg.PanMouse2, cfg.ZoomMouse };
+            Action<string[]> apply = p => { cfg.OrbitMouse = p[0]; cfg.OrbitMouse2 = p[1]; cfg.PanMouse = p[2]; cfg.PanMouse2 = p[3]; cfg.ZoomMouse = p[4]; };
+
+            var preset = new BindingRow("Presets",
+                new List<string> { "Classic", "Fusion 360", ChoiceCustom },
+                () => current().SequenceEqual(presetClassic) ? "Classic"
+                    : current().SequenceEqual(presetFusion) ? "Fusion 360"
+                    : ChoiceCustom,
+                v =>
+                {
+                    if (v == ChoiceCustom)
+                        return;
+                    apply(v == "Fusion 360" ? presetFusion : presetClassic);
+                    CNC.Core.DebugLog.Write("keymap", "carve mouse preset '" + v + "' applied: " + string.Join(",", current()));
+                    AppConfig.Settings.Save();
+                    foreach (var r in carveMouseRows)
+                        r.RefreshChoice();
+                })
+            {
+                Description = "Set all five mouse assignments below at once. Classic: right-drag orbits, middle or Shift+right pans. Fusion 360: middle pans, Shift+middle orbits, right-drag still orbits. Changing any row below shows as Custom.",
+                SortKey = "0|0"
+            };
+            preset.Set(ActionKeyBinder.CarveGroup, 9);
+            rows.Add(preset);
+
+            Action<string, string, int, Func<string>, Action<string>, bool> add = (label, desc, order, get, set, withNone) =>
+            {
+                var row = new BindingRow(label, MouseChoices(withNone),
+                    () => MouseDisplay(get()),
+                    v =>
+                    {
+                        set(MouseToken(v));
+                        AppConfig.Settings.Save();
+                        preset.RefreshChoice();
+                    })
+                {
+                    Description = desc,
+                    SortKey = "0|" + order
+                };
+                row.Set(ActionKeyBinder.CarveGroup, 9);
+                rows.Add(row);
+                carveMouseRows.Add(row);
+            };
+
+            carveMouseRows.Clear();
+            add("Orbit (mouse)", "Rotate the camera around the scene. The drag that orbits.", 1, () => cfg.OrbitMouse, v => cfg.OrbitMouse = v, false);
+            add("Orbit alternate (mouse)", "A second drag that also orbits - None to have just one.", 2, () => cfg.OrbitMouse2, v => cfg.OrbitMouse2 = v, true);
+            add("Pan (mouse)", "Slide the camera sideways. The drag that pans.", 3, () => cfg.PanMouse, v => cfg.PanMouse = v, false);
+            add("Pan alternate (mouse)", "A second drag that also pans - None to have just one.", 4, () => cfg.PanMouse2, v => cfg.PanMouse2 = v, true);
+            add("Zoom (mouse)", "A drag that zooms. The scroll wheel always zooms regardless.", 5, () => cfg.ZoomMouse, v => cfg.ZoomMouse = v, true);
         }
 
         private void Add(BindingRow row)
@@ -227,10 +341,33 @@ namespace CNC.Controls
             Key.LeftAlt, Key.RightAlt, Key.LWin, Key.RWin, Key.System, Key.None
         };
 
+        // Keys mean something else in here - see FindByShortcut - so nothing upstream may act on them.
+        // Set on the control's own Loaded/Unloaded, the same lifecycle the controller dispatch-pause uses,
+        // so it is raised exactly while this tab is actually on screen.
+        private void SuspendGlobalKeys(bool suspend)
+        {
+            GlobalKeys.Intercept = suspend ? (Func<KeyEventArgs, bool>)InterceptKey : null;
+        }
+
+        /// <summary>
+        /// Every key-down while this panel is up, routed from GlobalKeys because that is the only handler
+        /// that runs regardless of where focus happens to be (see GlobalKeys.Intercept). Returns true when
+        /// it used the key.
+        /// </summary>
+        private bool InterceptKey(KeyEventArgs e)
+        {
+            // Mid-capture: the editor's own PreviewKeyDown is waiting for exactly this key, and it can
+            // only get it if the event carries on tunnelling. Stand aside.
+            if (capturing != null)
+                return false;
+
+            return FindByShortcut(e);
+        }
+
         private void KeyMapEditor_PreviewKeyDown(object sender, KeyEventArgs e)
         {
             if (capturing == null)
-                return;
+                return;   // the find-by-shortcut route comes through GlobalKeys.Intercept, not here
 
             Key key = e.Key == Key.System ? e.SystemKey : e.Key;
             if (modifierKeys.Contains(key))
@@ -245,6 +382,92 @@ namespace CNC.Controls
             capturing = null;
 
             UpdateConflicts();
+        }
+
+        /// <summary>
+        /// Not capturing, and a key was pressed with the list focused: JUMP TO THE ROW that shortcut is
+        /// bound to, rather than running it.
+        ///
+        /// Two things this is for. A bindings list is the one place you want to ask "what does this key
+        /// already do?", and answering it by pressing the key is the obvious way - scrolling a grouped
+        /// list of a hundred rows hunting for a combo is not. And running the real thing from in here was
+        /// never anybody's intent: press a bound key while editing bindings and the machine started,
+        /// peeked, or ran a macro. Gamepad dispatch has been paused while this tab is visible since it was
+        /// written, for exactly that reason (see the class header); the keyboard never got the same care.
+        ///
+        /// WHAT IT DELIBERATELY DOES NOT TOUCH: any key that is not bound and carries no modifier. Tab,
+        /// the arrows, Enter, Space, Home/End, PageUp/Down are how this list is navigated without a mouse,
+        /// and on the jog tab the arrows and numpad ARE the bindings - so swallowing everything would make
+        /// the panel mouse-only and the jog tab unusable. Unbound bare keys therefore fall straight
+        /// through and behave exactly as they always did.
+        ///
+        /// An unbound combo that DOES carry a modifier (or is a function key) beeps: those are never
+        /// navigation, so saying "nothing is bound to that" costs nothing and answers the question.
+        /// </summary>
+        private bool FindByShortcut(KeyEventArgs e)
+        {
+            Key key = e.Key == Key.System ? e.SystemKey : e.Key;
+            if (modifierKeys.Contains(key))
+                return false;                 // a modifier on its own is not a shortcut yet
+
+            if (Keyboard.FocusedElement is System.Windows.Controls.Primitives.TextBoxBase)
+                return false;                 // typing in a field, not asking a question
+
+            ModifierKeys mods = Keyboard.Modifiers;
+
+            // Jog rows bind an unmodified key, so match them on the key alone - the same asymmetry the
+            // capture above applies when it stores one (Modifiers = None for a jog row).
+            var hit = rows.FirstOrDefault(r => r.Model.Key == key &&
+                                                (r.IsJog ? mods == ModifierKeys.None : r.Model.Modifiers == mods));
+
+            if (hit != null)
+            {
+                ShowRow(hit);
+                return true;
+            }
+
+            // Nothing bound. Only say so for something that could not possibly be navigation.
+            bool couldNotBeNavigation = mods != ModifierKeys.None || (key >= Key.F1 && key <= Key.F24);
+            if (couldNotBeNavigation)
+            {
+                try { System.Media.SystemSounds.Beep.Play(); } catch { }
+                return true;
+            }
+
+            return false;   // an unbound bare key: navigation, and none of our business
+        }
+
+        /// <summary>
+        /// Bring a row into view and select it, so the answer is visible at once.
+        ///
+        /// EXPANDING ITS GROUP IS THE WHOLE JOB. Groups default to collapsed here, and a row inside a
+        /// collapsed Expander is not realised - so ScrollIntoView finds nothing to scroll to and does
+        /// nothing at all, silently. The lookup worked from the first build; it just pointed at a row
+        /// nobody could see, and only looked broken because the operator had to open "Top Level Tabs" by
+        /// hand before the scroll had anywhere to land.
+        ///
+        /// Everything below the expand is therefore deferred to Loaded: expanding is a layout change, and
+        /// the rows it reveals do not exist until that pass has run.
+        /// </summary>
+        private void ShowRow(BindingRow row)
+        {
+            // The keyboard grid only - rows holds the keyboard bindings, and the Controller tab's entries
+            // are gamepad buttons, which no keypress can match anyway.
+            string group = row.Group?.Name;
+
+            foreach (var ex in FindVisualChildren<Expander>(grid))
+            {
+                string name = (ex.DataContext as CollectionViewGroup)?.Name as string;
+                if (name != null && name == group && !ex.IsExpanded)
+                    ex.IsExpanded = true;     // raises Group_Expanded, so the choice is remembered too
+            }
+
+            Dispatcher.BeginInvoke((System.Action)(() =>
+            {
+                grid.SelectedItem = row;
+                grid.ScrollIntoView(row);
+                grid.Focus();
+            }), System.Windows.Threading.DispatcherPriority.Loaded);
         }
 
         private void Binding_Click(object sender, RoutedEventArgs e)
@@ -292,7 +515,7 @@ namespace CNC.Controls
             foreach (var row in rows)
                 row.ResetToDefault();
 
-            if (model.ControllerMapper != null)
+            if (GamepadInput.Mapper != null)
                 foreach (var r in controllerRows)
                     r.Action = ControllerMapper.DefaultAction(r.Button);
 
@@ -342,34 +565,32 @@ namespace CNC.Controls
             UpdateConflicts();
         }
 
-        private bool suppressPreset = false;
-
-        // Reflect the current jog-preset bindings in the radio buttons without re-applying them.
-        private void UpdateJogPresetRadios()
+        // The choice dropdowns write their row IN CODE, like the key-capture button beside them: the
+        // TwoWay SelectedItem binding never wrote back from inside this grouped, read-only grid
+        // (traced 2026-12-15 - zero setter hits for a session of flipping). The property setter
+        // no-ops on an unchanged value, so the initial OneWay sync passing through here is harmless.
+        private void ChoiceCombo_SelectionChanged(object sender, System.Windows.Controls.SelectionChangedEventArgs e)
         {
-            if (rbNumpad == null || rbTopRow == null)
-                return;
-
-            var row = rows.FirstOrDefault(r => r.Model.Method == "JogBaseControl.JogStep0");
-            Key k = row == null ? Key.None : row.Model.Key;
-
-            suppressPreset = true;
-            rbNumpad.IsChecked = k >= Key.NumPad0 && k <= Key.NumPad9;
-            rbTopRow.IsChecked = k >= Key.D1 && k <= Key.D9;
-            suppressPreset = false;
+            var combo = sender as System.Windows.Controls.ComboBox;
+            var row = combo?.DataContext as BindingRow;
+            CNC.Core.DebugLog.Write("keymap", string.Format("combo changed: row='{0}' item='{1}'",
+                row?.Label ?? "(no row)", combo?.SelectedItem ?? "(null)"));
+            if (row != null && combo.SelectedItem is string choice)
+                row.SelectedChoice = choice;
         }
 
-        private void JogPreset_Checked(object sender, RoutedEventArgs e)
+        // The "Presets" rows are readouts of the rows under them, so any binding change may flip one
+        // to/from Custom - recomputed here, the one path every change funnels through.
+        private void UpdateJogPresetRadios()
         {
-            if (suppressPreset)
-                return;
-
-            SetJogPreset(rbTopRow.IsChecked == true);
-            UpdateConflicts();
+            jogPresetRow?.RefreshChoice();
+            foreach (var r in carveMouseRows)
+                r.RefreshChoice();
         }
 
         private void SetJogPreset(bool topRow)
         {
+            int applied = 0;
             foreach (var row in rows)
             {
                 Key key;
@@ -379,8 +600,10 @@ namespace CNC.Controls
                     row.Model.Key = key;
                     row.Model.Modifiers = mods;
                     row.Refresh();
+                    applied++;
                 }
             }
+            CNC.Core.DebugLog.Write("keymap", string.Format("SetJogPreset(topRow={0}): {1} rows rewritten", topRow, applied));
         }
 
         // The NumPad-bound jog actions and their top-row equivalents (for keyboards without a keypad).
@@ -416,19 +639,19 @@ namespace CNC.Controls
         {
             ActionItems = BuildActionItems();
 
-            if (model.Controller == null || model.ControllerMapper == null)
+            if (GamepadInput.Service == null || GamepadInput.Mapper == null)
             {
                 lblController.Text = "Controller support is not available.";
                 return;
             }
 
-            model.ControllerMapper.EnsureLoaded();   // show the saved map, not just defaults
+            GamepadInput.Mapper.EnsureLoaded();   // show the saved map, not just defaults
 
             foreach (var b in ControllerMapper.MappableButtons)
             {
                 var def = ControllerMapper.DefaultAction(b);
                 var choices = ActionItems.Select(a => a.Action == def ? new ActionItem(a.Action, "* " + a.Label, a.Description) : a).ToList();
-                controllerRows.Add(new ControllerRow(b, ButtonName(b), model.ControllerMapper.GetAction(b), choices));
+                controllerRows.Add(new ControllerRow(b, ButtonName(b), GamepadInput.Mapper.GetAction(b), choices));
             }
 
             gridController.ItemsSource = controllerRows;
@@ -438,7 +661,7 @@ namespace CNC.Controls
             UpdateRestoreDefaultsButton();
 
             // Analog jog settings
-            var m = model.ControllerMapper;
+            var m = GamepadInput.Mapper;
             chkAnalogEnabled.IsChecked = m.AnalogJogEnabled;
             txtDeadzone.Text = m.DeadzonePercent.ToString(System.Globalization.CultureInfo.InvariantCulture);
             txtFeedScale.Text = m.FeedScale.ToString("0.#", System.Globalization.CultureInfo.InvariantCulture);
@@ -453,42 +676,55 @@ namespace CNC.Controls
         // live controller status/poll events. Paired with _Unloaded; guarded so re-entry doesn't double-hook.
         private void KeyMapEditor_Loaded(object sender, RoutedEventArgs e)
         {
+            // FIRST, and above the early return below: without it a shortcut never reaches this control at
+            // all. GlobalKeys is a CLASS handler on Window.PreviewKeyDown, so it sees Ctrl+M before this
+            // editor does and switches tabs - which is exactly what happened.
+            SuspendGlobalKeys(true);
+
             // Re-sync every time the tab is shown so bindings made via a tab's right-click "Bind to Key" (which
             // write straight to Config.TabShortcuts) are reflected here, even though this editor is built once.
             SyncTabRows();
 
-            if (_controllerHooked || model.Controller == null || model.ControllerMapper == null)
+            // The choice rows may be stale against settings changed elsewhere (a preset load, the
+            // view-options dialog) - they are readouts, so recompute on every show.
+            UpdateJogPresetRadios();
+
+            if (_controllerHooked || GamepadInput.Service == null || GamepadInput.Mapper == null)
                 return;
 
             _controllerHooked = true;
-            model.ControllerMapper.Enabled = false;
+            GamepadInput.Mapper.Enabled = false;
             UpdateControllerStatus();
-            model.Controller.Connected += Controller_StatusChanged;
-            model.Controller.Disconnected += Controller_StatusChanged;
-            model.Controller.Polled += Controller_Polled;
+            GamepadInput.Service.Connected += Controller_StatusChanged;
+            GamepadInput.Service.Disconnected += Controller_StatusChanged;
+            GamepadInput.Service.Polled += Controller_Polled;
         }
 
         // Tab hidden / view left: unhook and resume machine dispatch.
         private void KeyMapEditor_Unloaded(object sender, RoutedEventArgs e)
         {
+            // Also above the early return, and unconditional: leaving this set would silently kill every
+            // jog key, macro and shortcut in the whole application for the rest of the session.
+            SuspendGlobalKeys(false);
+
             if (!_controllerHooked)
                 return;
 
             _controllerHooked = false;
-            if (model.Controller != null)
+            if (GamepadInput.Service != null)
             {
-                model.Controller.Connected -= Controller_StatusChanged;
-                model.Controller.Disconnected -= Controller_StatusChanged;
-                model.Controller.Polled -= Controller_Polled;
+                GamepadInput.Service.Connected -= Controller_StatusChanged;
+                GamepadInput.Service.Disconnected -= Controller_StatusChanged;
+                GamepadInput.Service.Polled -= Controller_Polled;
             }
-            if (model.ControllerMapper != null)
-                model.ControllerMapper.Enabled = true;   // resume machine dispatch
+            if (GamepadInput.Mapper != null)
+                GamepadInput.Mapper.Enabled = true;   // resume machine dispatch
         }
 
         private void UpdateControllerStatus()
         {
-            lblController.Text = model.Controller != null && model.Controller.IsConnected
-                ? "Controller connected (slot " + model.Controller.ControllerIndex + ")."
+            lblController.Text = GamepadInput.Service != null && GamepadInput.Service.IsConnected
+                ? "Controller connected (slot " + GamepadInput.Service.ControllerIndex + ")."
                 : "No controller detected.";
         }
 
@@ -501,7 +737,7 @@ namespace CNC.Controls
         // check of what the controller actually reports (D-pad lights here = input is getting through).
         private void Controller_Polled(object sender, EventArgs e)
         {
-            ushort buttons = model.Controller.State.wButtons;
+            ushort buttons = GamepadInput.Service.State.wButtons;
             foreach (var r in controllerRows)
                 r.Pressed = (buttons & (ushort)r.Button) != 0;
         }
@@ -640,6 +876,11 @@ namespace CNC.Controls
                 .ToList();
 
             lblConflict.Text = dups.Count == 0 ? string.Empty : "Duplicate: " + string.Join(", ", dups);
+
+            // Every binding change funnels through here, and a change to a jog key may flip the
+            // group's Presets readout to Custom. Re-entry safe: RefreshChoice only notifies, and the
+            // choice setter no-ops when the value is unchanged.
+            UpdateJogPresetRadios();
         }
 
         private static IEnumerable<T> FindVisualChildren<T>(DependencyObject parent) where T : DependencyObject
@@ -691,6 +932,7 @@ namespace CNC.Controls
             new TabTarget("Tab.MachineSetup", "Machine Setup",  "Show Machine Setup, wherever it lives - main tab or File menu."),
             new TabTarget("Tab.HeightMap",    "Height Map",     "Show Height Map, wherever it lives - main tab or Tools menu."),
             new TabTarget("Tab.LatheWizard",  "Lathe Tools",    "Show Lathe Tools, wherever it lives - main tab or Tools menu."),
+            new TabTarget("Tab.Calibration",  "Calibration",    "Show Calibration (stepper calibration and squareness), wherever it lives - main tab or Tools menu."),
 
             // The three tools the dissolved Tools tab used to carry. Their ids keep the old "Tab.Tools." prefix
             // so bindings made while they were sub-tabs still work; each is now a view in its own right (a
@@ -710,29 +952,47 @@ namespace CNC.Controls
 
         // ---- categories (outline groups) ------------------------------------------------------
 
-        /// <summary>The single group holding every top-level destination - tab strip entries and menu
-        /// entries alike. ActionKeyBinder's main-menu catalog entries name it too, so the two halves of the
-        /// list can't drift into separate groups.</summary>
+        /// <summary>The top-level VIEWS - what can sit on the tab strip (or be reached from the menu that
+        /// hosts it when it is not on the bar). Tab.* ids.</summary>
         public const string TopLevelGroup = "Top Level Tabs";
-        private const int TopLevelOrder = 13;
+
+        /// <summary>The built-in main-menu COMMANDS - Connect, File &gt; ..., Help &gt; ... - which are not
+        /// views at all and cannot be placed on the tab strip.
+        ///
+        /// These used to share TopLevelGroup, on the reasoning that to the operator both are just
+        /// "destinations". In practice it read as clutter: a list of tabs you can rearrange, with fifteen
+        /// menu commands you cannot, interleaved alphabetically among them. Ordered immediately BEFORE the
+        /// tabs so the two stay adjacent - they are related, just not the same thing.</summary>
+        public const string MenuGroup = "Top Level Menu Items";
+
+        private const int MenuOrder = 13;
+        private const int TopLevelOrder = 14;
+
+        /// <summary>Sort order for a group an ActionKeyBinder row named for itself. Anything unrecognised
+        /// keeps the historical "UI zoom" slot, which is where these rows sat before the field existed.</summary>
+        private static int GroupOrder(string group)
+        {
+            if (group == MenuGroup) return MenuOrder;
+            if (group == TopLevelGroup) return TopLevelOrder;
+            return 9;
+        }
 
         private static void Categorize(BindingRow r)
         {
             if (r.IsJog) { r.Set("Jog", 0); return; }
-            if (r.IsConsole) { r.Set("Program", 9); return; }
             // ActionKeyBinder rows carry their own group where they want one (the main-menu commands name
             // TopLevelGroup); the original zoom/OBS entries predate that field and default to "UI zoom".
-            if (r.IsZoomAction) { r.Set(r.ActionGroup ?? "UI zoom", r.ActionGroup == TopLevelGroup ? TopLevelOrder : 9); return; }
-            // One group for everything reachable from the top-level tab strip or the menus - the views
-            // (TabTargets) and the main-menu commands (ActionKeyBinder, handled above) sit together, because
-            // to the operator they are one list of destinations and whether a given one is currently a tab or
-            // a menu entry is their own layout choice, not a category.
+            // An ActionKeyBinder row carries its own group where it wants one (the main-menu commands name
+            // MenuGroup); the original zoom/OBS entries predate that field and default to "UI zoom".
+            if (r.IsZoomAction) { r.Set(r.ActionGroup ?? "UI zoom", GroupOrder(r.ActionGroup)); return; }
+            // The top-level VIEWS. The main-menu commands are handled above and land in MenuGroup, which
+            // sorts immediately before this one - adjacent, because they are related, but distinct, because
+            // a tab can be moved on and off the strip and a File/Help command cannot.
             if (r.IsTabSwitch) { r.Set(TopLevelGroup, TopLevelOrder); return; }
 
             string m = r.Model.Method ?? string.Empty;
 
             if (m.StartsWith("DROControl.Zero")) r.Set("Zeroing", 8);
-            else if (m.StartsWith("RenderControl.")) r.Set("3D view", 11);
             else if (m.StartsWith("ProbingView.")) r.Set("Probing", 10);
             else if (m.Contains("JogStep") || m.Contains("JogFeed") ||
                      m.EndsWith("FeedInc") || m.EndsWith("FeedDec") ||
@@ -761,10 +1021,11 @@ namespace CNC.Controls
             { "Spindle override", "Real-time override of spindle speed." },
             { "Coolant & aux", "Toggle coolant outputs and the auxiliary fan." },
             { "Zeroing", "Set the work-coordinate zero for an axis (or all axes)." },
-            { "Program", "Program-level toggles (optional stop, single block, probe state) and the console window." },
+            { "Program", "Program-level toggles (optional stop, single block, probe state), the console window, and the run strip's MDI and Status buttons." },
             { "Probing", "Start or stop probing and toggle the probe-connected state." },
-            { "3D view", "Control the 3D tool-path viewer." },
-            { TopLevelGroup, "Everything on the top-level tab strip and in the menus, in one list. A key reaches its target wherever that target currently lives - as a tab or as a menu entry - so moving something in Settings > Top-level tabs never costs it its shortcut. All unbound by default; a menu command that is greyed out does nothing." },
+            { ActionKeyBinder.CarveGroup, "The 3D view: mouse assignments for orbit/pan/zoom (with a Presets row - Classic or Fusion 360 - that sets all five), camera view keys, playback (Play/Pause/Stop - the keyboard's media keys are natural choices, if yours arrive as key presses) and draw toggles. Keys all unbound by default. Reset view and View options stay buttons on the view itself." },
+            { MenuGroup, "The built-in main-menu commands - Connect, File and Help. These are not views and cannot be placed on the tab strip. All unbound by default; a menu command that is greyed out does nothing when its key is pressed." },
+            { TopLevelGroup, "The views that can sit on the top-level tab strip. A key reaches its target wherever that target currently lives - as a tab, or on the menu that hosts it when it is off the bar - so moving something in Settings > Top-level tabs never costs it its shortcut. All unbound by default." },
             { "Other", "Additional actions." }
         };
 
@@ -809,11 +1070,6 @@ namespace CNC.Controls
             { "JogBaseControl.FeedDec", "Decrease the jog feed rate." },
             { "JogBaseControl.StepInc", "Increase the jog step size." },
             { "JogBaseControl.StepDec", "Decrease the jog step size." },
-            { "RenderControl.ResetView", "Reset the 3D view to the default orientation." },
-            { "RenderControl.RestoreView", "Restore the last saved 3D view." },
-            { "RenderControl.ToggleGrid", "Show or hide the grid in the 3D view." },
-            { "RenderControl.ToggleJobEnvelope", "Show or hide the job bounding box." },
-            { "RenderControl.ToggleWorkEnvelope", "Show or hide the work envelope." },
             { "ProbingView.StartProbe", "Start the selected probing routine." },
             { "ProbingView.StopProbe", "Stop the running probing routine." },
             { "ProbingView.ProbeConnectedToggle", "Toggle the simulated probe-connected state." },
@@ -893,11 +1149,6 @@ namespace CNC.Controls
             { "JogBaseControl.FeedDec", "Jog feed −" },
             { "JogBaseControl.StepInc", "Jog step +" },
             { "JogBaseControl.StepDec", "Jog step −" },
-            { "RenderControl.ResetView", "Reset view" },
-            { "RenderControl.RestoreView", "Restore view" },
-            { "RenderControl.ToggleGrid", "Toggle grid" },
-            { "RenderControl.ToggleJobEnvelope", "Toggle job envelope" },
-            { "RenderControl.ToggleWorkEnvelope", "Toggle work envelope" },
             { "ProbingView.StartProbe", "Start probe" },
             { "ProbingView.StopProbe", "Stop probe" },
             { "ProbingView.ProbeConnectedToggle", "Toggle probe connected" },
@@ -1013,11 +1264,46 @@ namespace CNC.Controls
             public KeypressHandler.KeyBinding Model { get; }
             public string Label { get; }
             public string Description { get; set; }
-            public bool IsConsole { get; set; }
             public bool IsTabSwitch { get; set; }
             public bool IsZoomAction { get; set; }
             public string ActionGroup { get; set; }   // ActionKeyBinder.ActionInfo.Group, when the entry names one
             public bool IsJog { get { return Model.IsJog; } }
+
+            // ---- choice rows: a dropdown in the shortcut column instead of a key-capture button ----
+            // A setting that LIVES IN a group, assigned like a key but from a fixed list - the jog
+            // preset, the 3D view's mouse gestures. The operator's words (2026-12-15): "just because
+            // they're on the mouse doesn't mean we can't treat them like keys."
+            public List<string> Choices { get; private set; }
+            public bool IsChoice { get { return Choices != null; } }
+            private Func<string> getChoice;
+            private Action<string> setChoice;
+            public string SelectedChoice
+            {
+                get { return getChoice?.Invoke(); }
+                set
+                {
+                    CNC.Core.DebugLog.Write("keymap", string.Format("choice '{0}': '{1}' -> '{2}'{3}",
+                        Label, SelectedChoice, value,
+                        setChoice == null ? " REFUSED: no setter" : value == null ? " REFUSED: null" : value == SelectedChoice ? " REFUSED: unchanged" : string.Empty));
+                    if (setChoice == null || value == null || value == SelectedChoice)
+                        return;
+                    setChoice(value);
+                    Notify(nameof(SelectedChoice));
+                }
+            }
+            public void RefreshChoice() { Notify(nameof(SelectedChoice)); }
+
+            // Within a group rows sort by SortKey; the "1|" default keeps alphabetical order for key
+            // rows while letting choice rows pin themselves to the top of the group in a fixed order.
+            public string SortKey { get; set; }
+
+            public BindingRow(string label, List<string> choices, Func<string> get, Action<string> set)
+                : this(new KeypressHandler.KeyBinding { Method = "choice:" + label, Context = "null", Key = Key.None, DefaultKey = Key.None }, label)
+            {
+                Choices = choices;
+                getChoice = get;
+                setChoice = set;
+            }
 
             public string Category { get; private set; }
             public int CategoryOrder { get; private set; }
@@ -1077,6 +1363,7 @@ namespace CNC.Controls
             {
                 Model = model;
                 Label = label;
+                SortKey = "1|" + label;
                 StartupKey = model.Key;
                 StartupModifiers = model.Modifiers;
             }

@@ -1,0 +1,72 @@
+<local:ConfigPanel x:TypeArguments="local:MaintenanceParams" x:Class="CNC.Controls.MaintenanceView"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+             xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+             xmlns:local="clr-namespace:CNC.Controls"
+             mc:Ignorable="d"
+             d:DesignHeight="480" d:DesignWidth="980">
+    <Grid VerticalAlignment="Stretch" Grid.IsSharedSizeScope="True">
+        <Grid.ColumnDefinitions>
+            <ColumnDefinition Width="1*" MinWidth="400"/>
+            <ColumnDefinition Width="5"/>
+            <ColumnDefinition Width="1*"/>
+        </Grid.ColumnDefinitions>
+        <GridSplitter Grid.Column="1" Width="5" HorizontalAlignment="Stretch" VerticalAlignment="Stretch"
+                      Background="#FFCCCCCC" ResizeBehavior="PreviousAndNext" Cursor="SizeWE"/>
+        <!-- Left: the two programs; the shared Run bar's Generate/Run below drives whichever is selected -->
+        <ScrollViewer Grid.Column="0" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+            <StackPanel Orientation="Vertical" Margin="5,5,0,0">
+                <GroupBox x:Uid="grp_mxgrease" Margin="0,0,5,8">
+                    <GroupBox.Header>
+                        <RadioButton x:Uid="rb_mxgrease" x:Name="rbGrease" Content="Spread grease" FontWeight="SemiBold"
+                                     GroupName="mxProgram" IsChecked="True" Checked="Program_Checked"/>
+                    </GroupBox.Header>
+                    <StackPanel Orientation="Vertical" Margin="4,4,0,4" IsEnabled="{Binding ElementName=rbGrease, Path=IsChecked}">
+                        <StackPanel Orientation="Horizontal" Margin="0,2,0,0">
+                            <Label x:Uid="lbl_mxaxes" Content="Axes:" Padding="0,0,4,0" HorizontalContentAlignment="Right" VerticalAlignment="Center" MinWidth="120"/>
+                            <CheckBox x:Uid="chk_mxgreasex" Content="X" Margin="0,0,12,0" VerticalAlignment="Center"
+                                      IsChecked="{Binding GreaseX, RelativeSource={RelativeSource AncestorType={x:Type UserControl}}, Mode=TwoWay}"/>
+                            <CheckBox x:Uid="chk_mxgreasey" Content="Y" Margin="0,0,12,0" VerticalAlignment="Center"
+                                      IsChecked="{Binding GreaseY, RelativeSource={RelativeSource AncestorType={x:Type UserControl}}, Mode=TwoWay}"/>
+                            <CheckBox x:Uid="chk_mxgreasez" Content="Z" VerticalAlignment="Center"
+                                      IsChecked="{Binding GreaseZ, RelativeSource={RelativeSource AncestorType={x:Type UserControl}}, Mode=TwoWay}"
+                                      ToolTip="Leave unchecked while the Z stepper is not connected or Z is not homed."/>
+                        </StackPanel>
+                        <local:NumericField x:Uid="fld_mxgreasefeed" Label="Speed:" ColonAt="120" Format="#####0" Unit="mm/min"
+                            Value="{Binding GreaseFeed, RelativeSource={RelativeSource AncestorType={x:Type UserControl}}, Mode=TwoWay}"
+                            ToolTip="Sweep speed of the longest axis. All selected axes run together and the feed is scaled so the longest one moves at this rate. The controller still caps each axis at its own maximum rate."/>
+                        <local:NumericField x:Uid="fld_mxgreasepasses" Label="Passes:" ColonAt="120" Format="##0" Unit=""
+                            Value="{Binding GreasePasses, RelativeSource={RelativeSource AncestorType={x:Type UserControl}}, Mode=TwoWay}"
+                            ToolTip="Full round trips (there and back) per axis."/>
+                    </StackPanel>
+                </GroupBox>
+                <GroupBox x:Uid="grp_mxstress" Margin="0,0,5,8">
+                    <GroupBox.Header>
+                        <RadioButton x:Uid="rb_mxstress" x:Name="rbStress" Content="Stress test" FontWeight="SemiBold"
+                                     GroupName="mxProgram" Checked="Program_Checked"/>
+                    </GroupBox.Header>
+                    <StackPanel Orientation="Vertical" Margin="4,4,0,4" IsEnabled="{Binding ElementName=rbStress, Path=IsChecked}">
+                        <local:NumericField x:Uid="fld_mxstressstart" Label="Start speed:" ColonAt="120" Format="#####0" Unit="mm/min"
+                            Value="{Binding StressStartFeed, RelativeSource={RelativeSource AncestorType={x:Type UserControl}}, Mode=TwoWay}"
+                            ToolTip="Feed rate for the first, smallest square."/>
+                        <local:NumericField x:Uid="fld_mxstresstop" Label="Top speed:" ColonAt="120" Format="#####0" Unit="mm/min"
+                            Value="{Binding StressTopFeed, RelativeSource={RelativeSource AncestorType={x:Type UserControl}}, Mode=TwoWay}"
+                            ToolTip="Feed rate reached by the final full-envelope laps. The controller still caps it at each axis' own maximum rate."/>
+                        <StackPanel Orientation="Horizontal" Margin="0,2,0,0">
+                            <Label x:Uid="lbl_mxstressplan" Content="Plan:" Padding="0,0,4,0" HorizontalContentAlignment="Right" VerticalAlignment="Center" MinWidth="120"/>
+                            <TextBlock Text="{Binding StressPlanText, RelativeSource={RelativeSource AncestorType={x:Type UserControl}}}"
+                                       VerticalAlignment="Center" TextWrapping="Wrap" FontWeight="SemiBold"/>
+                        </StackPanel>
+                    </StackPanel>
+                </GroupBox>
+            </StackPanel>
+        </ScrollViewer>
+        <!-- Right: what these are for -->
+        <StackPanel Grid.Column="2" Margin="8,5,5,5">
+            <TextBlock x:Uid="hlp_mxHdr" Text="About maintenance runs" FontWeight="SemiBold" Margin="0,0,0,2"/>
+            <TextBlock x:Uid="hlp_mxBody" TextWrapping="Wrap"
+                       Text="Pre-canned motion programs for looking after the machine. Both run in machine coordinates over the full travel the controller reports, so the machine must be homed; no work offset is used or changed, and nothing touches Z unless you include it.&#10;&#10;Spread grease: apply grease to the ball screws and bearing blocks first, then run this - all selected axes sweep their full travel back and forth together to spread it.&#10;&#10;Stress test: squares centred on the table, growing by 50 mm per pass and speeding up from the start speed, finishing with two laps of the full envelope at the top speed. Watch and listen for lost steps, resonance or stalls; re-check accuracy afterwards.&#10;&#10;Generate loads the program into the Job tab so you can inspect it; Cycle Start runs it, and Feed Hold works as in any job."/>
+        </StackPanel>
+    </Grid>
+</local:ConfigPanel>

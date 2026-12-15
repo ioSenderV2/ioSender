@@ -7,6 +7,8 @@
         mc:Ignorable="d"
         d:DesignHeight="560" d:DesignWidth="520">
     <UserControl.Resources>
+        <local:BoolToVisibleConverter x:Key="ChoiceVisible"/>
+        <local:NotBoolToVisibleConverter x:Key="ChoiceHidden"/>
         <local:KeyMapGroupTooltipConverter x:Key="GroupTip"/>
         <local:KeyMapGroupExpandedConverter x:Key="GroupExpanded"/>
         <local:KeyMapGroupStateConverter x:Key="GroupState"/>
@@ -71,15 +73,13 @@
                                Text="Click a binding to set it, then press the key combination. Use Clear to unbind. Jog keys are single keys (modifiers are applied live: Ctrl = step, Shift = fast)."/>
 
                     <StackPanel Grid.Row="1" Margin="2,0,2,6">
-                        <StackPanel Orientation="Horizontal" VerticalAlignment="Center" Margin="0,0,0,4">
-                            <TextBlock x:Uid="txt_jogPresets" Text="Jog presets:" VerticalAlignment="Center" Margin="0,0,5,0" Foreground="#FF707070"/>
-                            <RadioButton x:Name="rbNumpad" x:Uid="rb_numpad" GroupName="JogPreset" Content="Numeric keypad" VerticalAlignment="Center" Margin="0,0,12,0" Checked="JogPreset_Checked"
-                                         ToolTip="Use the numeric keypad for jog step/feed presets (Ctrl+NumPad0-7) and step/feed adjust (NumPad2/4/6/8)."/>
-                            <RadioButton x:Name="rbTopRow" x:Uid="rb_topRow" GroupName="JogPreset" Content="Top-row numbers" VerticalAlignment="Center" Checked="JogPreset_Checked"
-                                         ToolTip="For keyboards without a numeric keypad: Ctrl+1-8 for jog step/feed presets, [ ] for jog step, - = for jog feed."/>
-                        </StackPanel>
                         <TextBlock x:Uid="txt_groupedHelp" Foreground="#FF707070" TextWrapping="Wrap"
-                                   Text="Grouped by function. Right-click a group header for expand/collapse/reset; right-click a row to reset it. Changed bindings are highlighted."/>
+                                   Text="Grouped by function. Right-click a group header for expand/collapse/reset; right-click a row to reset it. Changed bindings are highlighted. A Presets row at the top of a group sets every row under it at once."/>
+                        <!-- Its own paragraph, in the operator's own words. This is an invisible mode
+                             otherwise: a shortcut quietly stops doing its job and nothing on screen says
+                             why. See KeyMapEditor.FindByShortcut. -->
+                        <TextBlock x:Uid="txt_findByKeyHelp" Foreground="#FF707070" TextWrapping="Wrap" Margin="0,6,0,0"
+                                   Text="While in this panel, any key combination with modifiers scrolls tree view to assigned function or beeps and does nothing if not assigned."/>
                     </StackPanel>
 
                     <DataGrid x:Uid="grid" Grid.Row="2" x:Name="grid" AutoGenerateColumns="False" CanUserAddRows="False"
@@ -106,11 +106,24 @@
                                     </Style>
                                 </DataGridTextColumn.ElementStyle>
                             </DataGridTextColumn>
-                            <DataGridTemplateColumn x:Uid="col_shortcut" Header="Shortcut" Width="170" MinWidth="140">
+                            <DataGridTemplateColumn x:Uid="col_shortcut" Header="Shortcut" Width="255" MinWidth="210">
                                 <DataGridTemplateColumn.CellTemplate>
                                     <DataTemplate>
-                                        <Button Content="{Binding DisplayText}" Style="{StaticResource BindingButton}"
-                                                Tag="{Binding}" Click="Binding_Click"/>
+                                        <!-- A choice row (a preset, a mouse-gesture assignment) shows a dropdown
+                                             in place of the key-capture button - same column, same treatment:
+                                             an assignable thing with a name, whether it lands on a key or a drag. -->
+                                        <Grid>
+                                            <Button Content="{Binding DisplayText}" Style="{StaticResource BindingButton}"
+                                                    Tag="{Binding}" Click="Binding_Click"
+                                                    Visibility="{Binding IsChoice, Converter={StaticResource ChoiceHidden}}"/>
+                                            <!-- SelectedItem is read from the row but written back in code
+                                                 (ChoiceCombo_SelectionChanged): measured 2026-12-15, the TwoWay
+                                                 write never fired from inside this grouped, read-only grid -
+                                                 zero setter hits in the trace across a session of flipping. -->
+                                            <ComboBox ItemsSource="{Binding Choices}" SelectedItem="{Binding SelectedChoice, Mode=OneWay}"
+                                                      VerticalAlignment="Center" SelectionChanged="ChoiceCombo_SelectionChanged"
+                                                      Visibility="{Binding IsChoice, Converter={StaticResource ChoiceVisible}}"/>
+                                        </Grid>
                                     </DataTemplate>
                                 </DataGridTemplateColumn.CellTemplate>
                             </DataGridTemplateColumn>

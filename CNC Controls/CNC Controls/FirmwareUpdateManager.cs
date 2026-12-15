@@ -3,20 +3,46 @@ using System.Text.RegularExpressions;
 
 namespace CNC.Controls
 {
-    // Firmware-update checking for the connected grblHAL board against the SRW fork's CI builds
-    // (stevenrwood/iMXRT1062 @ srw/local-build-config). Mirrors SimulatorManager's release-download
-    // pattern (public GitHub release asset, no token needed for reads) - see the "fw-latest" release
-    // published by .github/workflows/firmware.yml's "Publish fw-latest release" step.
+    // Firmware-update checking for the connected grblHAL board against the SRW fork's CI builds.
+    // Two boards, two repos, two flash transports:
+    //   - T41U5XBB (Teensy 4.1): stevenrwood/iMXRT1062 @ srw/local-build-config, .hex asset, flashed
+    //     over the HalfKay HID bootloader via the bundled teensy_loader_cli (physical button press).
+    //   - RP23U5XBB (RP2350): stevenrwood/RP2040, .uf2 asset, flashed by sending $UF2 (the driver's
+    //     Bootloader Entry command) and copying the .uf2 onto the RP2350 mass-storage drive that
+    //     appears - no tool, no button; the board auto-resets into the new firmware.
+    // Mirrors SimulatorManager's release-download pattern (public GitHub release asset, no token
+    // needed for reads) - see the release published per build by each repo's firmware CI.
     public static class FirmwareUpdateManager
     {
         public const string FirmwareRepo = "stevenrwood/iMXRT1062";
+        public const string RP23FirmwareRepo = "stevenrwood/RP2040";
         // Each build publishes its own immutable release (tag fw-<short-sha>) - GitHub's own "latest
         // release" resolution (excludes prereleases/drafts) picks the newest one, the same pattern
         // ioSender's own app releases already use (see MainWindow.checkForUpdates_Click). No shared,
         // overwritten-in-place tag to race or accumulate stale assets on.
         public const string ReleasePageUrl = "https://github.com/" + FirmwareRepo + "/releases/latest";
         private const string TeensyLoaderExeName = "teensy_loader_cli.exe";
-        private const string TeensyMcu = "TEENSY41";   // the only board this fork builds for (BOARD_T41U5XBB)
+        private const string TeensyMcu = "TEENSY41";   // the only board the iMXRT fork builds for (BOARD_T41U5XBB)
+
+        // The connected controller flashes over the RP2350 UF2 bootloader rather than the Teensy
+        // loader. Keyed on the $I [BOARD:...] name, NOT on "driver is RP2040": the driver builds for
+        // many Pico boards, but the UF2-update path has only been exercised against the RP23U5XBB.
+        public static bool IsRP23Board
+        {
+            get { return CNC.Core.GrblInfo.Board.IndexOf("RP23U5XBB", StringComparison.OrdinalIgnoreCase) >= 0; }
+        }
+
+        // True when this ioSender is a local dev build (BuildInfo.Version == "dev" - set from
+        // MainWindow, which owns BuildInfo). A dev build checks the LOCAL firmware repo's build
+        // output for the RP23 instead of GitHub releases: on the dev machine the fresh build IS the
+        // update, same reasoning as the app's own CheckForUpdatesDevBuild. An installed release
+        // binary keeps the GitHub releases path.
+        public static bool IsDevHost { get; set; }
+
+        // Where the dev machine's RP2040 driver repo drops its build. Solo-user constant, same
+        // spirit as the repo names above; when the file doesn't exist the check falls back to
+        // GitHub releases, so this costs nothing on a machine without the repo.
+        public const string RP23LocalUf2Path = @"C:\github\RP2040\build\grblHAL.uf2";
 
         public class ReleaseInfo
         {
@@ -24,21 +50,80 @@ namespace CNC.Controls
             // same format as GrblInfo.DriverRef, so the two compare directly.
             public string DriverRef;
             public string DriverSha;
-            public string HexAssetUrl;
-            public string HexAssetName;
+            public string AssetUrl;
+            public string AssetName;
             // Everything in the release body AFTER the "drv:..." line (the "Changes since the last
             // published build:" list firmware.yml's "Compute changelog" step generates) - null/empty for
             // an older release published before that step existed, or a first-ever release with nothing
             // to diff against.
             public string Changelog;
+            // AssetUrl is a local file path (a dev machine's own build output), not a download URL -
+            // flashing uses it directly, no download. See GetLocalUf2Info.
+            public bool LocalFile;
         }
 
-        // Query the latest published release (public, no token) and parse out its driver ref + hex asset
-        // URL. Blocking network I/O - call from a background thread.
-        public static ReleaseInfo GetLatestRelease(out string error)
+        // Inspect a locally built .uf2 and pull its drv:<branch>@<sha> build stamp out of the image,
+        // so a dev build of ioSender can compare the repo's fresh firmware against the board without
+        // any GitHub release existing. The stamp is the same string the firmware prints in $I's
+        // [BUILD:...] line (gen_build_stamp.cmake bakes it into the binary), so it is IN the image -
+        // but a UF2 is 512-byte blocks each carrying its payload length, and a string can straddle
+        // two blocks' payloads, so the blocks are reassembled into the flat image before searching
+        // rather than scanning the container bytes raw.
+        public static ReleaseInfo GetLocalUf2Info(string path, out string error)
         {
             error = null;
-            string url = "https://api.github.com/repos/" + FirmwareRepo + "/releases/latest";
+            try
+            {
+                byte[] raw = System.IO.File.ReadAllBytes(path);
+                var img = new System.IO.MemoryStream();
+                for (int off = 0; off + 512 <= raw.Length; off += 512)
+                {
+                    if (BitConverter.ToUInt32(raw, off) != 0x0A324655u        // "UF2\n"
+                     || BitConverter.ToUInt32(raw, off + 4) != 0x9E5D5157u)
+                        continue;
+                    int payload = BitConverter.ToInt32(raw, off + 16);
+                    if (payload < 1 || payload > 476)
+                        continue;
+                    img.Write(raw, off + 32, payload);
+                }
+                if (img.Length == 0)
+                {
+                    error = System.IO.Path.GetFileName(path) + " has no valid UF2 blocks - not a UF2 image.";
+                    return null;
+                }
+
+                // Lossy ASCII view is fine: the stamp is plain ASCII, and the regex's \S tokens stop
+                // at the real space that follows the sha in the image's "...drv:x@sha grbl:..." text.
+                string text = System.Text.Encoding.ASCII.GetString(img.ToArray());
+                var m = DriverRefPattern.Match(text);
+                if (!m.Success)
+                {
+                    error = "no drv: build stamp found inside " + System.IO.Path.GetFileName(path) +
+                            " - built before the build-stamp generator existed?";
+                    return null;
+                }
+
+                return new ReleaseInfo
+                {
+                    DriverRef = m.Groups["ref"].Value,
+                    DriverSha = m.Groups["sha"].Value,
+                    AssetUrl = path,
+                    AssetName = System.IO.Path.GetFileName(path),
+                    Changelog = "Local build output, written " +
+                                System.IO.File.GetLastWriteTime(path).ToString("yyyy-MM-dd HH:mm") + ".",
+                    LocalFile = true
+                };
+            }
+            catch (Exception ex) { error = ex.Message; return null; }
+        }
+
+        // Query the latest published release of the given repo (public, no token) and parse out its
+        // driver ref + the first asset with the given extension (".hex" for the Teensy, ".uf2" for the
+        // RP23). Blocking network I/O - call from a background thread.
+        public static ReleaseInfo GetLatestRelease(string repo, string assetExtension, out string error)
+        {
+            error = null;
+            string url = "https://api.github.com/repos/" + repo + "/releases/latest";
             try
             {
                 // GitHub requires TLS 1.2; .NET Framework 4.6.2 does not enable it by default.
@@ -65,10 +150,10 @@ namespace CNC.Controls
                     driverSha = drvMatch.Groups["sha"].Value;
                 }
 
-                string assetUrl = FindHexAssetUrl(json);
+                string assetUrl = FindAssetUrl(json, assetExtension);
                 if (assetUrl == null)
                 {
-                    error = "no .hex asset found in the fw-latest release.";
+                    error = "no " + assetExtension + " asset found in the latest firmware release.";
                     return null;
                 }
 
@@ -76,8 +161,8 @@ namespace CNC.Controls
                 {
                     DriverRef = driverRef,
                     DriverSha = driverSha,
-                    HexAssetUrl = assetUrl,
-                    HexAssetName = System.IO.Path.GetFileName(new Uri(assetUrl).LocalPath),
+                    AssetUrl = assetUrl,
+                    AssetName = System.IO.Path.GetFileName(new Uri(assetUrl).LocalPath),
                     Changelog = ExtractChangelog(body)
                 };
             }
@@ -92,8 +177,8 @@ namespace CNC.Controls
             catch (Exception ex) { error = ex.Message; return null; }
         }
 
-        // GET the hex asset bytes (public, no token). Blocking network I/O - call from a background thread.
-        public static byte[] DownloadHex(string url, out string error)
+        // GET the firmware asset bytes (public, no token). Blocking network I/O - call from a background thread.
+        public static byte[] DownloadAsset(string url, out string error)
         {
             error = null;
             try
@@ -191,6 +276,102 @@ namespace CNC.Controls
             catch (Exception ex) { error = ex.Message; return false; }
         }
 
+        // Flash a .uf2 to an RP2350 board that has been rebooted into its ROM UF2 bootloader (the caller
+        // sends $UF2 and closes the connection first). The bootloader enumerates as a removable USB drive
+        // whose root holds INFO_UF2.TXT; copying a .uf2 there programs the flash, and the board resets
+        // into the new firmware the moment the last block lands. That reset severs the file handle, so an
+        // I/O error at the TAIL of the copy with the drive gone is the normal success signature, not a
+        // failure - the drive VANISHING is the real "flash accepted" signal, and it is what this returns
+        // on. A drive still present after the copy means the bootloader did not accept the image.
+        // USB-only: the ROM bootloader is a USB device, so the board's USB cable must be on this PC
+        // regardless of how the g-code session was connected. Blocking - call from a background thread.
+        public static bool FlashUf2(string uf2Path, int waitSeconds, out string log, out string error)
+        {
+            var sb = new System.Text.StringBuilder();
+            error = null;
+
+            try
+            {
+                // 1 - wait for the bootloader drive to enumerate ($UF2 was just sent; re-enumeration
+                // typically takes a second or two).
+                string root = null;
+                var deadline = DateTime.UtcNow.AddSeconds(waitSeconds);
+                while (root == null && DateTime.UtcNow < deadline)
+                {
+                    root = FindUf2Drive();
+                    if (root == null)
+                        System.Threading.Thread.Sleep(500);
+                }
+                if (root == null)
+                {
+                    log = sb.ToString();
+                    error = "no UF2 bootloader drive appeared within " + waitSeconds + " seconds - " +
+                            "is the board's USB cable connected to this PC?";
+                    return false;
+                }
+                sb.AppendLine("UF2 bootloader drive found at " + root);
+
+                // 2 - copy the image. Plain buffered copy; the board resets as the final block is
+                // written, so trap the severed-handle error and let the drive-vanish check below decide.
+                string dest = System.IO.Path.Combine(root, System.IO.Path.GetFileName(uf2Path));
+                try
+                {
+                    System.IO.File.Copy(uf2Path, dest, true);
+                    sb.AppendLine("Copied " + System.IO.Path.GetFileName(uf2Path));
+                }
+                catch (System.IO.IOException ioex)
+                {
+                    sb.AppendLine("Copy ended with: " + ioex.Message + " (expected if the board reset mid-write)");
+                }
+
+                // 3 - the drive disappearing is the flash-accepted signal (the bootloader resets into
+                // the new firmware). Give it a generous window; a drive still sitting there afterward
+                // means the image was not accepted.
+                var vanishDeadline = DateTime.UtcNow.AddSeconds(30);
+                while (DateTime.UtcNow < vanishDeadline)
+                {
+                    if (FindUf2Drive() == null)
+                    {
+                        sb.AppendLine("Bootloader drive gone - board is rebooting into the new firmware.");
+                        log = sb.ToString();
+                        return true;
+                    }
+                    System.Threading.Thread.Sleep(500);
+                }
+
+                log = sb.ToString();
+                error = "the bootloader drive is still present after the copy - the image was not accepted.";
+                return false;
+            }
+            catch (Exception ex)
+            {
+                log = sb.ToString();
+                error = ex.Message;
+                return false;
+            }
+        }
+
+        // The RP2350 ROM bootloader's mass-storage drive: a ready removable drive with INFO_UF2.TXT in
+        // its root. Checked per call (no caching) - enumeration state is exactly what's being polled.
+        private static string FindUf2Drive()
+        {
+            try
+            {
+                foreach (var d in System.IO.DriveInfo.GetDrives())
+                {
+                    try
+                    {
+                        if (d.DriveType == System.IO.DriveType.Removable && d.IsReady
+                             && System.IO.File.Exists(System.IO.Path.Combine(d.RootDirectory.FullName, "INFO_UF2.TXT")))
+                            return d.RootDirectory.FullName;
+                    }
+                    catch { }   // a drive mid-enumeration can throw on IsReady/root access - skip it this poll
+                }
+            }
+            catch { }
+            return null;
+        }
+
         // "drv:<branch>@<short-sha>" - the driver-ref token firmware.yml stamps as the first line of the
         // release body (also mirrored into the firmware's own [BUILD:...] line via touch_build_stamp.py,
         // so GrblInfo.DriverRef/DriverSha use the identical shape and compare directly against this).
@@ -215,15 +396,15 @@ namespace CNC.Controls
             return changelog.Length > 0 ? changelog : null;
         }
 
-        // Find the first "browser_download_url" ending in ".hex" in a GitHub release JSON payload.
-        private static string FindHexAssetUrl(string json)
+        // Find the first "browser_download_url" ending in the given extension in a GitHub release JSON payload.
+        private static string FindAssetUrl(string json, string extension)
         {
             const string key = "\"browser_download_url\"";
             int idx = json.IndexOf(key);
             while (idx >= 0)
             {
                 string u = JsonStringValueAt(json, idx + key.Length);
-                if (u != null && u.EndsWith(".hex", StringComparison.OrdinalIgnoreCase))
+                if (u != null && u.EndsWith(extension, StringComparison.OrdinalIgnoreCase))
                     return u;
                 idx = json.IndexOf(key, idx + key.Length);
             }
