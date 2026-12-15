@@ -160,7 +160,7 @@ at runtime; the <a href="#features-and-fixes">full changelog</a> follows below.
 
 <section id="features-and-fixes">
 <h1>Features &amp; Fixes</h1>
-<div class="sub">Fork <code>stevenrwood/ioSender</code> &nbsp;·&nbsp; base branch <code>master</code> &nbsp;·&nbsp; <strong>428 improvements in the <code>integration</code> build.</strong> The fork ships as one all-in-one build &mdash; every change below is already in the <code>integration</code> branch and consumed wholesale. &nbsp;·&nbsp; all LF-normalized (<code>.gitattributes</code> <code>* text=auto eol=lf</code>).</div>
+<div class="sub">Fork <code>stevenrwood/ioSender</code> &nbsp;·&nbsp; base branch <code>master</code> &nbsp;·&nbsp; <strong>430 improvements in the <code>integration</code> build.</strong> The fork ships as one all-in-one build &mdash; every change below is already in the <code>integration</code> branch and consumed wholesale. &nbsp;·&nbsp; all LF-normalized (<code>.gitattributes</code> <code>* text=auto eol=lf</code>).</div>
 
 <div class="feat">
 <div class="foot" style="margin:0 0 8px"><strong>Features at a glance</strong> &mdash; grouped by area. <span class="t-new">NEW</span> new capability, <span class="t-chg">CHG</span> changes existing behaviour, <span class="t-fix">FIX</span> bug fix. Numbers link to the detail below.</div>
@@ -511,6 +511,7 @@ at runtime; the <a href="#features-and-fixes">full changelog</a> follows below.
 <tr><td>&ldquo;T1 - 1/4&Prime; 2 flute end mill&rdquo; rather than the name of the first of its five operations.</td><td class="tag"><span class="t-chg">CHG</span></td><td class="prs"><a href="#pr388">388</a></td></tr>
 <tr><td>The g-code emulator yields ONE frame &mdash; work coordinates &mdash; so the 3D view and the stock finally agree.</td><td class="tag"><span class="t-fix">FIX</span></td><td class="prs"><a href="#pr390">390</a></td></tr>
 <tr><td>The 3D view can track the tool, and carve the stock, while a program streams - two settings, both off by default.</td><td class="tag"><span class="t-fix">FIX</span></td><td class="prs"><a href="#pr421">421</a></td></tr>
+<tr><td>The 3D view can draw the machine's work envelope as a green dotted wireframe box - a Work envelope checkbox in View options, on by default.</td><td class="tag"><span class="t-new">NEW</span></td><td class="prs"><a href="#pr429">429</a></td></tr>
 </table>
 
 <h3>Macros, console &amp; keys</h3>
@@ -623,6 +624,7 @@ at runtime; the <a href="#features-and-fixes">full changelog</a> follows below.
 <tr><td>Modal prompts now own the ACTIVE window, so one raised over a Topmost dialog cannot hide behind it.</td><td class="tag"><span class="t-fix">FIX</span></td><td class="prs"><a href="#pr379">379</a></td></tr>
 <tr><td>A throw while connecting skipped the rest of startup - no key handling, no shortcuts - and the half-live process then blocked every later launch.</td><td class="tag"><span class="t-fix">FIX</span></td><td class="prs"><a href="#pr407">407</a></td></tr>
 <tr><td>Every assembly moves to 3.0.0.0, and the release cutter can finally emit a major version instead of only minor+1.</td><td class="tag"><span class="t-chg">CHG</span></td><td class="prs"><a href="#pr413">413</a></td></tr>
+<tr><td>An arriving error shows a small message box - the error text plus a plain-language cause line (E-Stop asserted / door open / in alarm) and a Status log button - instead of auto-popping the whole session log.</td><td class="tag"><span class="t-chg">CHG</span></td><td class="prs"><a href="#pr430">430</a></td></tr>
 </table>
 </div>
 
@@ -1093,7 +1095,9 @@ at runtime; the <a href="#features-and-fixes">full changelog</a> follows below.
 <tr><td class="n">426</td><td><a href="#pr426">Stale fixtures, a wedged UI, the hold readout</a></td><td class="sz"><span class="k">Files:</span> <span class="chg">12</span> <span class="del">0</span> <span class="add">+0</span><br><span class="k">Lines:</span> <span class="add">+138</span> <span class="del">-14</span></td></tr>
 <tr><td class="n">427</td><td><a href="#pr427">Firmware update for the RP23U5XBB over $UF2</a></td><td class="sz"><span class="k">Files:</span> <span class="chg">3</span> <span class="del">0</span> <span class="add">+0</span><br><span class="k">Lines:</span> <span class="add">+219</span> <span class="del">-46</span></td></tr>
 <tr><td class="n">428</td><td><a href="#pr428">Maintenance tab: grease-spread run + stress test</a></td><td class="sz"><span class="k">Files:</span> <span class="chg">11</span> <span class="del">0</span> <span class="add">+2</span><br><span class="k">Lines:</span> <span class="add">+756</span> <span class="del">-1</span></td></tr>
-<tr class="tot"><td class="n"></td><td>Totals (428 changes)</td><td class="sz"><span class="k">Files:</span> <span class="chg">3419</span> <span class="del">32</span> <span class="add">+317</span><br><span class="k">Lines:</span> <span class="add">+141931</span> <span class="del">-30344</span></td></tr>
+<tr><td class="n">429</td><td><a href="#pr429">Carve view: dotted work-envelope outline</a></td><td class="sz"><span class="k">Files:</span> <span class="chg">10</span> <span class="del">0</span> <span class="add">+0</span><br><span class="k">Lines:</span> <span class="add">+72</span> <span class="del">-11</span></td></tr>
+<tr><td class="n">430</td><td><a href="#pr430">Errors pop a message box naming the cause</a></td><td class="sz"><span class="k">Files:</span> <span class="chg">14</span> <span class="del">0</span> <span class="add">+0</span><br><span class="k">Lines:</span> <span class="add">+78</span> <span class="del">-132</span></td></tr>
+<tr class="tot"><td class="n"></td><td>Totals (430 changes)</td><td class="sz"><span class="k">Files:</span> <span class="chg">3443</span> <span class="del">32</span> <span class="add">+317</span><br><span class="k">Lines:</span> <span class="add">+142081</span> <span class="del">-30487</span></td></tr>
 </table>
 </div>
 
@@ -7543,6 +7547,32 @@ G92.1</pre><ul><li><strong>It is a rapid, not <code>G92 X#&lt;x_org&gt; Y#&lt;y_
 <tr><td class="mono">Locale/*/csv (7 locales)</td><td class="num add">161</td><td class="num">0</td></tr>
 </table>
 <div class="desc"><p>Commissioning the new machine surfaced two jobs that deserve canned programs rather than hand-typed MDI loops, and they now live on a fifth tab of the Calibration view, built the way its wizards are: no button of their own &mdash; <strong>Generate</strong> on the shared Run bar builds the program and loads it into the Job tab for inspection, Cycle Start runs it, Feed Hold works as in any job, and nothing ever moves on its own.</p><ul><li><strong>Spread grease.</strong> Grease the ball screws and bearing blocks, then run this: all selected axes (X and Y on by default, Z off &mdash; the new machine's Z stepper isn't wired yet) sweep their full reachable travel back and forth <em>together</em>, a set number of round trips (default 6) &mdash; one diagonal leg moves them all at once, with the feed scaled so the longest axis runs at the set speed (default 4500 mm/min).</li><li><strong>Stress test.</strong> Squares centred on the table, growing 50&nbsp;mm per pass, feed ramping linearly from a start speed (default 4500) to a top speed, finishing with two laps of the full envelope at the top speed &mdash; watch and listen for lost steps, resonance and stalls, then re-check accuracy. The top speed defaults to <strong>7600&nbsp;mm/min</strong>, the figure the new machine's commissioning actually proved out, and deliberately does NOT seed from $110/$111 &mdash; the maximum-rate setting is precisely the thing under test.</li></ul><p>Both programs are pure machine-coordinate motion: G53 on every move, no work offset read or written, no spindle, no tool change, no Z unless included. And both refuse rather than guess: the envelope ends come from the travel-less-pull-off helper that returns NaN when either number cannot be read (NaN refuses generation), the machine must report Homed, an axis the $# HOME mask positively says is unhomed is refused by name, and the generated program itself opens with the standard (PREREQ, connected, homed, noalarm) gate.</p><p class="foot">Both programs ran on the new machine the day they were built - the grease-spread run and the stress test both worked as expected on real hardware. The square sizes and the per-pass feed ramp are printed in the program's own comments, so what will run is readable in the Job tab before Cycle Start.</p></div>
+</div>
+<!-- ===== #429 ===== -->
+<div class="pr">
+<h2 id="pr429"><span class="badge">#429</span>Carve view: work envelope as a dotted outline</h2>
+<table class="files">
+<tr><th>File</th><th style="text-align:right">+</th><th style="text-align:right">&minus;</th></tr>
+<tr><td class="mono">CNC GCodeViewer/CarveView.xaml.cs</td><td class="num add">45</td><td class="num del">7</td></tr>
+<tr><td class="mono">CNC GCodeViewer/CarveViewOptionsControl.xaml</td><td class="num add">3</td><td class="num">0</td></tr>
+<tr><td class="mono">CNC Controls/AppConfig.cs</td><td class="num add">10</td><td class="num del">4</td></tr>
+<tr><td class="mono">Locale/*/csv (7 locales)</td><td class="num add">14</td><td class="num">0</td></tr>
+</table>
+<div class="desc"><p>The 3D view's only cue for the machine's reachable envelope was the bed grid's edge &mdash; the grid is drawn exactly to the $130&ndash;$132 extents, but nothing showed the walls or the Z ceiling, and nothing <em>said</em> the grid edge was a boundary. A new <strong>Work envelope</strong> checkbox (View options on the view itself, and Settings &gt; User Interface &gt; 3D View &mdash; the same control hosts both) draws the envelope as a <strong>green dotted wireframe box</strong>, placed in work coordinates by the current work offset, exactly the numbers the grid already uses. On by default.</p><ul><li><strong>Dotted by construction:</strong> Helix line visuals only draw solid strokes, so each of the twelve edges is chopped into 4&nbsp;mm dashes with 4&nbsp;mm gaps &mdash; more, shorter segments in the same point list. The boundary reads as a boundary instead of competing with the toolpath.</li><li><strong>The toggle participates in the scene signature,</strong> so flipping it rebuilds the scene immediately rather than being discarded as a redundant rebuild.</li></ul><p class="foot">Verified live on the bench: box matches the grid footprint, origin sits inside it after a mid-table G54 zero, toggle applies instantly.</p></div>
+</div>
+<!-- ===== #430 ===== -->
+<div class="pr">
+<h2 id="pr430"><span class="badge">#430</span>Errors pop a plain message box naming the cause, not the status log</h2>
+<table class="files">
+<tr><th>File</th><th style="text-align:right">+</th><th style="text-align:right">&minus;</th></tr>
+<tr><td class="mono">ioSender XL/MainWindow.xaml.cs</td><td class="num add">77</td><td class="num del">97</td></tr>
+<tr><td class="mono">CNC Controls/AppConfig.cs</td><td class="num add">0</td><td class="num del">11</td></tr>
+<tr><td class="mono">CNC Controls/UiGeneralConfigControl.xaml</td><td class="num add">0</td><td class="num del">6</td></tr>
+<tr><td class="mono">CNC Core/ConfigOverlay.cs</td><td class="num add">1</td><td class="num del">1</td></tr>
+<tr><td class="mono">Presets + Default-App.config (3 files)</td><td class="num add">0</td><td class="num del">3</td></tr>
+<tr><td class="mono">Locale/*/csv (7 locales)</td><td class="num add">0</td><td class="num del">14</td></tr>
+</table>
+<div class="desc"><p>Field feedback from the first outside install (Phil, with an E-Stop asserted): every refused click opened the <em>Status messages since launch</em> window &mdash; the whole session's history, with the one relevant line (<code>! Not allowed while critical event is active.</code>) last. &ldquo;I would prefer a simple message that points to the cause. At present, it will confuse many.&rdquo;</p><ul><li><strong>An arriving error now shows a small message box:</strong> the error text, a plain-language cause line when the controller's reported state names one &mdash; <em>&ldquo;The E-Stop is asserted: release it, then press Reset.&rdquo;</em> (E-Stop signal or alarm&nbsp;11), an open safety door, or a plain alarm: exactly the critical-event states behind grblHAL's error&nbsp;79, whose own text names no cause and no way out &mdash; and a <strong>Status log...</strong> button for the full history.</li><li><strong>One dialog at a time:</strong> with E-Stop held, every click produces an error; the gate keeps them from stacking. Every message still lands in the log behind the Status button regardless.</li><li><strong>The log window now only opens on request</strong> (Status button, classic strip's message line, or that button), so the auto-pop/auto-close machinery and its &ldquo;Dismiss pop-up status window after&rdquo; settings slider are removed &mdash; setting, overlay-carried entry, preset/default rows and locale rows together.</li></ul><p class="foot">Verified on the bench against a refusing controller: small box with cause line and working Status log button; settings page no longer shows the slider.</p></div>
 </div>
 </section>
 
