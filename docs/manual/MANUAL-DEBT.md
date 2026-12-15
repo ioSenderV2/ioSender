@@ -8,6 +8,21 @@ then `publish-pages.ps1`. Check items off as done; delete the section once a bat
 
 ---
 
+## Debt from the error message box (changelog #430, shipped 2026-12-14)
+
+Errors no longer auto-pop the Status window. A small message box shows the error text, a
+plain-language cause line (E-Stop asserted / door open / in alarm), and a **Status log...** button;
+the Status window itself now opens only on request. The "Dismiss pop-up status window after n
+seconds" setting is REMOVED.
+
+- [ ] `index.html` ~line 1333-1340 ("What actually happened — the Status window and the log") —
+      the window no longer "opens itself"; describe the error message box and its Status log button.
+- [ ] `index.html` ~line 2875 — the **Dismiss pop-up status window after n seconds** settings bullet
+      documents a control that no longer exists; delete it.
+- [ ] `index.html` ~line 3455 — "from the pop-up Status window" → the error message box.
+- [ ] Also new, same sweep: changelog #429 added a **Work envelope** checkbox (green dotted box) to
+      the 3D view's View options — mention it wherever the View options checkboxes are listed.
+
 ## Debt from the main-menu overhaul (changelog #84, shipped 2026-07-09)
 
 The menu bar, toolbar row, program view, console, and camera access all changed. Impact:
