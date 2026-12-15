@@ -172,16 +172,137 @@ namespace CNC.Controls
                 Add(new BindingRow(b, z.Label) { IsZoomAction = true, ActionGroup = z.Group, Description = z.Description ?? z.Label });
             }
 
+            AddJogPresetRow();
+            AddCarveMouseRows();
+
             BuildGroupStates();
 
             var view = new ListCollectionView(rows);
             view.GroupDescriptions.Add(new PropertyGroupDescription(nameof(BindingRow.Category)));
             view.SortDescriptions.Add(new SortDescription(nameof(BindingRow.CategoryOrder), ListSortDirection.Ascending));
-            view.SortDescriptions.Add(new SortDescription(nameof(BindingRow.Label), ListSortDirection.Ascending));
+            view.SortDescriptions.Add(new SortDescription(nameof(BindingRow.SortKey), ListSortDirection.Ascending));
             grid.ItemsSource = view;
 
             UpdateJogPresetRadios();
             UpdateConflicts();
+        }
+
+        // ---- in-group choice rows -------------------------------------------------------------
+        // These used to be controls in the strip ABOVE the grid, where nobody found them ("they're
+        // buried in the middle of a bunch of text", 2026-12-15). Each now sits at the top of the
+        // group it governs, so picking a preset visibly rewrites the rows directly beneath it.
+
+        private const string JogPresetNumpad = "Numeric keypad";
+        private const string JogPresetTopRow = "Top-row numbers";
+        private const string ChoiceCustom = "Custom";
+
+        private BindingRow jogPresetRow;
+
+        private void AddJogPresetRow()
+        {
+            jogPresetRow = new BindingRow("Presets",
+                new List<string> { JogPresetNumpad, JogPresetTopRow, ChoiceCustom },
+                () =>
+                {
+                    var row = rows.FirstOrDefault(r => r.Model.Method == "JogBaseControl.JogStep0");
+                    Key k = row == null ? Key.None : row.Model.Key;
+                    return k >= Key.NumPad0 && k <= Key.NumPad9 ? JogPresetNumpad
+                         : k >= Key.D1 && k <= Key.D9 ? JogPresetTopRow
+                         : ChoiceCustom;
+                },
+                v =>
+                {
+                    if (v == ChoiceCustom)
+                        return;   // "Custom" is a readout, not a command - rebinding any row below produces it
+                    SetJogPreset(v == JogPresetTopRow);
+                    UpdateConflicts();
+                })
+            {
+                Description = "Set all the jog step/feed keys below at once: the numeric keypad layout, or top-row numbers for keyboards without a keypad. Rebinding any single key below shows as Custom.",
+                SortKey = "0|0"
+            };
+            jogPresetRow.Set("Jog speed & step", 1);
+            rows.Add(jogPresetRow);
+        }
+
+        // The 3D view's mouse gestures, assigned here like keys. Tokens ("Right", "Shift+Middle",
+        // "None") live in CarveViewConfig; rows show them as "Right drag" etc. CarveView re-applies
+        // the gestures through its own PropertyChanged subscription the moment one changes.
+        private static readonly string[] mouseTokens = { "Left", "Middle", "Right", "Shift+Left", "Shift+Middle", "Shift+Right", "Ctrl+Left", "Ctrl+Middle", "Ctrl+Right" };
+
+        private static string MouseDisplay(string token) { return token == "None" ? "None" : token + " drag"; }
+        private static string MouseToken(string display) { return display == "None" ? "None" : display.Substring(0, display.Length - " drag".Length); }
+
+        private static List<string> MouseChoices(bool withNone)
+        {
+            var list = new List<string>();
+            if (withNone)
+                list.Add("None");
+            foreach (var t in mouseTokens)
+                list.Add(MouseDisplay(t));
+            return list;
+        }
+
+        // Preset definitions: Classic is Helix's stock set (measured off the vendored DLL,
+        // 2026-12-15); Fusion 360 is the operator's muscle memory. Order: orbit, orbit2, pan, pan2, zoom.
+        private static readonly string[] presetClassic = { "Right", "None", "Shift+Right", "Middle", "Ctrl+Right" };
+        private static readonly string[] presetFusion = { "Right", "Shift+Middle", "Middle", "Shift+Right", "Ctrl+Right" };
+
+        private readonly List<BindingRow> carveMouseRows = new List<BindingRow>();
+
+        private void AddCarveMouseRows()
+        {
+            var cfg = AppConfig.Settings.CarveView;
+
+            Func<string[]> current = () => new[] { cfg.OrbitMouse, cfg.OrbitMouse2, cfg.PanMouse, cfg.PanMouse2, cfg.ZoomMouse };
+            Action<string[]> apply = p => { cfg.OrbitMouse = p[0]; cfg.OrbitMouse2 = p[1]; cfg.PanMouse = p[2]; cfg.PanMouse2 = p[3]; cfg.ZoomMouse = p[4]; };
+
+            var preset = new BindingRow("Presets",
+                new List<string> { "Classic", "Fusion 360", ChoiceCustom },
+                () => current().SequenceEqual(presetClassic) ? "Classic"
+                    : current().SequenceEqual(presetFusion) ? "Fusion 360"
+                    : ChoiceCustom,
+                v =>
+                {
+                    if (v == ChoiceCustom)
+                        return;
+                    apply(v == "Fusion 360" ? presetFusion : presetClassic);
+                    AppConfig.Settings.Save();
+                    foreach (var r in carveMouseRows)
+                        r.RefreshChoice();
+                })
+            {
+                Description = "Set all five mouse assignments below at once. Classic: right-drag orbits, middle or Shift+right pans. Fusion 360: middle pans, Shift+middle orbits, right-drag still orbits. Changing any row below shows as Custom.",
+                SortKey = "0|0"
+            };
+            preset.Set(ActionKeyBinder.CarveGroup, 9);
+            rows.Add(preset);
+
+            Action<string, string, int, Func<string>, Action<string>, bool> add = (label, desc, order, get, set, withNone) =>
+            {
+                var row = new BindingRow(label, MouseChoices(withNone),
+                    () => MouseDisplay(get()),
+                    v =>
+                    {
+                        set(MouseToken(v));
+                        AppConfig.Settings.Save();
+                        preset.RefreshChoice();
+                    })
+                {
+                    Description = desc,
+                    SortKey = "0|" + order
+                };
+                row.Set(ActionKeyBinder.CarveGroup, 9);
+                rows.Add(row);
+                carveMouseRows.Add(row);
+            };
+
+            carveMouseRows.Clear();
+            add("Orbit (mouse)", "Rotate the camera around the scene. The drag that orbits.", 1, () => cfg.OrbitMouse, v => cfg.OrbitMouse = v, false);
+            add("Orbit alternate (mouse)", "A second drag that also orbits - None to have just one.", 2, () => cfg.OrbitMouse2, v => cfg.OrbitMouse2 = v, true);
+            add("Pan (mouse)", "Slide the camera sideways. The drag that pans.", 3, () => cfg.PanMouse, v => cfg.PanMouse = v, false);
+            add("Pan alternate (mouse)", "A second drag that also pans - None to have just one.", 4, () => cfg.PanMouse2, v => cfg.PanMouse2 = v, true);
+            add("Zoom (mouse)", "A drag that zooms. The scroll wheel always zooms regardless.", 5, () => cfg.ZoomMouse, v => cfg.ZoomMouse = v, true);
         }
 
         private void Add(BindingRow row)
@@ -443,42 +564,13 @@ namespace CNC.Controls
             UpdateConflicts();
         }
 
-        private bool suppressPreset = false;
-
-        // Reflect the current jog-preset bindings in the radio buttons without re-applying them.
+        // The "Presets" rows are readouts of the rows under them, so any binding change may flip one
+        // to/from Custom - recomputed here, the one path every change funnels through.
         private void UpdateJogPresetRadios()
         {
-            if (rbNumpad == null || rbTopRow == null)
-                return;
-
-            var row = rows.FirstOrDefault(r => r.Model.Method == "JogBaseControl.JogStep0");
-            Key k = row == null ? Key.None : row.Model.Key;
-
-            suppressPreset = true;
-            rbNumpad.IsChecked = k >= Key.NumPad0 && k <= Key.NumPad9;
-            rbTopRow.IsChecked = k >= Key.D1 && k <= Key.D9;
-            suppressPreset = false;
-        }
-
-        // The 3D view applies the scheme the moment the property changes (its own PropertyChanged
-        // subscription), so like the view-options dialog this writes the live object and saves -
-        // there is no commit step a mouse scheme could sensibly wait for.
-        private bool suppressCarveMouse;
-        private void CarveMouse_SelectionChanged(object sender, System.Windows.Controls.SelectionChangedEventArgs e)
-        {
-            if (suppressCarveMouse)
-                return;
-            AppConfig.Settings.CarveView.MouseScheme = cbxCarveMouse.SelectedIndex == 1 ? CarveMouseScheme.Fusion360 : CarveMouseScheme.Classic;
-            AppConfig.Settings.Save();
-        }
-
-        private void JogPreset_Checked(object sender, RoutedEventArgs e)
-        {
-            if (suppressPreset)
-                return;
-
-            SetJogPreset(rbTopRow.IsChecked == true);
-            UpdateConflicts();
+            jogPresetRow?.RefreshChoice();
+            foreach (var r in carveMouseRows)
+                r.RefreshChoice();
         }
 
         private void SetJogPreset(bool topRow)
@@ -575,10 +667,9 @@ namespace CNC.Controls
             // write straight to Config.TabShortcuts) are reflected here, even though this editor is built once.
             SyncTabRows();
 
-            // 3D view mouse scheme - reflect the stored choice (it can also change via a preset load).
-            suppressCarveMouse = true;
-            cbxCarveMouse.SelectedIndex = AppConfig.Settings.CarveView.MouseScheme == CarveMouseScheme.Fusion360 ? 1 : 0;
-            suppressCarveMouse = false;
+            // The choice rows may be stale against settings changed elsewhere (a preset load, the
+            // view-options dialog) - they are readouts, so recompute on every show.
+            UpdateJogPresetRadios();
 
             if (_controllerHooked || GamepadInput.Service == null || GamepadInput.Mapper == null)
                 return;
@@ -767,6 +858,11 @@ namespace CNC.Controls
                 .ToList();
 
             lblConflict.Text = dups.Count == 0 ? string.Empty : "Duplicate: " + string.Join(", ", dups);
+
+            // Every binding change funnels through here, and a change to a jog key may flip the
+            // group's Presets readout to Custom. Re-entry safe: RefreshChoice only notifies, and the
+            // choice setter no-ops when the value is unchanged.
+            UpdateJogPresetRadios();
         }
 
         private static IEnumerable<T> FindVisualChildren<T>(DependencyObject parent) where T : DependencyObject
@@ -909,7 +1005,7 @@ namespace CNC.Controls
             { "Zeroing", "Set the work-coordinate zero for an axis (or all axes)." },
             { "Program", "Program-level toggles (optional stop, single block, probe state), the console window, and the run strip's MDI and Status buttons." },
             { "Probing", "Start or stop probing and toggle the probe-connected state." },
-            { ActionKeyBinder.CarveGroup, "The 3D view's playback (Play/Pause/Stop - the keyboard's media keys are natural choices, if yours arrive as key presses) and its draw toggles. All unbound by default. Reset view and View options stay buttons on the view itself." },
+            { ActionKeyBinder.CarveGroup, "The 3D view: mouse assignments for orbit/pan/zoom (with a Presets row - Classic or Fusion 360 - that sets all five), camera view keys, playback (Play/Pause/Stop - the keyboard's media keys are natural choices, if yours arrive as key presses) and draw toggles. Keys all unbound by default. Reset view and View options stay buttons on the view itself." },
             { MenuGroup, "The built-in main-menu commands - Connect, File and Help. These are not views and cannot be placed on the tab strip. All unbound by default; a menu command that is greyed out does nothing when its key is pressed." },
             { TopLevelGroup, "The views that can sit on the top-level tab strip. A key reaches its target wherever that target currently lives - as a tab, or on the menu that hosts it when it is off the bar - so moving something in Settings > Top-level tabs never costs it its shortcut. All unbound by default." },
             { "Other", "Additional actions." }
@@ -1155,6 +1251,39 @@ namespace CNC.Controls
             public string ActionGroup { get; set; }   // ActionKeyBinder.ActionInfo.Group, when the entry names one
             public bool IsJog { get { return Model.IsJog; } }
 
+            // ---- choice rows: a dropdown in the shortcut column instead of a key-capture button ----
+            // A setting that LIVES IN a group, assigned like a key but from a fixed list - the jog
+            // preset, the 3D view's mouse gestures. The operator's words (2026-12-15): "just because
+            // they're on the mouse doesn't mean we can't treat them like keys."
+            public List<string> Choices { get; private set; }
+            public bool IsChoice { get { return Choices != null; } }
+            private Func<string> getChoice;
+            private Action<string> setChoice;
+            public string SelectedChoice
+            {
+                get { return getChoice?.Invoke(); }
+                set
+                {
+                    if (setChoice == null || value == null || value == SelectedChoice)
+                        return;
+                    setChoice(value);
+                    Notify(nameof(SelectedChoice));
+                }
+            }
+            public void RefreshChoice() { Notify(nameof(SelectedChoice)); }
+
+            // Within a group rows sort by SortKey; the "1|" default keeps alphabetical order for key
+            // rows while letting choice rows pin themselves to the top of the group in a fixed order.
+            public string SortKey { get; set; }
+
+            public BindingRow(string label, List<string> choices, Func<string> get, Action<string> set)
+                : this(new KeypressHandler.KeyBinding { Method = "choice:" + label, Context = "null", Key = Key.None, DefaultKey = Key.None }, label)
+            {
+                Choices = choices;
+                getChoice = get;
+                setChoice = set;
+            }
+
             public string Category { get; private set; }
             public int CategoryOrder { get; private set; }
             public void Set(string category, int order) { Category = category; CategoryOrder = order; }
@@ -1213,6 +1342,7 @@ namespace CNC.Controls
             {
                 Model = model;
                 Label = label;
+                SortKey = "1|" + label;
                 StartupKey = model.Key;
                 StartupModifiers = model.Modifiers;
             }

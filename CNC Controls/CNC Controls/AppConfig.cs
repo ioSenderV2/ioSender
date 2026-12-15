@@ -196,13 +196,6 @@ namespace CNC.Controls
     /// three levels deep, and every one of them hides something the view otherwise always draws. Options
     /// about a picture belong next to the picture.
     /// </summary>
-    /// <summary>How the mouse drives the 3D view's camera - see CarveView.ApplyMouseScheme.</summary>
-    public enum CarveMouseScheme
-    {
-        Classic = 0,    // Helix stock: right-drag orbits, Shift+right or middle pans
-        Fusion360 = 1   // middle pans, Shift+middle orbits; right-drag orbit kept
-    }
-
     [Serializable]
     public class CarveViewConfig : ViewModelBase
     {
@@ -237,13 +230,19 @@ namespace CNC.Controls
         /// </summary>
         public bool ShowWorkEnvelope { get { return _showWorkEnvelope; } set { _showWorkEnvelope = value; OnPropertyChanged(); } }
 
-        private CarveMouseScheme _mouseScheme = CarveMouseScheme.Classic;
-        /// <summary>
-        /// Mouse scheme for the 3D view's camera. Classic (the Helix stock gestures) by default -
-        /// "make defaults what they were before" (operator, 2026-12-15); Fusion 360 muscle memory is
-        /// the selectable alternative. Chosen in Settings &gt; Keyboard, applied live by CarveView.
-        /// </summary>
-        public CarveMouseScheme MouseScheme { get { return _mouseScheme; } set { _mouseScheme = value; OnPropertyChanged(); } }
+        // The 3D view's mouse-drag assignments, as gesture tokens: an optional "Shift+"/"Ctrl+"
+        // modifier plus Left/Middle/Right, or "None" (parsed by CarveView.ApplyMouseGestures).
+        // Defaults are the Helix stock set - "make defaults what they were before" (operator,
+        // 2026-12-15). Assigned per function in Settings > Keyboard's 3D view group, where a Presets
+        // row writes all five at once (Classic / Fusion 360); applied live by CarveView.
+        private string _orbitMouse = "Right", _orbitMouse2 = "None",
+                       _panMouse = "Shift+Right", _panMouse2 = "Middle", _zoomMouse = "Ctrl+Right";
+
+        public string OrbitMouse { get { return _orbitMouse; } set { _orbitMouse = value; OnPropertyChanged(); } }
+        public string OrbitMouse2 { get { return _orbitMouse2; } set { _orbitMouse2 = value; OnPropertyChanged(); } }
+        public string PanMouse { get { return _panMouse; } set { _panMouse = value; OnPropertyChanged(); } }
+        public string PanMouse2 { get { return _panMouse2; } set { _panMouse2 = value; OnPropertyChanged(); } }
+        public string ZoomMouse { get { return _zoomMouse; } set { _zoomMouse = value; OnPropertyChanged(); } }
 
         /// <summary>
         /// Let the tool cone follow the machine while a job streams. The cheap half: one Origin

@@ -143,7 +143,7 @@ namespace CNC.Controls.Viewer
             ActionKeyBinder.Register("Carve.ViewRight",  k => ExecCameraCommand(HelixToolkit.Wpf.CameraController.RightViewCommand));
             ActionKeyBinder.Register("Carve.OrthoToggle", k => { viewport.Orthographic = !viewport.Orthographic; return true; });
 
-            ApplyMouseScheme();
+            ApplyMouseGestures();
         }
 
         private bool ExecCameraCommand(System.Windows.Input.RoutedCommand cmd)
@@ -156,25 +156,48 @@ namespace CNC.Controls.Viewer
         }
 
         /// <summary>
-        /// Mouse gestures for the camera, from CarveViewConfig.MouseScheme. Classic is Helix's stock
-        /// set, measured off the vendored DLL (2026-12-15): right-drag orbits, Shift+right pans with
-        /// middle as the alternate, RotateGesture2 empty. Fusion 360 swaps pan onto plain middle and
-        /// orbit onto Shift+middle (the stock right-drag orbit is kept - it collides with nothing).
+        /// Mouse gestures for the camera, from the five per-function assignments in CarveViewConfig
+        /// (set in Settings &gt; Keyboard's 3D view group). Defaults are Helix's stock set, measured
+        /// off the vendored DLL (2026-12-15): right-drag orbits, Shift+right or middle pans,
+        /// Ctrl+right drag-zooms. The primary orbit/pan fall back to those if a stored token fails
+        /// to parse - a view that cannot be orbited is strictly worse than one with the wrong button.
         /// </summary>
-        private void ApplyMouseScheme()
+        private void ApplyMouseGestures()
         {
-            bool fusion = AppConfig.Settings.CarveView.MouseScheme == CarveMouseScheme.Fusion360;
+            var cfg = AppConfig.Settings.CarveView;
 
-            viewport.RotateGesture = new System.Windows.Input.MouseGesture(System.Windows.Input.MouseAction.RightClick);
-            viewport.RotateGesture2 = fusion
-                ? new System.Windows.Input.MouseGesture(System.Windows.Input.MouseAction.MiddleClick, System.Windows.Input.ModifierKeys.Shift)
-                : null;
-            viewport.PanGesture = fusion
-                ? new System.Windows.Input.MouseGesture(System.Windows.Input.MouseAction.MiddleClick)
-                : new System.Windows.Input.MouseGesture(System.Windows.Input.MouseAction.RightClick, System.Windows.Input.ModifierKeys.Shift);
-            viewport.PanGesture2 = fusion
-                ? new System.Windows.Input.MouseGesture(System.Windows.Input.MouseAction.RightClick, System.Windows.Input.ModifierKeys.Shift)
-                : new System.Windows.Input.MouseGesture(System.Windows.Input.MouseAction.MiddleClick);
+            viewport.RotateGesture = ParseMouseGesture(cfg.OrbitMouse)
+                ?? new System.Windows.Input.MouseGesture(System.Windows.Input.MouseAction.RightClick);
+            viewport.RotateGesture2 = ParseMouseGesture(cfg.OrbitMouse2);
+            viewport.PanGesture = ParseMouseGesture(cfg.PanMouse)
+                ?? new System.Windows.Input.MouseGesture(System.Windows.Input.MouseAction.RightClick, System.Windows.Input.ModifierKeys.Shift);
+            viewport.PanGesture2 = ParseMouseGesture(cfg.PanMouse2);
+            viewport.ZoomGesture = ParseMouseGesture(cfg.ZoomMouse);
+        }
+
+        // "Shift+Middle" -> the gesture; "None", null, or an unknown token -> null (no binding).
+        private static System.Windows.Input.MouseGesture ParseMouseGesture(string token)
+        {
+            if (string.IsNullOrEmpty(token) || token == "None")
+                return null;
+
+            var mods = System.Windows.Input.ModifierKeys.None;
+            string button = token;
+            int plus = token.LastIndexOf('+');
+            if (plus > 0)
+            {
+                button = token.Substring(plus + 1);
+                if (token.IndexOf("Shift", StringComparison.OrdinalIgnoreCase) >= 0) mods |= System.Windows.Input.ModifierKeys.Shift;
+                if (token.IndexOf("Ctrl", StringComparison.OrdinalIgnoreCase) >= 0) mods |= System.Windows.Input.ModifierKeys.Control;
+            }
+
+            switch (button)
+            {
+                case "Left": return new System.Windows.Input.MouseGesture(System.Windows.Input.MouseAction.LeftClick, mods);
+                case "Middle": return new System.Windows.Input.MouseGesture(System.Windows.Input.MouseAction.MiddleClick, mods);
+                case "Right": return new System.Windows.Input.MouseGesture(System.Windows.Input.MouseAction.RightClick, mods);
+                default: return null;
+            }
         }
 
         private void CarveView_Loaded(object sender, RoutedEventArgs e)
@@ -229,11 +252,16 @@ namespace CNC.Controls.Viewer
 
         private void ViewOptions_Changed(object sender, PropertyChangedEventArgs e)
         {
-            // The mouse scheme shapes input, not the scene - apply it and skip the rebuild.
-            if (e.PropertyName == nameof(CarveViewConfig.MouseScheme))
+            // The mouse assignments shape input, not the scene - apply them and skip the rebuild.
+            switch (e.PropertyName)
             {
-                ApplyMouseScheme();
-                return;
+                case nameof(CarveViewConfig.OrbitMouse):
+                case nameof(CarveViewConfig.OrbitMouse2):
+                case nameof(CarveViewConfig.PanMouse):
+                case nameof(CarveViewConfig.PanMouse2):
+                case nameof(CarveViewConfig.ZoomMouse):
+                    ApplyMouseGestures();
+                    return;
             }
             ScheduleBuild();
         }

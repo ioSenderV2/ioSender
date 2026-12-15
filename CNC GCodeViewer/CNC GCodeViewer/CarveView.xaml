@@ -11,10 +11,9 @@
          and a cone that follows either the live machine position or - on Play - the simulated tool.
          Material removal comes later. -->
     <Grid>
-        <!-- Mouse gestures are applied in code (ApplyMouseScheme) from CarveViewConfig.MouseScheme:
-             Classic (Helix stock - right-drag orbits, Shift+right or middle pans) by default, or
-             Fusion 360 (middle pans, Shift+middle orbits, right-drag orbit kept). Selected in
-             Settings > Keyboard. -->
+        <!-- Mouse gestures are applied in code (ApplyMouseGestures) from the five per-function
+             assignments in CarveViewConfig (OrbitMouse/OrbitMouse2/PanMouse/PanMouse2/ZoomMouse),
+             edited in Settings > Keyboard's 3D view group. Defaults are the Helix stock set. -->
         <helix:HelixViewport3D x:Name="viewport" ZoomExtentsWhenLoaded="False"
                                ShowViewCube="True" ShowCoordinateSystem="True" Background="#FFFBF4CF"
                                RotateAroundMouseDownPoint="True" ZoomAroundMouseDownPoint="True">
