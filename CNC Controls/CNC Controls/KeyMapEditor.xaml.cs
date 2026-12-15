@@ -267,6 +267,7 @@ namespace CNC.Controls
                     if (v == ChoiceCustom)
                         return;
                     apply(v == "Fusion 360" ? presetFusion : presetClassic);
+                    CNC.Core.DebugLog.Write("keymap", "carve mouse preset '" + v + "' applied: " + string.Join(",", current()));
                     AppConfig.Settings.Save();
                     foreach (var r in carveMouseRows)
                         r.RefreshChoice();
@@ -575,6 +576,7 @@ namespace CNC.Controls
 
         private void SetJogPreset(bool topRow)
         {
+            int applied = 0;
             foreach (var row in rows)
             {
                 Key key;
@@ -584,8 +586,10 @@ namespace CNC.Controls
                     row.Model.Key = key;
                     row.Model.Modifiers = mods;
                     row.Refresh();
+                    applied++;
                 }
             }
+            CNC.Core.DebugLog.Write("keymap", string.Format("SetJogPreset(topRow={0}): {1} rows rewritten", topRow, applied));
         }
 
         // The NumPad-bound jog actions and their top-row equivalents (for keyboards without a keypad).
@@ -1264,6 +1268,9 @@ namespace CNC.Controls
                 get { return getChoice?.Invoke(); }
                 set
                 {
+                    CNC.Core.DebugLog.Write("keymap", string.Format("choice '{0}': '{1}' -> '{2}'{3}",
+                        Label, SelectedChoice, value,
+                        setChoice == null ? " REFUSED: no setter" : value == null ? " REFUSED: null" : value == SelectedChoice ? " REFUSED: unchanged" : string.Empty));
                     if (setChoice == null || value == null || value == SelectedChoice)
                         return;
                     setChoice(value);
