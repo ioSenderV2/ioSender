@@ -105,7 +105,7 @@ namespace CNC.Core
             "UseFriendlyRunLabels",
             // How the app behaves for you. Habits rather than layout, but they ARE user-interface settings,
             // and switching presets is lossless - whatever you had is written back under the name you left.
-            "KeepMdiFocus", "KeepWindowSize", "EscClosesTab", "StatusWindowAutoCloseSeconds",
+            "KeepMdiFocus", "KeepWindowSize", "EscClosesTab",
             "AutoSaveSettings", "PromptOnSave",
             // Feedback.
             "SoundOnLimit", "SoundOnProbe", "SoundOnAlarm"

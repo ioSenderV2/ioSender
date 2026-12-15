@@ -113,7 +113,6 @@
       <KeepMdiFocus>true</KeepMdiFocus>
       <KeepWindowSize>true</KeepWindowSize>
       <EscClosesTab>false</EscClosesTab>
-      <StatusWindowAutoCloseSeconds>10</StatusWindowAutoCloseSeconds>
       <AutoSaveSettings>false</AutoSaveSettings>
       <PromptOnSave>false</PromptOnSave>
       <SoundOnLimit>None</SoundOnLimit>

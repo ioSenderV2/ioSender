@@ -157,7 +157,7 @@ namespace GCode_Sender
             // Routed through the normal funnel rather than StatusLog.Write so it reaches BOTH the Status
             // window and the durable file in one line. LogDetail, not Message: Message would also replace
             // the one-line status readout, and the build identity is not a headline. Not an error either,
-            // so it cannot auto-pop the window - only isError does that (see FlashMessage).
+            // so it cannot pop the error message box - only isError does that (see FlashMessage).
             (DataContext as GrblViewModel)?.LogDetail(VersionBanner);
 
             UpdateFusionAddinMenu();
@@ -513,22 +513,80 @@ namespace GCode_Sender
             }
 
             // The message strip this used to flash is gone from the run strip (2026-08-10), so arriving
-            // text opens the log window instead - a message that nothing displays is a message lost.
+            // text has to be displayed somewhere - a message that nothing displays is a message lost.
             //
             // But only for something worth interrupting over. Popping a window in front of the operator
             // is the strongest notification this app has, and spending it on "<name> ready - press Start
             // to run" - a sentence the green Run button already says, posted every time a program becomes
-            // ready - made it noise. Errors and alarms still pop. Everything else is recorded in
-            // GrblViewModel.MessageLog exactly as before and is one Status click away, so nothing is lost;
-            // it just stops taking the screen.
+            // ready - made it noise. Errors and alarms pop a small message box; everything else is
+            // recorded in GrblViewModel.MessageLog exactly as before and is one Status click away, so
+            // nothing is lost - it just stops taking the screen.
             //
-            // Deliberately NOT ShowMessageLog(autoPopped: false) for the quiet case: that means "the
-            // operator opened this", which CANCELS a pending auto-close (see ArmMessageLogAutoClose), so a
-            // routine message arriving behind an error window would strand it on screen indefinitely.
+            // The box used to be the full status log window, which buried the one relevant line under the
+            // whole session's history - Phil, 2026-12-14, with an E-Stop asserted: "opens a window with a
+            // bunch of data ... I would prefer a simple message that points to the cause. At present, it
+            // will confuse many." So: the message itself, a plain-language cause line when the controller
+            // state names one, and a button for the full log for whoever wants the history.
             if (isError)
-                ShowMessageLog(autoPopped: true);
+                ShowErrorMessage();
             else
                 RefreshMessageLogText();
+        }
+
+        // One error dialog at a time. A refused click with E-Stop asserted produces an error PER CLICK,
+        // and the dialog is modal - without the gate each queued FlashMessage would re-open it the moment
+        // the last one was dismissed. Every message is in the log regardless.
+        private bool errorMessageShowing = false;
+
+        private void ShowErrorMessage()
+        {
+            var model = DataContext as GrblViewModel;
+            string msg = model?.Message;
+            if (string.IsNullOrWhiteSpace(msg) || errorMessageShowing)
+            {
+                RefreshMessageLogText();
+                return;
+            }
+
+            string cause = CriticalCause(model);
+            string text = cause == null ? msg : msg + "\n\n" + cause;
+
+            errorMessageShowing = true;
+            try
+            {
+                if (AppDialogs.Show(this, text, "Controller message", MessageBoxButton.YesNo, MessageBoxImage.Error,
+                                    MessageBoxResult.No, null, "Status log...", "Close") == MessageBoxResult.Yes)
+                    ShowMessageLog();
+                else
+                    RefreshMessageLogText();
+            }
+            finally
+            {
+                errorMessageShowing = false;
+            }
+        }
+
+        /// <summary>
+        /// The plain-language reason the controller is refusing, when its reported state names one -
+        /// null otherwise. These are the "critical event" states behind grblHAL's error 79, whose text
+        /// ("Not allowed while critical event is active.") names no cause and no way out.
+        /// </summary>
+        private static string CriticalCause(GrblViewModel model)
+        {
+            if (model == null)
+                return null;
+
+            if (model.Signals.Value.HasFlag(CNC.Core.Signals.EStop) ||
+                 (model.GrblState.State == GrblStates.Alarm && model.GrblState.Substate == 11))
+                return "The E-Stop is asserted: release it, then press Reset.";
+
+            if (model.GrblState.State == GrblStates.Door)
+                return "The safety door is open: close it, then press Reset.";
+
+            if (model.GrblState.State == GrblStates.Alarm)
+                return "The controller is in ALARM: press Reset, then Unlock, before running anything.";
+
+            return null;
         }
 
         // ---- -testserver: make the window permanently non-activatable (see the constructor comment) ----
@@ -3095,25 +3153,6 @@ namespace GCode_Sender
         private Window messageLogWindow;
         private TextBox messageLogText;
 
-        // An AUTO-POPPED log window is a notification - it appeared without being asked for, so it must
-        // not sit there covering the UI until someone dismisses it. It closes itself after this long.
-        // A window the operator opened from the Status button is NOT a notification and never self-closes,
-        // and an auto-popped one stops being a notification the moment they interact with it.
-        //
-        // Read fresh on every arm rather than captured once, so changing it in Settings takes effect on
-        // the next message instead of at the next launch. Clamped: below a second nobody can read it, and
-        // past a minute it has stopped being a notification and become a window that will not go away.
-        private static TimeSpan MessageLogAutoCloseDelay
-        {
-            get
-            {
-                int seconds = AppConfig.Settings.Base.StatusWindowAutoCloseSeconds;
-                return TimeSpan.FromSeconds(Math.Min(Math.Max(seconds, 1), 60));
-            }
-        }
-        private DispatcherTimer messageLogAutoClose;
-        private bool messageLogAutoPopped;
-
         /// <summary>
         /// The connection summary at the right end of the menu bar: "Connected: TARGET".
         /// It shares that row with the menu, so it HIDES itself on a narrow window rather than
@@ -3147,7 +3186,7 @@ namespace GCode_Sender
 
         private void ViewStatus_Click(object sender, RoutedEventArgs e)
         {
-            ShowMessageLog(autoPopped: false);
+            ShowMessageLog();
         }
 
         // The classic run strip's message line, which stands in for the Status button. A separate handler
@@ -3155,13 +3194,13 @@ namespace GCode_Sender
         // signature does not satisfy that delegate.
         private void ClassicStatusMessage_Click(object sender, System.Windows.Input.MouseButtonEventArgs e)
         {
-            ShowMessageLog(autoPopped: false);
+            ShowMessageLog();
         }
 
         /// <summary>
         /// Update the log window's text if it happens to be open, and do nothing at all if it is not.
-        /// The quiet counterpart to ShowMessageLog: a routine message keeps an already-open window
-        /// current without opening one, and without touching the auto-close countdown either way.
+        /// The quiet counterpart to ShowMessageLog: a message keeps an already-open window current
+        /// without opening one.
         /// </summary>
         private void RefreshMessageLogText()
         {
@@ -3177,20 +3216,16 @@ namespace GCode_Sender
         }
 
         /// <summary>
-        /// Show the status-message log, creating it on first use and refreshing it after. Called both
-        /// by the Status button and whenever a message arrives - the run strip no longer carries a
-        /// message strip, so this window IS how a message gets seen.
+        /// Show the status-message log, creating it on first use and refreshing it after. Opened by the
+        /// Status button, the classic strip's message line, and the error dialog's "Status log..."
+        /// button - never by itself: an arriving error shows a message box (ShowErrorMessage), and this
+        /// window is the history behind it.
         /// </summary>
-        private void ShowMessageLog(bool autoPopped)
+        private void ShowMessageLog()
         {
             var log = (DataContext as GrblViewModel)?.MessageLog;
             if (log == null || log.Count == 0)
                 return;
-
-            // Read BEFORE anything below mutates the state: a window that is already up and was NOT
-            // auto-popped belongs to the operator, so an arriving message may refresh it but must never
-            // start a countdown on it.
-            bool ownedByOperator = messageLogWindow != null && !messageLogAutoPopped;
 
             if (messageLogWindow != null)
             {
@@ -3198,7 +3233,6 @@ namespace GCode_Sender
                 messageLogText.ScrollToEnd();
                 if (!messageLogWindow.IsVisible)
                     messageLogWindow.Show();
-                ArmMessageLogAutoClose(autoPopped, ownedByOperator);
                 return;
             }
 
@@ -3224,9 +3258,7 @@ namespace GCode_Sender
                 Content = text
             };
             // This window is closed and rebuilt on every show, so without this its size and position reset
-            // every time - and it shows itself unprompted whenever a message arrives, so it would keep
-            // reappearing wherever IT chose rather than where it was put. Same restore/save/clamp shape as
-            // ConsoleWindow.RestorePlacement/SavePlacement.
+            // every time. Same restore/save/clamp shape as ConsoleWindow.RestorePlacement/SavePlacement.
             RestoreStatusWindowPlacement(win);
             win.Closing += (s2, e2) => SaveStatusWindowPlacement(win);
             win.Loaded += (s2, e2) => { text.CaretIndex = text.Text.Length; text.ScrollToEnd(); };
@@ -3241,66 +3273,14 @@ namespace GCode_Sender
                     win.Close();
                 }
             };
-            // Touching the window is the operator taking ownership of it: the countdown exists to clear an
-            // UNATTENDED notification, not to snatch the window away mid-scroll. Preview, not bubbling -
-            // the TextBox fills the window and handles most input itself (the wheel certainly), so a
-            // bubbling handler would simply never see it.
-            win.PreviewMouseDown += (s2, e2) => CancelMessageLogAutoClose();
-            win.PreviewKeyDown += (s2, e2) => CancelMessageLogAutoClose();
-            win.PreviewMouseWheel += (s2, e2) => CancelMessageLogAutoClose();
             win.Closed += (s2, e2) =>
             {
                 messageLogWindow = null;
                 messageLogText = null;
-                CancelMessageLogAutoClose();
             };
             messageLogWindow = win;
             messageLogText = text;
             win.Show();
-            ArmMessageLogAutoClose(autoPopped, ownedByOperator);
-        }
-
-        /// <summary>
-        /// Start, restart or stand down the auto-popped window's self-dismiss countdown.
-        /// </summary>
-        private void ArmMessageLogAutoClose(bool autoPopped, bool ownedByOperator)
-        {
-            if (!autoPopped)
-            {
-                // A deliberate open outranks any pending dismissal - including one already counting down
-                // on a window that popped by itself a moment ago.
-                CancelMessageLogAutoClose();
-                return;
-            }
-
-            if (ownedByOperator)
-                return;
-
-            messageLogAutoPopped = true;
-
-            if (messageLogAutoClose == null)
-            {
-                messageLogAutoClose = new DispatcherTimer();
-                messageLogAutoClose.Tick += (s, e) =>
-                {
-                    messageLogAutoClose.Stop();
-                    if (messageLogAutoPopped)
-                        messageLogWindow?.Close();
-                };
-            }
-
-            // Restart rather than let it run on, so the message that JUST arrived gets the full delay
-            // instead of inheriting the tail of the previous one's. The interval is set here, not at
-            // construction, so a change in Settings applies to the very next message.
-            messageLogAutoClose.Stop();
-            messageLogAutoClose.Interval = MessageLogAutoCloseDelay;
-            messageLogAutoClose.Start();
-        }
-
-        private void CancelMessageLogAutoClose()
-        {
-            messageLogAutoPopped = false;
-            messageLogAutoClose?.Stop();
         }
 
 
