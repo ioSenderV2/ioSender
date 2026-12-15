@@ -11,9 +11,19 @@
          and a cone that follows either the live machine position or - on Play - the simulated tool.
          Material removal comes later. -->
     <Grid>
+        <!-- Mouse gestures follow Fusion 360 (operator's muscle memory, 2026-12-14): middle-drag
+             pans, Shift+middle-drag orbits, wheel zooms. Helix's stock right-drag orbit is kept -
+             it collides with nothing in that scheme. RotateGesture2 rather than replacing
+             RotateGesture, so both orbits coexist. -->
         <helix:HelixViewport3D x:Name="viewport" ZoomExtentsWhenLoaded="False"
                                ShowViewCube="True" ShowCoordinateSystem="True" Background="#FFFBF4CF"
                                RotateAroundMouseDownPoint="True" ZoomAroundMouseDownPoint="True">
+            <helix:HelixViewport3D.PanGesture>
+                <MouseGesture MouseAction="MiddleClick"/>
+            </helix:HelixViewport3D.PanGesture>
+            <helix:HelixViewport3D.RotateGesture2>
+                <MouseGesture MouseAction="MiddleClick" Modifiers="Shift"/>
+            </helix:HelixViewport3D.RotateGesture2>
             <helix:HelixViewport3D.Camera>
                 <PerspectiveCamera LookDirection="-1,1,-1" UpDirection="0,0,1" FieldOfView="45"/>
             </helix:HelixViewport3D.Camera>
