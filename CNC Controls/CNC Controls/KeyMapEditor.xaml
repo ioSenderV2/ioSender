@@ -106,7 +106,7 @@
                                     </Style>
                                 </DataGridTextColumn.ElementStyle>
                             </DataGridTextColumn>
-                            <DataGridTemplateColumn x:Uid="col_shortcut" Header="Shortcut" Width="170" MinWidth="140">
+                            <DataGridTemplateColumn x:Uid="col_shortcut" Header="Shortcut" Width="255" MinWidth="210">
                                 <DataGridTemplateColumn.CellTemplate>
                                     <DataTemplate>
                                         <!-- A choice row (a preset, a mouse-gesture assignment) shows a dropdown
