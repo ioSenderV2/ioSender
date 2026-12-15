@@ -116,8 +116,12 @@
                                             <Button Content="{Binding DisplayText}" Style="{StaticResource BindingButton}"
                                                     Tag="{Binding}" Click="Binding_Click"
                                                     Visibility="{Binding IsChoice, Converter={StaticResource ChoiceHidden}}"/>
-                                            <ComboBox ItemsSource="{Binding Choices}" SelectedItem="{Binding SelectedChoice, Mode=TwoWay}"
-                                                      VerticalAlignment="Center"
+                                            <!-- SelectedItem is read from the row but written back in code
+                                                 (ChoiceCombo_SelectionChanged): measured 2026-12-15, the TwoWay
+                                                 write never fired from inside this grouped, read-only grid -
+                                                 zero setter hits in the trace across a session of flipping. -->
+                                            <ComboBox ItemsSource="{Binding Choices}" SelectedItem="{Binding SelectedChoice, Mode=OneWay}"
+                                                      VerticalAlignment="Center" SelectionChanged="ChoiceCombo_SelectionChanged"
                                                       Visibility="{Binding IsChoice, Converter={StaticResource ChoiceVisible}}"/>
                                         </Grid>
                                     </DataTemplate>

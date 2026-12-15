@@ -565,6 +565,20 @@ namespace CNC.Controls
             UpdateConflicts();
         }
 
+        // The choice dropdowns write their row IN CODE, like the key-capture button beside them: the
+        // TwoWay SelectedItem binding never wrote back from inside this grouped, read-only grid
+        // (traced 2026-12-15 - zero setter hits for a session of flipping). The property setter
+        // no-ops on an unchanged value, so the initial OneWay sync passing through here is harmless.
+        private void ChoiceCombo_SelectionChanged(object sender, System.Windows.Controls.SelectionChangedEventArgs e)
+        {
+            var combo = sender as System.Windows.Controls.ComboBox;
+            var row = combo?.DataContext as BindingRow;
+            CNC.Core.DebugLog.Write("keymap", string.Format("combo changed: row='{0}' item='{1}'",
+                row?.Label ?? "(no row)", combo?.SelectedItem ?? "(null)"));
+            if (row != null && combo.SelectedItem is string choice)
+                row.SelectedChoice = choice;
+        }
+
         // The "Presets" rows are readouts of the rows under them, so any binding change may flip one
         // to/from Custom - recomputed here, the one path every change funnels through.
         private void UpdateJogPresetRadios()
