@@ -160,7 +160,7 @@ at runtime; the <a href="#features-and-fixes">full changelog</a> follows below.
 
 <section id="features-and-fixes">
 <h1>Features &amp; Fixes</h1>
-<div class="sub">Fork <code>stevenrwood/ioSender</code> &nbsp;·&nbsp; base branch <code>master</code> &nbsp;·&nbsp; <strong>430 improvements in the <code>integration</code> build.</strong> The fork ships as one all-in-one build &mdash; every change below is already in the <code>integration</code> branch and consumed wholesale. &nbsp;·&nbsp; all LF-normalized (<code>.gitattributes</code> <code>* text=auto eol=lf</code>).</div>
+<div class="sub">Fork <code>stevenrwood/ioSender</code> &nbsp;·&nbsp; base branch <code>master</code> &nbsp;·&nbsp; <strong>433 improvements in the <code>integration</code> build.</strong> The fork ships as one all-in-one build &mdash; every change below is already in the <code>integration</code> branch and consumed wholesale. &nbsp;·&nbsp; all LF-normalized (<code>.gitattributes</code> <code>* text=auto eol=lf</code>).</div>
 
 <div class="feat">
 <div class="foot" style="margin:0 0 8px"><strong>Features at a glance</strong> &mdash; grouped by area. <span class="t-new">NEW</span> new capability, <span class="t-chg">CHG</span> changes existing behaviour, <span class="t-fix">FIX</span> bug fix. Numbers link to the detail below.</div>
@@ -512,6 +512,7 @@ at runtime; the <a href="#features-and-fixes">full changelog</a> follows below.
 <tr><td>The g-code emulator yields ONE frame &mdash; work coordinates &mdash; so the 3D view and the stock finally agree.</td><td class="tag"><span class="t-fix">FIX</span></td><td class="prs"><a href="#pr390">390</a></td></tr>
 <tr><td>The 3D view can track the tool, and carve the stock, while a program streams - two settings, both off by default.</td><td class="tag"><span class="t-fix">FIX</span></td><td class="prs"><a href="#pr421">421</a></td></tr>
 <tr><td>The 3D view can draw the machine's work envelope as a green dotted wireframe box - a Work envelope checkbox in View options, on by default.</td><td class="tag"><span class="t-new">NEW</span></td><td class="prs"><a href="#pr429">429</a></td></tr>
+<tr><td>The 3D view no longer opens zoomed onto the tool cone - framing re-arms when the envelope arrives - and Reset view is a button on the strip instead of living inside the View options dialog.</td><td class="tag"><span class="t-fix">FIX</span></td><td class="prs"><a href="#pr432">432</a></td></tr>
 </table>
 
 <h3>Macros, console &amp; keys</h3>
@@ -554,6 +555,7 @@ at runtime; the <a href="#features-and-fixes">full changelog</a> follows below.
 <tr><td>Tool-length offsets are logged as numbers rather than as the expression that produced them</td><td class="tag"><span class="t-fix">FIX</span></td><td class="prs"><a href="#pr410">410</a></td></tr>
 <tr><td>A &ldquo;driver: &lt;name&gt; version &lt;n&gt;&rdquo; line at connect, which is what distinguishes one simulator build from the next</td><td class="tag"><span class="t-new">NEW</span></td><td class="prs"><a href="#pr411">411</a></td></tr>
 <tr><td>Every status log opens with one line naming the version, assembly, commit, configuration and bitness it came from.</td><td class="tag"><span class="t-new">NEW</span></td><td class="prs"><a href="#pr414">414</a></td></tr>
+<tr><td>A 3D view group in the Keyboard editor: Play/Pause/Stop and draw toggles on bindable keys (media keys welcome), camera view snaps and ortho toggle, and the orbit/pan/zoom mouse drags assigned like keys from dropdowns - with a Presets row (Classic / Fusion 360) that rewrites them all at once.</td><td class="tag"><span class="t-new">NEW</span></td><td class="prs"><a href="#pr433">433</a></td></tr>
 </table>
 
 <h3>Polish, onboarding &amp; docs</h3>
@@ -625,6 +627,7 @@ at runtime; the <a href="#features-and-fixes">full changelog</a> follows below.
 <tr><td>A throw while connecting skipped the rest of startup - no key handling, no shortcuts - and the half-live process then blocked every later launch.</td><td class="tag"><span class="t-fix">FIX</span></td><td class="prs"><a href="#pr407">407</a></td></tr>
 <tr><td>Every assembly moves to 3.0.0.0, and the release cutter can finally emit a major version instead of only minor+1.</td><td class="tag"><span class="t-chg">CHG</span></td><td class="prs"><a href="#pr413">413</a></td></tr>
 <tr><td>An arriving error shows a small message box - the error text plus a plain-language cause line (E-Stop asserted / door open / in alarm) and a Status log button - instead of auto-popping the whole session log.</td><td class="tag"><span class="t-chg">CHG</span></td><td class="prs"><a href="#pr430">430</a></td></tr>
+<tr><td>The dev-build update picker dates each release by its ioSender.zip's last update and sorts newest first - a republished beta no longer hides under its months-old creation date.</td><td class="tag"><span class="t-fix">FIX</span></td><td class="prs"><a href="#pr431">431</a></td></tr>
 </table>
 </div>
 
@@ -1097,7 +1100,10 @@ at runtime; the <a href="#features-and-fixes">full changelog</a> follows below.
 <tr><td class="n">428</td><td><a href="#pr428">Maintenance tab: grease-spread run + stress test</a></td><td class="sz"><span class="k">Files:</span> <span class="chg">11</span> <span class="del">0</span> <span class="add">+2</span><br><span class="k">Lines:</span> <span class="add">+756</span> <span class="del">-1</span></td></tr>
 <tr><td class="n">429</td><td><a href="#pr429">Carve view: dotted work-envelope outline</a></td><td class="sz"><span class="k">Files:</span> <span class="chg">10</span> <span class="del">0</span> <span class="add">+0</span><br><span class="k">Lines:</span> <span class="add">+72</span> <span class="del">-11</span></td></tr>
 <tr><td class="n">430</td><td><a href="#pr430">Errors pop a message box naming the cause</a></td><td class="sz"><span class="k">Files:</span> <span class="chg">14</span> <span class="del">0</span> <span class="add">+0</span><br><span class="k">Lines:</span> <span class="add">+78</span> <span class="del">-132</span></td></tr>
-<tr class="tot"><td class="n"></td><td>Totals (430 changes)</td><td class="sz"><span class="k">Files:</span> <span class="chg">3443</span> <span class="del">32</span> <span class="add">+317</span><br><span class="k">Lines:</span> <span class="add">+142081</span> <span class="del">-30487</span></td></tr>
+<tr><td class="n">431</td><td><a href="#pr431">Update picker: dates from the zip asset</a></td><td class="sz"><span class="k">Files:</span> <span class="chg">1</span> <span class="del">0</span> <span class="add">+0</span><br><span class="k">Lines:</span> <span class="add">+34</span> <span class="del">-4</span></td></tr>
+<tr><td class="n">432</td><td><a href="#pr432">3D view: startup framing + Reset view button</a></td><td class="sz"><span class="k">Files:</span> <span class="chg">11</span> <span class="del">0</span> <span class="add">+0</span><br><span class="k">Lines:</span> <span class="add">+55</span> <span class="del">-43</span></td></tr>
+<tr><td class="n">433</td><td><a href="#pr433">3D view input: bindable keys + mouse assignments</a></td><td class="sz"><span class="k">Files:</span> <span class="chg">13</span> <span class="del">0</span> <span class="add">+0</span><br><span class="k">Lines:</span> <span class="add">+361</span> <span class="del">-111</span></td></tr>
+<tr class="tot"><td class="n"></td><td>Totals (433 changes)</td><td class="sz"><span class="k">Files:</span> <span class="chg">3468</span> <span class="del">32</span> <span class="add">+317</span><br><span class="k">Lines:</span> <span class="add">+142531</span> <span class="del">-30645</span></td></tr>
 </table>
 </div>
 
@@ -7573,6 +7579,42 @@ G92.1</pre><ul><li><strong>It is a rapid, not <code>G92 X#&lt;x_org&gt; Y#&lt;y_
 <tr><td class="mono">Locale/*/csv (7 locales)</td><td class="num add">0</td><td class="num del">14</td></tr>
 </table>
 <div class="desc"><p>Field feedback from the first outside install (Phil, with an E-Stop asserted): every refused click opened the <em>Status messages since launch</em> window &mdash; the whole session's history, with the one relevant line (<code>! Not allowed while critical event is active.</code>) last. &ldquo;I would prefer a simple message that points to the cause. At present, it will confuse many.&rdquo;</p><ul><li><strong>An arriving error now shows a small message box:</strong> the error text, a plain-language cause line when the controller's reported state names one &mdash; <em>&ldquo;The E-Stop is asserted: release it, then press Reset.&rdquo;</em> (E-Stop signal or alarm&nbsp;11), an open safety door, or a plain alarm: exactly the critical-event states behind grblHAL's error&nbsp;79, whose own text names no cause and no way out &mdash; and a <strong>Status log...</strong> button for the full history.</li><li><strong>One dialog at a time:</strong> with E-Stop held, every click produces an error; the gate keeps them from stacking. Every message still lands in the log behind the Status button regardless.</li><li><strong>The log window now only opens on request</strong> (Status button, classic strip's message line, or that button), so the auto-pop/auto-close machinery and its &ldquo;Dismiss pop-up status window after&rdquo; settings slider are removed &mdash; setting, overlay-carried entry, preset/default rows and locale rows together.</li></ul><p class="foot">Verified on the bench against a refusing controller: small box with cause line and working Status log button; settings page no longer shows the slider.</p></div>
+</div>
+<!-- ===== #431 ===== -->
+<div class="pr">
+<h2 id="pr431"><span class="badge">#431</span>Check for Updates: rows dated by the installable zip, newest first</h2>
+<table class="files">
+<tr><th>File</th><th style="text-align:right">+</th><th style="text-align:right">&minus;</th></tr>
+<tr><td class="mono">ioSender XL/MainWindow.xaml.cs</td><td class="num add">34</td><td class="num del">4</td></tr>
+</table>
+<div class="desc"><p>The dev-build Check for Updates picker labelled rows with each release's <code>published_at</code> and kept GitHub's creation order. The beta workflow <em>replaces the ioSender.zip asset on the standing vbeta release</em>, whose tag and published date never change - so the freshest installable build in the list sat fourth, under a four-month-old date, and read as stale (reported with a screenshot minutes after a republish).</p><ul><li><strong>Rows now carry the ioSender.zip asset's own <code>updated_at</code></strong> (the release's published date only as a fallback), <strong>sorted newest first</strong> and rendered as local <code>yyyy-MM-dd HH:mm</code> - the date moves with the bytes, so tonight's republish tops the list with tonight's date.</li></ul><p class="foot">Verified live: beta-pr20 first with the republish's local time; the 2.x releases follow under their own dates.</p></div>
+</div>
+<!-- ===== #432 ===== -->
+<div class="pr">
+<h2 id="pr432"><span class="badge">#432</span>3D view opens framed to the scene; Reset view moves onto the strip</h2>
+<table class="files">
+<tr><th>File</th><th style="text-align:right">+</th><th style="text-align:right">&minus;</th></tr>
+<tr><td class="mono">CNC GCodeViewer/CarveView.xaml.cs</td><td class="num add">22</td><td class="num del">1</td></tr>
+<tr><td class="mono">CNC GCodeViewer/CarveView.xaml</td><td class="num add">4</td><td class="num del">2</td></tr>
+<tr><td class="mono">CNC GCodeViewer/ViewOptionsDialog.xaml(.cs)</td><td class="num add">8</td><td class="num del">19</td></tr>
+<tr><td class="mono">Locale/*/csv (7 locales)</td><td class="num add">21</td><td class="num del">21</td></tr>
+</table>
+<div class="desc"><p>At startup the 3D view showed the tool cone and a marker ball filling the screen. The first scene builds <em>before</em> the controller's travel settings arrive, so the one-shot ZoomExtents framed a 1&nbsp;mm envelope - and the framed flag then kept that camera for the session. Framing now <strong>re-arms whenever the envelope's extents change</strong> (settings arriving, a work-offset move) and only then, so option toggles and re-taught markers never yank a camera the operator has placed.</p><ul><li><strong>Reset view is a strip button</strong> - Play, Pause, Stop, speed, <strong>Reset view</strong>, View options. It had lived inside the View options dialog since 2026-10-30; resetting turned out to be the thing you reach for exactly when the view is unusable, the worst moment to have it behind a dialog. The dialog keeps just Close.</li></ul><p class="foot">Verified live: opens framed to the whole scene on a real connect; Reset view works from the strip.</p></div>
+</div>
+<!-- ===== #433 ===== -->
+<div class="pr">
+<h2 id="pr433"><span class="badge">#433</span>3D view input is assignable: keyboard actions, mouse gestures, in-group presets</h2>
+<table class="files">
+<tr><th>File</th><th style="text-align:right">+</th><th style="text-align:right">&minus;</th></tr>
+<tr><td class="mono">CNC Controls/KeyMapEditor.xaml.cs</td><td class="num add">191</td><td class="num del">22</td></tr>
+<tr><td class="mono">CNC Controls/KeyMapEditor.xaml</td><td class="num add">19</td><td class="num del">11</td></tr>
+<tr><td class="mono">CNC Controls/ActionKeyBinder.cs</td><td class="num add">26</td><td class="num">0</td></tr>
+<tr><td class="mono">CNC Controls/AppConfig.cs</td><td class="num add">14</td><td class="num">0</td></tr>
+<tr><td class="mono">CNC GCodeViewer/CarveView.xaml.cs</td><td class="num add">95</td><td class="num">0</td></tr>
+<tr><td class="mono">CNC GCodeViewer/CarveView.xaml</td><td class="num add">3</td><td class="num">0</td></tr>
+<tr><td class="mono">Locale/*/csv (7 locales)</td><td class="num add">13</td><td class="num del">78</td></tr>
+</table>
+<div class="desc"><p>The 3D view had no presence in the Keyboard editor at all - its only shortcuts died with the retired classic viewer. It now has a full <strong>3D view</strong> group, and the mouse is treated the operator's way: <em>&ldquo;just because they're on the mouse doesn't mean we can't treat them like keys.&rdquo;</em></p><ul><li><strong>Bindable keyboard actions</strong>, all unbound by default: Play/Pause/Stop (the media keys are the intended use), the five draw toggles (grid, work envelope, stock, rapids, stored positions), the six camera view snaps (Top/Bottom/Front/Back/Left/Right, via Helix's own camera commands, so they land exactly like the view cube) and a perspective/orthographic toggle.</li><li><strong>Mouse drags as assignment rows:</strong> Orbit, Orbit alternate, Pan, Pan alternate and Zoom drag are dropdown rows offering named gestures (Right drag, Shift+Middle drag, ...). A <strong>Presets</strong> row atop the group writes all five: Classic (the Helix stock set, the default) or Fusion 360 (middle pans, Shift+middle orbits, right-drag still orbits); editing any row flips the readout to Custom. Stored per function in CarveViewConfig, applied to the viewport live.</li><li><strong>The jog presets moved the same way:</strong> the radio buttons buried in the text above the grid became a Presets row atop Jog speed &amp; step (Numeric keypad / Top-row numbers / Custom) - picking one visibly rewrites the key rows beneath it.</li><li><strong>Two editor fixes along the way:</strong> dropdowns commit their selection in code (the TwoWay SelectedItem binding never wrote back from inside this grouped, read-only grid - caught by tracing a session of flipping that produced zero writes), and the Shortcut column is 50% wider so dropdown values stop clipping.</li></ul><p class="foot">Verified live: both Presets rows rewrite their groups on screen, Fusion 360 takes effect in the view immediately, column width confirmed. Media-key capture depends on the keyboard delivering them as key presses - untested on real media keys so far.</p></div>
 </div>
 </section>
 
