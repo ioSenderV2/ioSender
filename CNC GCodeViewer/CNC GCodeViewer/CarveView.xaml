@@ -36,8 +36,10 @@
                 <ComboBoxItem Content="5x"/>
                 <ComboBoxItem Content="10x"/>
             </ComboBox>
-            <Button x:Uid="btn_carveViewOptions" Content="View options" Padding="6,2" Margin="12,0,0,0" Focusable="False" Click="ViewOptions_Click"
-                    ToolTip="What this view draws - and Reset view."/>
+            <Button x:Uid="btn_carveResetView" Content="Reset view" Padding="6,2" Margin="12,0,0,0" Focusable="False" Click="ResetView_Click"
+                    ToolTip="Zoom and centre so the whole scene fits, back at the default angle."/>
+            <Button x:Uid="btn_carveViewOptions" Content="View options" Padding="6,2" Margin="4,0,0,0" Focusable="False" Click="ViewOptions_Click"
+                    ToolTip="What this view draws."/>
         </StackPanel>
     </Grid>
 </UserControl>

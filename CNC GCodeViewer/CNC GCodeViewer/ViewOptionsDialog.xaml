@@ -9,16 +9,14 @@
         SizeToContent="WidthAndHeight" ResizeMode="NoResize" MinWidth="300"
         WindowStartupLocation="CenterOwner" ShowInTaskbar="False" Title="View options">
     <!-- A thin window around the shared options control, which is the same instance of the same markup
-         Settings > User Interface > 3D View shows. Only the two things that belong to a DIALOG are here:
-         Reset view, which acts on the view this dialog was opened from, and Close. -->
+         Settings > User Interface > 3D View shows. Only what belongs to a DIALOG is here: Close.
+         (Reset view moved out to the view's own button strip, next to View options - 2026-12-14.) -->
     <StackPanel Margin="12">
         <local:CarveViewOptionsControl x:Uid="vo_options" x:Name="options"/>
 
         <Separator Margin="0,12,0,0"/>
 
         <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Margin="0,12,0,0">
-            <Button x:Uid="vo_reset" x:Name="btnReset" Content="Reset view" MinWidth="80" MinHeight="24"
-                    ToolTip="Zoom and centre so the whole scene fits." Click="btnReset_Click"/>
             <Button x:Uid="vo_close" x:Name="btnClose" Content="Close" IsDefault="True" IsCancel="True"
                     MinWidth="80" MinHeight="24" Margin="8,0,0,0" Click="btnClose_Click"/>
         </StackPanel>

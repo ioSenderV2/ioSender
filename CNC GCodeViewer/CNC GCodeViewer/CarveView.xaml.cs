@@ -61,6 +61,7 @@ namespace CNC.Controls.Viewer
         private Position wpos;           // live WORK position (drives the cone when not playing)
         private TruncatedConeVisual3D toolCone;
         private bool framed;
+        private string lastEnvExtents;   // re-arms framing when the envelope changes size/place - see BuildScene
 
         // ---- program / stock ----
         private readonly List<Seg> segs = new List<Seg>();
@@ -478,6 +479,21 @@ namespace CNC.Controls.Viewer
             double ymin = EnvMin(1) - Wco(1), ymax = EnvMax(1) - Wco(1);
             double zmin = EnvMin(2) - Wco(2), zmax = EnvMax(2) - Wco(2);
             double xs = Math.Max(xmax - xmin, 1d), ys = Math.Max(ymax - ymin, 1d), zs = Math.Max(zmax - zmin, 1d);
+
+            // Re-arm the one-shot framing whenever the envelope's extents change. The first build runs
+            // BEFORE the controller's settings arrive, so FrameIfNeeded zoomed onto a 1 mm scene - the
+            // cone and a giant marker ball filling the screen at startup (reported with a screenshot,
+            // 2026-12-14) - and framed=true then kept that camera for the session. Keyed to the envelope
+            // alone, not the scene signature, so an option toggle or a re-taught marker never yanks a
+            // camera the operator has placed; a work-offset change moves the whole scene, so re-framing
+            // there is the right thing too.
+            string envExtents = string.Format(System.Globalization.CultureInfo.InvariantCulture,
+                "{0:F3},{1:F3},{2:F3},{3:F3},{4:F3},{5:F3}", xmin, xmax, ymin, ymax, zmin, zmax);
+            if (envExtents != lastEnvExtents)
+            {
+                lastEnvExtents = envExtents;
+                framed = false;
+            }
 
             var options = AppConfig.Settings.CarveView;
 
@@ -1493,6 +1509,11 @@ namespace CNC.Controls.Viewer
             }
         }
 
+        private void ResetView_Click(object sender, RoutedEventArgs e)
+        {
+            ResetView();
+        }
+
         private void ResetView()
         {
             // Restore the default orientation (the XAML iso view) so Reset always lands in the same place,
@@ -1512,7 +1533,7 @@ namespace CNC.Controls.Viewer
         /// </summary>
         private void ViewOptions_Click(object sender, RoutedEventArgs e)
         {
-            new ViewOptionsDialog(AppConfig.Settings.CarveView, ResetView)
+            new ViewOptionsDialog(AppConfig.Settings.CarveView)
             {
                 Owner = Window.GetWindow(this)
             }.ShowDialog();
