@@ -2398,8 +2398,16 @@ namespace GCode_Sender
                 return;
             }
 
+            // Newest installable bytes first. GitHub's array order is release creation order, which
+            // leaves a republished beta (same release, fresh zip) buried under months-old entries.
+            releases = releases.OrderByDescending(r => ParseReleaseDate(r.PublishedAt) ?? DateTime.MinValue).ToList();
+
             var tags = releases.Select(r => r.Tag).ToList();
-            var labels = releases.Select(r => r.PublishedAt == null ? r.Tag : string.Format("{0} - {1}", r.Tag, r.PublishedAt)).ToList();
+            var labels = releases.Select(r =>
+            {
+                var when = ParseReleaseDate(r.PublishedAt);
+                return when == null ? r.Tag : string.Format("{0} - {1:yyyy-MM-dd HH:mm}", r.Tag, when.Value.ToLocalTime());
+            }).ToList();
 
             string chosenTag = ReleasePickerDialog.Show(this,
                 "This is a local development build with no embedded version to compare against a release.\n\nPick a published release to install over this dev build:",
@@ -2415,7 +2423,18 @@ namespace GCode_Sender
         private class ReleaseListEntry
         {
             public string Tag;
+            // ISO timestamp of the installable zip (the asset's updated_at; the release's
+            // published_at only as a fallback) - see ParseReleaseList for why.
             public string PublishedAt;
+        }
+
+        private static DateTime? ParseReleaseDate(string iso)
+        {
+            DateTime parsed;
+            return !string.IsNullOrEmpty(iso) &&
+                   DateTime.TryParse(iso, System.Globalization.CultureInfo.InvariantCulture,
+                                     System.Globalization.DateTimeStyles.AdjustToUniversal, out parsed)
+                ? parsed : (DateTime?)null;
         }
 
         // Fetch every published release for ioSenderV2/ioSender that carries an installable
@@ -2461,13 +2480,24 @@ namespace GCode_Sender
                 if (!string.IsNullOrEmpty(tag))
                 {
                     bool isDraft = segment.Contains("\"draft\":true");
-                    bool hasZip = segment.Contains("\"name\":\"ioSender.zip\"");
-                    if (!isDraft && hasZip)
+                    int zipIdx = segment.IndexOf("\"name\":\"ioSender.zip\"", StringComparison.Ordinal);
+                    if (!isDraft && zipIdx >= 0)
                     {
+                        // The date that matters is the ZIP ASSET's updated_at, not the release's
+                        // published_at: the beta workflow REPLACES the asset on the standing
+                        // vbeta-prNN release, so the release date stays at the release's creation
+                        // (2026-08-10 for vbeta-pr20) while the installable bytes are from tonight's
+                        // push. Labelled with published_at, the freshest build in the list sat
+                        // fourth under a four-month-old date and read as stale (reported with a
+                        // screenshot, 2026-12-14). The asset's own updated_at always moves with the
+                        // bytes. Scanned AFTER the asset's "name" key: the fields of one asset
+                        // object follow its name, and nothing between name and updated_at carries
+                        // another updated_at of its own.
                         result.Add(new ReleaseListEntry
                         {
                             Tag = tag.StartsWith("v", StringComparison.OrdinalIgnoreCase) ? tag.Substring(1) : tag,
-                            PublishedAt = ExtractJsonStringValue(segment, "\"published_at\"")
+                            PublishedAt = ExtractJsonStringValue(segment.Substring(zipIdx), "\"updated_at\"")
+                                          ?? ExtractJsonStringValue(segment, "\"published_at\"")
                         });
                     }
                 }
