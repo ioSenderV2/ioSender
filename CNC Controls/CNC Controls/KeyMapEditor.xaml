@@ -78,6 +78,14 @@
                             <RadioButton x:Name="rbTopRow" x:Uid="rb_topRow" GroupName="JogPreset" Content="Top-row numbers" VerticalAlignment="Center" Checked="JogPreset_Checked"
                                          ToolTip="For keyboards without a numeric keypad: Ctrl+1-8 for jog step/feed presets, [ ] for jog step, - = for jog feed."/>
                         </StackPanel>
+                        <StackPanel Orientation="Horizontal" VerticalAlignment="Center" Margin="0,0,0,4">
+                            <TextBlock x:Uid="txt_carveMouse" Text="3D view mouse:" VerticalAlignment="Center" Margin="0,0,5,0" Foreground="#FF707070"/>
+                            <ComboBox x:Name="cbxCarveMouse" x:Uid="cbx_carveMouse" MinWidth="300" VerticalAlignment="Center" SelectionChanged="CarveMouse_SelectionChanged"
+                                      ToolTip="How the mouse drives the 3D view's camera. The scroll wheel always zooms.">
+                                <ComboBoxItem x:Uid="cbi_carveMouseClassic" Content="Classic - right-drag orbits, middle or Shift+right pans"/>
+                                <ComboBoxItem x:Uid="cbi_carveMouseFusion" Content="Fusion 360 - middle pans, Shift+middle orbits, right-drag orbits too"/>
+                            </ComboBox>
+                        </StackPanel>
                         <TextBlock x:Uid="txt_groupedHelp" Foreground="#FF707070" TextWrapping="Wrap"
                                    Text="Grouped by function. Right-click a group header for expand/collapse/reset; right-click a row to reset it. Changed bindings are highlighted."/>
                         <!-- Its own paragraph, in the operator's own words. This is an invisible mode

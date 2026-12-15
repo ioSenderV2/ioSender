@@ -196,6 +196,13 @@ namespace CNC.Controls
     /// three levels deep, and every one of them hides something the view otherwise always draws. Options
     /// about a picture belong next to the picture.
     /// </summary>
+    /// <summary>How the mouse drives the 3D view's camera - see CarveView.ApplyMouseScheme.</summary>
+    public enum CarveMouseScheme
+    {
+        Classic = 0,    // Helix stock: right-drag orbits, Shift+right or middle pans
+        Fusion360 = 1   // middle pans, Shift+middle orbits; right-drag orbit kept
+    }
+
     [Serializable]
     public class CarveViewConfig : ViewModelBase
     {
@@ -229,6 +236,14 @@ namespace CNC.Controls
         /// The bed grid already carries the floor and XY extent; this adds the walls and Z ceiling.
         /// </summary>
         public bool ShowWorkEnvelope { get { return _showWorkEnvelope; } set { _showWorkEnvelope = value; OnPropertyChanged(); } }
+
+        private CarveMouseScheme _mouseScheme = CarveMouseScheme.Classic;
+        /// <summary>
+        /// Mouse scheme for the 3D view's camera. Classic (the Helix stock gestures) by default -
+        /// "make defaults what they were before" (operator, 2026-12-15); Fusion 360 muscle memory is
+        /// the selectable alternative. Chosen in Settings &gt; Keyboard, applied live by CarveView.
+        /// </summary>
+        public CarveMouseScheme MouseScheme { get { return _mouseScheme; } set { _mouseScheme = value; OnPropertyChanged(); } }
 
         /// <summary>
         /// Let the tool cone follow the machine while a job streams. The cheap half: one Origin

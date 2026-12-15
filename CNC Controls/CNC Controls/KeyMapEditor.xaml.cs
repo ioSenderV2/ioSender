@@ -460,6 +460,18 @@ namespace CNC.Controls
             suppressPreset = false;
         }
 
+        // The 3D view applies the scheme the moment the property changes (its own PropertyChanged
+        // subscription), so like the view-options dialog this writes the live object and saves -
+        // there is no commit step a mouse scheme could sensibly wait for.
+        private bool suppressCarveMouse;
+        private void CarveMouse_SelectionChanged(object sender, System.Windows.Controls.SelectionChangedEventArgs e)
+        {
+            if (suppressCarveMouse)
+                return;
+            AppConfig.Settings.CarveView.MouseScheme = cbxCarveMouse.SelectedIndex == 1 ? CarveMouseScheme.Fusion360 : CarveMouseScheme.Classic;
+            AppConfig.Settings.Save();
+        }
+
         private void JogPreset_Checked(object sender, RoutedEventArgs e)
         {
             if (suppressPreset)
@@ -562,6 +574,11 @@ namespace CNC.Controls
             // Re-sync every time the tab is shown so bindings made via a tab's right-click "Bind to Key" (which
             // write straight to Config.TabShortcuts) are reflected here, even though this editor is built once.
             SyncTabRows();
+
+            // 3D view mouse scheme - reflect the stored choice (it can also change via a preset load).
+            suppressCarveMouse = true;
+            cbxCarveMouse.SelectedIndex = AppConfig.Settings.CarveView.MouseScheme == CarveMouseScheme.Fusion360 ? 1 : 0;
+            suppressCarveMouse = false;
 
             if (_controllerHooked || GamepadInput.Service == null || GamepadInput.Mapper == null)
                 return;

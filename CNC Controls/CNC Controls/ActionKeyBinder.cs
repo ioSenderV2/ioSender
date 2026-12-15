@@ -88,6 +88,15 @@ namespace CNC.Controls
             new ActionInfo { Id = "Carve.ToggleStock",        Label = "3D view: Stock block on/off",       Group = CarveGroup, Description = "Toggle the stock block." },
             new ActionInfo { Id = "Carve.ToggleRapids",       Label = "3D view: Rapid moves on/off",       Group = CarveGroup, Description = "Toggle the grey rapid lines." },
             new ActionInfo { Id = "Carve.ToggleMarkers",      Label = "3D view: Stored positions on/off",  Group = CarveGroup, Description = "Toggle the G30/toolsetter signs and the machine-zero dot." },
+            // Camera view snaps - the view-cube faces, on bindable keys (Fusion-style working). Driven
+            // through Helix's own camera commands, so they behave exactly like clicking the cube.
+            new ActionInfo { Id = "Carve.ViewTop",    Label = "3D view: Top view",    Group = CarveGroup, Description = "Look straight down at the table." },
+            new ActionInfo { Id = "Carve.ViewBottom", Label = "3D view: Bottom view", Group = CarveGroup, Description = "Look up from below the table." },
+            new ActionInfo { Id = "Carve.ViewFront",  Label = "3D view: Front view",  Group = CarveGroup, Description = "Look at the front of the machine." },
+            new ActionInfo { Id = "Carve.ViewBack",   Label = "3D view: Back view",   Group = CarveGroup, Description = "Look at the back of the machine." },
+            new ActionInfo { Id = "Carve.ViewLeft",   Label = "3D view: Left view",   Group = CarveGroup, Description = "Look at the left side of the machine." },
+            new ActionInfo { Id = "Carve.ViewRight",  Label = "3D view: Right view",  Group = CarveGroup, Description = "Look at the right side of the machine." },
+            new ActionInfo { Id = "Carve.OrthoToggle", Label = "3D view: Perspective/orthographic", Group = CarveGroup, Description = "Switch the camera between perspective and orthographic projection." },
 
             // Main-menu commands. All unbound by default (DefaultKey = None) - these are conveniences, and
             // grabbing keys for them uninvited would collide with whatever the operator already uses. The

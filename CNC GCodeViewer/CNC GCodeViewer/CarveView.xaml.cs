@@ -130,6 +130,51 @@ namespace CNC.Controls.Viewer
             ActionKeyBinder.Register("Carve.ToggleStock",        k => { var o = AppConfig.Settings.CarveView; o.ShowStock = !o.ShowStock; return true; });
             ActionKeyBinder.Register("Carve.ToggleRapids",       k => { var o = AppConfig.Settings.CarveView; o.ShowRapids = !o.ShowRapids; return true; });
             ActionKeyBinder.Register("Carve.ToggleMarkers",      k => { var o = AppConfig.Settings.CarveView; o.ShowStoredPositions = !o.ShowStoredPositions; return true; });
+
+            // Camera view snaps + projection toggle, via Helix's own routed commands so the behavior
+            // (turn about the model up direction, honor RotateAroundMouseDownPoint, etc.) is exactly
+            // what the view cube does. CameraController is null until the template applies - refuse
+            // then, same "did nothing" contract as Play with no program.
+            ActionKeyBinder.Register("Carve.ViewTop",    k => ExecCameraCommand(HelixToolkit.Wpf.CameraController.TopViewCommand));
+            ActionKeyBinder.Register("Carve.ViewBottom", k => ExecCameraCommand(HelixToolkit.Wpf.CameraController.BottomViewCommand));
+            ActionKeyBinder.Register("Carve.ViewFront",  k => ExecCameraCommand(HelixToolkit.Wpf.CameraController.FrontViewCommand));
+            ActionKeyBinder.Register("Carve.ViewBack",   k => ExecCameraCommand(HelixToolkit.Wpf.CameraController.BackViewCommand));
+            ActionKeyBinder.Register("Carve.ViewLeft",   k => ExecCameraCommand(HelixToolkit.Wpf.CameraController.LeftViewCommand));
+            ActionKeyBinder.Register("Carve.ViewRight",  k => ExecCameraCommand(HelixToolkit.Wpf.CameraController.RightViewCommand));
+            ActionKeyBinder.Register("Carve.OrthoToggle", k => { viewport.Orthographic = !viewport.Orthographic; return true; });
+
+            ApplyMouseScheme();
+        }
+
+        private bool ExecCameraCommand(System.Windows.Input.RoutedCommand cmd)
+        {
+            var cc = viewport?.CameraController;
+            if (cc == null)
+                return false;
+            cmd.Execute(null, cc);
+            return true;
+        }
+
+        /// <summary>
+        /// Mouse gestures for the camera, from CarveViewConfig.MouseScheme. Classic is Helix's stock
+        /// set, measured off the vendored DLL (2026-12-15): right-drag orbits, Shift+right pans with
+        /// middle as the alternate, RotateGesture2 empty. Fusion 360 swaps pan onto plain middle and
+        /// orbit onto Shift+middle (the stock right-drag orbit is kept - it collides with nothing).
+        /// </summary>
+        private void ApplyMouseScheme()
+        {
+            bool fusion = AppConfig.Settings.CarveView.MouseScheme == CarveMouseScheme.Fusion360;
+
+            viewport.RotateGesture = new System.Windows.Input.MouseGesture(System.Windows.Input.MouseAction.RightClick);
+            viewport.RotateGesture2 = fusion
+                ? new System.Windows.Input.MouseGesture(System.Windows.Input.MouseAction.MiddleClick, System.Windows.Input.ModifierKeys.Shift)
+                : null;
+            viewport.PanGesture = fusion
+                ? new System.Windows.Input.MouseGesture(System.Windows.Input.MouseAction.MiddleClick)
+                : new System.Windows.Input.MouseGesture(System.Windows.Input.MouseAction.RightClick, System.Windows.Input.ModifierKeys.Shift);
+            viewport.PanGesture2 = fusion
+                ? new System.Windows.Input.MouseGesture(System.Windows.Input.MouseAction.RightClick, System.Windows.Input.ModifierKeys.Shift)
+                : new System.Windows.Input.MouseGesture(System.Windows.Input.MouseAction.MiddleClick);
         }
 
         private void CarveView_Loaded(object sender, RoutedEventArgs e)
@@ -184,6 +229,12 @@ namespace CNC.Controls.Viewer
 
         private void ViewOptions_Changed(object sender, PropertyChangedEventArgs e)
         {
+            // The mouse scheme shapes input, not the scene - apply it and skip the rebuild.
+            if (e.PropertyName == nameof(CarveViewConfig.MouseScheme))
+            {
+                ApplyMouseScheme();
+                return;
+            }
             ScheduleBuild();
         }
 
