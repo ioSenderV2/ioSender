@@ -114,6 +114,22 @@ namespace CNC.Controls.Viewer
             // only rebuilt on visibility changes. It sat on the no-program 150x150 default through a
             // Generate (traced 2026-08-10: "loaded=False ... file=''" with the program plainly on screen).
             DataContextChanged += (s, e) => { AttachModel(); ScheduleBuild(); };
+
+            // Bindable actions for the Keyboard editor's "3D view" group (ActionKeyBinder catalog).
+            // Registered here, not in Loaded: Register is idempotent and the registry is static, so the
+            // one carve view a layout hosts owns these ids from the moment it is constructed, popped out
+            // or docked. Play reports false with nothing to play - a bound key must be able to say "did
+            // nothing" (the same contract the run-strip handlers follow). The toggles flip the live
+            // settings object; the view rebuilds through its own PropertyChanged subscription, so they
+            // work even while the 3D view is visible but not focused.
+            ActionKeyBinder.Register("Carve.Play",  k => { if (segs.Count == 0) return false; Play_Click(null, null); return true; });
+            ActionKeyBinder.Register("Carve.Pause", k => { Pause_Click(null, null); return true; });
+            ActionKeyBinder.Register("Carve.Stop",  k => { Stop_Click(null, null); return true; });
+            ActionKeyBinder.Register("Carve.ToggleGrid",         k => { var o = AppConfig.Settings.CarveView; o.ShowGrid = !o.ShowGrid; return true; });
+            ActionKeyBinder.Register("Carve.ToggleWorkEnvelope", k => { var o = AppConfig.Settings.CarveView; o.ShowWorkEnvelope = !o.ShowWorkEnvelope; return true; });
+            ActionKeyBinder.Register("Carve.ToggleStock",        k => { var o = AppConfig.Settings.CarveView; o.ShowStock = !o.ShowStock; return true; });
+            ActionKeyBinder.Register("Carve.ToggleRapids",       k => { var o = AppConfig.Settings.CarveView; o.ShowRapids = !o.ShowRapids; return true; });
+            ActionKeyBinder.Register("Carve.ToggleMarkers",      k => { var o = AppConfig.Settings.CarveView; o.ShowStoredPositions = !o.ShowStoredPositions; return true; });
         }
 
         private void CarveView_Loaded(object sender, RoutedEventArgs e)

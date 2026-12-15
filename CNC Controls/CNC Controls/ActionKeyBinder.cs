@@ -22,6 +22,9 @@ namespace CNC.Controls
 {
     public static class ActionKeyBinder
     {
+        /// <summary>The Keyboard editor group holding the 3D view's bindable actions.</summary>
+        public const string CarveGroup = "3D view";
+
         public class ActionInfo
         {
             public string Id;
@@ -71,6 +74,20 @@ namespace CNC.Controls
             // while a job streams. That is also why Peek is not a menu item at all - it would be unreachable
             // exactly when it is wanted.
             new ActionInfo { Id = "Program.Peek",   Label = "Peek / Resume (park and look at the work)", Group = "Program", Description = "Press the run strip's Peek button: pause at the end of the current block, park at G30 with the spindle off, then press again to go back and carry on." },
+
+            // 3D view playback and draw toggles ("3D view" group). All unbound by default; the handlers
+            // live in CarveView, which registers them in its constructor - so the rows only DO anything
+            // once the 3D view exists, which is every layout that can show one. Play/Pause/Stop exist
+            // here largely for the MEDIA KEYS (the operator's ask, 2026-12-14); Reset view is deliberately
+            // absent - it is a click on the view, like View options, not a thing reached for blind.
+            new ActionInfo { Id = "Carve.Play",               Label = "3D view: Play",  Group = CarveGroup, Description = "Simulate the loaded program in the 3D view (does NOT move the machine)." },
+            new ActionInfo { Id = "Carve.Pause",              Label = "3D view: Pause", Group = CarveGroup, Description = "Pause the 3D view's playback." },
+            new ActionInfo { Id = "Carve.Stop",               Label = "3D view: Stop",  Group = CarveGroup, Description = "Stop the 3D view's playback and reset the stock." },
+            new ActionInfo { Id = "Carve.ToggleGrid",         Label = "3D view: Bed grid on/off",          Group = CarveGroup, Description = "Toggle the table grid." },
+            new ActionInfo { Id = "Carve.ToggleWorkEnvelope", Label = "3D view: Work envelope on/off",     Group = CarveGroup, Description = "Toggle the green dotted work-envelope box." },
+            new ActionInfo { Id = "Carve.ToggleStock",        Label = "3D view: Stock block on/off",       Group = CarveGroup, Description = "Toggle the stock block." },
+            new ActionInfo { Id = "Carve.ToggleRapids",       Label = "3D view: Rapid moves on/off",       Group = CarveGroup, Description = "Toggle the grey rapid lines." },
+            new ActionInfo { Id = "Carve.ToggleMarkers",      Label = "3D view: Stored positions on/off",  Group = CarveGroup, Description = "Toggle the G30/toolsetter signs and the machine-zero dot." },
 
             // Main-menu commands. All unbound by default (DefaultKey = None) - these are conveniences, and
             // grabbing keys for them uninvited would collide with whatever the operator already uses. The

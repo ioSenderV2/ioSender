@@ -892,6 +892,7 @@ namespace CNC.Controls
             { "Zeroing", "Set the work-coordinate zero for an axis (or all axes)." },
             { "Program", "Program-level toggles (optional stop, single block, probe state), the console window, and the run strip's MDI and Status buttons." },
             { "Probing", "Start or stop probing and toggle the probe-connected state." },
+            { ActionKeyBinder.CarveGroup, "The 3D view's playback (Play/Pause/Stop - the keyboard's media keys are natural choices, if yours arrive as key presses) and its draw toggles. All unbound by default. Reset view and View options stay buttons on the view itself." },
             { MenuGroup, "The built-in main-menu commands - Connect, File and Help. These are not views and cannot be placed on the tab strip. All unbound by default; a menu command that is greyed out does nothing when its key is pressed." },
             { TopLevelGroup, "The views that can sit on the top-level tab strip. A key reaches its target wherever that target currently lives - as a tab, or on the menu that hosts it when it is off the bar - so moving something in Settings > Top-level tabs never costs it its shortcut. All unbound by default." },
             { "Other", "Additional actions." }
