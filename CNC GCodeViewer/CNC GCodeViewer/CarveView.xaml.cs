@@ -403,13 +403,13 @@ namespace CNC.Controls.Viewer
             // as redundant and the checkbox does nothing.
             var opt = AppConfig.Settings.CarveView;
             return string.Format(System.Globalization.CultureInfo.InvariantCulture,
-                "{0}|{1}|{2:F3},{3:F3},{4:F3},{5:F3},{6:F3},{7:F3}|{8}|{9}|{10}|{11}{12}{13}{14}|{15},{16},{17}",
+                "{0}|{1}|{2:F3},{3:F3},{4:F3},{5:F3},{6:F3},{7:F3}|{8}|{9}|{10}|{11}{12}{13}{14}{15}|{16},{17},{18}",
                 cnt, name,
                 EnvMin(0) - Wco(0), EnvMax(0) - Wco(0),
                 EnvMin(1) - Wco(1), EnvMax(1) - Wco(1),
                 EnvMin(2) - Wco(2), EnvMax(2) - Wco(2),
                 stockSig, marks, GrblInfo.HomingEnabled,
-                opt.ShowRapids, opt.ShowStock, opt.ShowGrid, opt.ShowStoredPositions,
+                opt.ShowRapids, opt.ShowStock, opt.ShowGrid, opt.ShowStoredPositions, opt.ShowWorkEnvelope,
                 opt.CutColor, opt.RapidColor, opt.StockColor);
         }
 
@@ -479,12 +479,15 @@ namespace CNC.Controls.Viewer
             double zmin = EnvMin(2) - Wco(2), zmax = EnvMax(2) - Wco(2);
             double xs = Math.Max(xmax - xmin, 1d), ys = Math.Max(ymax - ymin, 1d), zs = Math.Max(zmax - zmin, 1d);
 
-            // No wireframe box around the envelope. The grid below is built from these same numbers and so
-            // already carries the footprint - the floor and the XY extent - which left the box contributing
-            // exactly one thing the grid does not: the Z ceiling, as twelve grey lines drawn across
-            // everything else. Headroom is not a question this view is asked.
-
             var options = AppConfig.Settings.CarveView;
+
+            // Work envelope as a DOTTED wireframe box. The grid below is built from these same numbers and
+            // already carries the footprint - the floor and the XY extent - so the box adds the walls and
+            // the Z ceiling. Dotted (short dashes with gaps) so the twelve edges read as a boundary rather
+            // than competing with the toolpath; optional because headroom is not a question every operator
+            // asks this view.
+            if (options.ShowWorkEnvelope)
+                AddWorkEnvelope(xmin, xmax, ymin, ymax, zmin, zmax);
 
             // bed grid at the envelope floor
             if (options.ShowGrid)
@@ -563,6 +566,41 @@ namespace CNC.Controls.Viewer
                 return;
             framed = true;
             viewport.ZoomExtents(0);
+        }
+
+        // The work envelope as a dotted green wireframe box - twelve edges, each chopped into dashes.
+        // LinesVisual3D only draws solid strokes, so "dotted" is simply more, shorter segments in the
+        // same point list. Green matches what the envelope has always been called in this product.
+        private void AddWorkEnvelope(double xmin, double xmax, double ymin, double ymax, double zmin, double zmax)
+        {
+            var c = new Point3D[] {
+                new Point3D(xmin, ymin, zmin), new Point3D(xmax, ymin, zmin),
+                new Point3D(xmax, ymax, zmin), new Point3D(xmin, ymax, zmin),
+                new Point3D(xmin, ymin, zmax), new Point3D(xmax, ymin, zmax),
+                new Point3D(xmax, ymax, zmax), new Point3D(xmin, ymax, zmax)
+            };
+            int[,] edges = { {0,1},{1,2},{2,3},{3,0}, {4,5},{5,6},{6,7},{7,4}, {0,4},{1,5},{2,6},{3,7} };
+
+            var pts = new Point3DCollection();
+            for (int i = 0; i < edges.GetLength(0); i++)
+                AddDashedEdge(pts, c[edges[i, 0]], c[edges[i, 1]], 4d, 4d);
+
+            viewport.Children.Add(new LinesVisual3D { Color = Colors.Green, Thickness = 1d, Points = pts });
+        }
+
+        private static void AddDashedEdge(Point3DCollection pts, Point3D a, Point3D b, double dash, double gap)
+        {
+            var v = b - a;
+            double len = v.Length;
+            if (len < 0.01d)
+                return;
+            v.Normalize();
+            for (double pos = 0d; pos < len; pos += dash + gap)
+            {
+                double end = Math.Min(pos + dash, len);
+                pts.Add(a + v * pos);
+                pts.Add(a + v * end);
+            }
         }
 
         // Say so, rather than draw a board nobody described. Called from the two places that used to invent

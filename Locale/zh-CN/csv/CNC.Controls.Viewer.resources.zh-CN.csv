@@ -108,3 +108,5 @@ CNC.Controls.Viewer.g.en-US.resources:carveviewoptionscontrol.baml,vo_clrStock:S
 CNC.Controls.Viewer.g.en-US.resources:carveviewoptionscontrol.baml,vo_defaults:System.Windows.Controls.ContentControl.Content,Button,True,True,,Default colours
 CNC.Controls.Viewer.g.en-US.resources:carveviewoptionscontrol.baml,vo_defaults:System.Windows.FrameworkElement.ToolTip,ToolTip,True,True,,Put the three colours back to the shipped palette.
 CNC.Controls.Viewer.g.en-US.resources:carveviewconfigcontrol.baml,grp_carveView:System.Windows.Controls.HeaderedContentControl.Header,Label,True,True,,3D View
+CNC.Controls.Viewer.g.en-US.resources:carveviewoptionscontrol.baml,vo_workEnvelope:System.Windows.Controls.ContentControl.Content,CheckBox,True,True,,Work envelope
+CNC.Controls.Viewer.g.en-US.resources:carveviewoptionscontrol.baml,vo_workEnvelope:System.Windows.FrameworkElement.ToolTip,ToolTip,True,True,,"The machine's reachable volume, from the travel settings, as a green dotted box. The bed grid already marks its floor; this adds the walls and ceiling."

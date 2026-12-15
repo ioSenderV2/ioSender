@@ -192,14 +192,14 @@ namespace CNC.Controls
     /// renderer, carries three dozen settings including a colour for every kind of motion, and lived on a
     /// Settings page the carve view never read - so changing anything there appeared to do nothing.
     ///
-    /// Four toggles, reached from a button on the view itself rather than from a settings tree three
-    /// levels deep, and every one of them hides something the view otherwise always draws. Options about
-    /// a picture belong next to the picture.
+    /// A handful of toggles, reached from a button on the view itself rather than from a settings tree
+    /// three levels deep, and every one of them hides something the view otherwise always draws. Options
+    /// about a picture belong next to the picture.
     /// </summary>
     [Serializable]
     public class CarveViewConfig : ViewModelBase
     {
-        private bool _showRapids = true, _showStock = true, _showGrid = true, _showStoredPositions = true;
+        private bool _showRapids = true, _showStock = true, _showGrid = true, _showStoredPositions = true, _showWorkEnvelope = true;
 
         // Both OFF by default, and that is a measurement rather than caution. The view froze entirely
         // during a job from 2026-06-29 until these existed, because moving the cone forced a viewport
@@ -223,6 +223,12 @@ namespace CNC.Controls
         public bool ShowStock { get { return _showStock; } set { _showStock = value; OnPropertyChanged(); } }
         public bool ShowGrid { get { return _showGrid; } set { _showGrid = value; OnPropertyChanged(); } }
         public bool ShowStoredPositions { get { return _showStoredPositions; } set { _showStoredPositions = value; OnPropertyChanged(); } }
+
+        /// <summary>
+        /// The machine's work envelope ($130-$132, placed by the work offset) as a dotted wireframe box.
+        /// The bed grid already carries the floor and XY extent; this adds the walls and Z ceiling.
+        /// </summary>
+        public bool ShowWorkEnvelope { get { return _showWorkEnvelope; } set { _showWorkEnvelope = value; OnPropertyChanged(); } }
 
         /// <summary>
         /// Let the tool cone follow the machine while a job streams. The cheap half: one Origin

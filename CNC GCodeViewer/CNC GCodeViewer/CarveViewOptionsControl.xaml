@@ -33,6 +33,9 @@
         <CheckBox x:Uid="vo_stored" x:Name="chkStored" Content="Stored positions" Margin="0,4,0,0"
                   ToolTip="The G30 park and toolsetter signs on the bed, and the dot at machine zero."
                   IsChecked="{Binding Path=ShowStoredPositions, Mode=TwoWay}"/>
+        <CheckBox x:Uid="vo_workEnvelope" x:Name="chkWorkEnvelope" Content="Work envelope" Margin="0,4,0,0"
+                  ToolTip="The machine's reachable volume, from the travel settings, as a green dotted box. The bed grid already marks its floor; this adds the walls and ceiling."
+                  IsChecked="{Binding Path=ShowWorkEnvelope, Mode=TwoWay}"/>
 
         <TextBlock x:Uid="vo_during" Text="DURING A CARVE" Foreground="Gray" FontSize="10" Margin="0,14,0,2" Background="Transparent"
                    ToolTip="What the view does while a job is actually running. Both are off by default: the view shares a thread with the running job's screen updates, so work done here competes with them."/>
