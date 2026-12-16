@@ -17,6 +17,8 @@
  * NOT call in here (ResponseLog is a UI-bound collection).
  */
 
+using System;
+using System.ComponentModel;
 using System.Globalization;
 using System.Media;
 
@@ -34,14 +36,27 @@ namespace CNC.Core
         // Below this, a clamped move is "no move" for announcement purposes (2 microns).
         public const double NoMoveEps = 0.002d;
 
+        // How close the final position must be to the armed boundary to count as "arrived at the
+        // wall" (positions report in microns; the stop lands exactly on the clamped target).
+        private const double ArrivalTol = 0.01d;
+
         private static int lastAxis = -1;
         private static int lastDir = 0;
 
-        /// <summary>Clear the announce latch (call on jog cancel).</summary>
+        // Arrival watch for a continuous jog whose clamped target IS the soft limit: announce when
+        // the jog ends on its own (Jog -> Idle with the key still held) at that boundary. A release
+        // sends jog-cancel first, which calls Reset() and disarms - so a normal let-go stays quiet.
+        private static GrblViewModel attachedModel = null;
+        private static int armedAxis = -1;
+        private static int armedDir = 0;
+        private static double armedBoundary = 0d;
+
+        /// <summary>Clear the announce latch and the arrival watch (call on jog cancel).</summary>
         public static void Reset()
         {
             lastAxis = -1;
             lastDir = 0;
+            armedAxis = -1;
         }
 
         /// <summary>
@@ -53,21 +68,89 @@ namespace CNC.Core
             if (outcome == Outcome.Free)
             {
                 if (lastAxis == axis)
-                    Reset();
+                {
+                    lastAxis = -1;
+                    lastDir = 0;
+                }
                 return;
             }
 
+            Announce(model, axis, dir,
+                outcome == Outcome.Refused
+                    ? "Jog {0}{1} refused: {0} is at its soft limit (machine {2:0.###})"
+                    : "Jog {0}{1} clamped at the {0} soft limit (machine {2:0.###})",
+                boundary);
+        }
+
+        /// <summary>
+        /// Watch for a continuous jog, clamped to end exactly at the soft limit, actually getting
+        /// there: when the Jog state ends by itself at the boundary (operator still holding), that
+        /// is "hit the wall" and is announced. Cancelled jogs disarm via Reset() before Idle lands.
+        /// </summary>
+        public static void Arm(GrblViewModel model, int axis, int dir, double boundary)
+        {
+            if (attachedModel != model)
+            {
+                if (attachedModel != null)
+                    attachedModel.PropertyChanged -= OnModelPropertyChanged;
+                attachedModel = model;
+                model.PropertyChanged += OnModelPropertyChanged;
+            }
+
+            armedAxis = axis;
+            armedDir = dir;
+            armedBoundary = boundary;
+
+            if (DebugLog.Enabled)
+                DebugLog.Write("jog", string.Format(CultureInfo.InvariantCulture,
+                    "JogSoftLimitFeedback armed: axis={0} dir={1} boundary={2:0.###}", axis, dir, boundary));
+        }
+
+        private static void OnModelPropertyChanged(object sender, PropertyChangedEventArgs e)
+        {
+            if (armedAxis < 0)
+                return;
+
+            // State and position arrive in the same status report; react to either event so the
+            // check isn't sensitive to which property the parser raises first.
+            if (e.PropertyName != nameof(GrblViewModel.GrblState) && e.PropertyName != nameof(GrblViewModel.MachinePosition))
+                return;
+
+            var model = sender as GrblViewModel;
+            var state = model.GrblState.State;
+
+            if (state == GrblStates.Jog)
+                return;
+
+            if (state == GrblStates.Idle)
+            {
+                if (Math.Abs(model.MachinePosition.Values[armedAxis] - armedBoundary) <= ArrivalTol)
+                {
+                    int axis = armedAxis, dir = armedDir;
+                    double boundary = armedBoundary;
+                    armedAxis = -1;
+                    Announce(model, axis, dir, "Jog {0}{1} stopped at the {0} soft limit (machine {2:0.###})", boundary);
+                }
+                // Idle but not at the boundary: leave armed - the position event of the same report
+                // may not have landed yet; Reset() on the operator's release disarms regardless.
+            }
+            else
+                armedAxis = -1;   // alarm / hold / anything else is not an arrival
+        }
+
+        private static void Announce(GrblViewModel model, int axis, int dir, string format, double boundary)
+        {
             if (lastAxis == axis && lastDir == dir)
                 return;   // same wall, already announced
 
             lastAxis = axis;
             lastDir = dir;
 
-            string msg = string.Format(CultureInfo.InvariantCulture,
-                outcome == Outcome.Refused
-                    ? "Jog {0}{1} refused: {0} is at its soft limit (machine {2:0.###})"
-                    : "Jog {0}{1} clamped at the {0} soft limit (machine {2:0.###})",
+            string msg = string.Format(CultureInfo.InvariantCulture, format,
                 GrblInfo.AxisIndexToLetter(axis), dir < 0 ? "-" : "+", boundary);
+
+            if (DebugLog.Enabled)
+                DebugLog.Write("jog", "JogSoftLimitFeedback announce: " + msg);
 
             model.ResponseLog.Add(msg);
             model.SetErrorMessage(msg);
@@ -96,12 +179,23 @@ namespace CNC.Core
             double room = dir > 0 ? bound - model.MachinePosition.Values[axis]
                                   : model.MachinePosition.Values[axis] - bound;
 
+            if (DebugLog.Enabled)
+                DebugLog.Write("jog", string.Format(CultureInfo.InvariantCulture,
+                    "JogSoftLimitFeedback predict: axis={0} dir={1} bound={2:0.###} room={3:0.###} distance={4:0.###} continuous={5}",
+                    axis, dir, bound, room, distance, continuous));
+
             if (room <= NoMoveEps)
                 Report(model, axis, dir, Outcome.Refused, bound);
             else if (!continuous && distance > room + NoMoveEps)
                 Report(model, axis, dir, Outcome.Clamped, bound);
             else
+            {
                 Report(model, axis, dir, Outcome.Free, 0d);
+
+                // A continuous jog aimed past the wall WILL end there if held - watch for arrival.
+                if (continuous && distance > room + NoMoveEps)
+                    Arm(model, axis, dir, bound);
+            }
         }
     }
 }

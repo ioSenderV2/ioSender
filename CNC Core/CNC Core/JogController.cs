@@ -206,14 +206,18 @@ namespace CNC.Core
                 }
 
                 // Say so when the clamp above changed the move: refused when it can't move at all,
-                // clamped when a step got truncated. A continuous jog stopping AT the limit is its
-                // normal ending - only its refused case is announced.
+                // clamped when a step got truncated. A continuous jog clamped to end at the wall
+                // announces on ARRIVAL (the state-watch in JogSoftLimitFeedback), not at send.
+                bool clamped = target != requested;
+                bool noMove = System.Math.Abs(target - grbl.MachinePosition.Values[i]) < JogSoftLimitFeedback.NoMoveEps;
                 JogSoftLimitFeedback.Report(grbl, i, jog.Directions[i] < 0d ? -1 : 1,
-                    target == requested ? JogSoftLimitFeedback.Outcome.Free
-                    : System.Math.Abs(target - grbl.MachinePosition.Values[i]) < JogSoftLimitFeedback.NoMoveEps ? JogSoftLimitFeedback.Outcome.Refused
+                    !clamped ? JogSoftLimitFeedback.Outcome.Free
+                    : noMove ? JogSoftLimitFeedback.Outcome.Refused
                     : jog.Mode != JogMode.Step ? JogSoftLimitFeedback.Outcome.Free
                     : JogSoftLimitFeedback.Outcome.Clamped,
                     target);
+                if (clamped && !noMove && jog.Mode != JogMode.Step)
+                    JogSoftLimitFeedback.Arm(grbl, i, jog.Directions[i] < 0d ? -1 : 1, target);
 
                 command += string.Format(AxisCommand(i, jog.Directions[i]), target.ToInvariantString());
             }
