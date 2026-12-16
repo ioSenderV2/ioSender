@@ -130,6 +130,7 @@
     <Compile Include="StrokeFont.cs" />
     <Compile Include="VCarve.cs" />
     <Compile Include="JogController.cs" />
+    <Compile Include="JogSoftLimitFeedback.cs" />
     <Compile Include="LibStrings.cs" />
     <Compile Include="MacroRunner.cs" />
     <Compile Include="JobRunner.cs" />

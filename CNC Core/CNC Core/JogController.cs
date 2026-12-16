@@ -147,10 +147,20 @@ namespace CNC.Core
             {
                 var distance = jog.Distance.ToInvariantString();
 
+                // grblHAL clamps the incremental jog to the envelope itself ($40=1), silently -
+                // predict that clamp per axis purely to tell the operator; the command is unchanged.
+                bool fwClampsJog = GrblInfo.IsGrblHAL && SoftLimits
+                                    && GrblSettings.GetInteger(grblHALSetting.SoftLimitJogging) == 1;
+
                 for (int i = 0; i < N_AXIS && i < jog.Directions.Length; i++)
                 {
                     if (jog.Directions[i] != 0d)
+                    {
+                        if (fwClampsJog)
+                            JogSoftLimitFeedback.PredictFirmwareClamp(grbl, i, jog.Directions[i] < 0d ? -1 : 1,
+                                                                      jog.Distance, jog.Mode != JogMode.Step);
                         command += string.Format(AxisCommand(i, jog.Directions[i]), distance);
+                    }
                 }
 
                 return string.IsNullOrEmpty(command)
@@ -167,6 +177,8 @@ namespace CNC.Core
 
                 if (i == GrblConstants.A_AXIS && GrblInfo.MaxTravel.Values[GrblConstants.A_AXIS] == 0d)
                     continue;
+
+                var requested = target;
 
                 if (GrblInfo.ForceSetOrigin)
                 {
@@ -193,6 +205,16 @@ namespace CNC.Core
                         target = -(GrblInfo.MaxTravel.Values[i] - LimitSwitchesClearance);
                 }
 
+                // Say so when the clamp above changed the move: refused when it can't move at all,
+                // clamped when a step got truncated. A continuous jog stopping AT the limit is its
+                // normal ending - only its refused case is announced.
+                JogSoftLimitFeedback.Report(grbl, i, jog.Directions[i] < 0d ? -1 : 1,
+                    target == requested ? JogSoftLimitFeedback.Outcome.Free
+                    : System.Math.Abs(target - grbl.MachinePosition.Values[i]) < JogSoftLimitFeedback.NoMoveEps ? JogSoftLimitFeedback.Outcome.Refused
+                    : jog.Mode != JogMode.Step ? JogSoftLimitFeedback.Outcome.Free
+                    : JogSoftLimitFeedback.Outcome.Clamped,
+                    target);
+
                 command += string.Format(AxisCommand(i, jog.Directions[i]), target.ToInvariantString());
             }
 
@@ -217,6 +239,7 @@ namespace CNC.Core
             while (Comms.com.OutCount != 0) ;
             Comms.com.WriteByte(GrblConstants.CMD_JOG_CANCEL); // Cancel jog
             jogMode = JogMode.None;
+            JogSoftLimitFeedback.Reset();   // a fresh press at the wall announces again
             NotifyJogModeChanged();
         }
 

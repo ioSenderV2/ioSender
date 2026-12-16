@@ -387,6 +387,13 @@ namespace CNC.Controls
             if (!JogGate.TryBegin())
                 return;
 
+            // grblHAL clamps this incremental step to the envelope itself ($40=1), silently - predict
+            // the clamp purely to tell the operator; the command is sent unchanged.
+            if (axis.Length > 0 && GrblInfo.IsGrblHAL
+                 && GrblSettings.GetInteger(GrblSetting.SoftLimitsEnable) == 1
+                 && GrblSettings.GetInteger(grblHALSetting.SoftLimitJogging) == 1)
+                JogSoftLimitFeedback.PredictFirmwareClamp(grbl, GrblInfo.AxisLetterToIndex(axis[0]), dir < 0 ? -1 : 1, Math.Abs(dist), false);
+
             // Use the same path the on-screen jog buttons use (GrblViewModel.ExecuteCommand), not a raw
             // stream write - otherwise the jog line never reaches the controller.
             string cmd = string.Format(CultureInfo.InvariantCulture, "$J=G91G21{0}{1}F{2}", axis, dist, Math.Ceiling(feed));

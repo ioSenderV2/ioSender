@@ -55,6 +55,7 @@ namespace CNC.Controls
     {
         private string mode = "G21"; // Metric
         private bool softLimits = false;
+        private bool fwClampsJog = false;
         private int distance = 2, feedrate = 2;
         private double limitSwitchesClearance = .5d, position = 0d;
         private bool jogIsContinuous = false;   // last jog was continuous (selected Continuous, or a Shift/Ctrl+Shift speed tier) - so cancel on release
@@ -121,6 +122,9 @@ namespace CNC.Controls
                 // the DRO stays in mm.
                 mode = GrblSettings.GetInteger(GrblSetting.ReportInches) == 1 ? "G20" : "G21";
                 softLimits = !(GrblInfo.IsGrblHAL && GrblSettings.GetInteger(grblHALSetting.SoftLimitJogging) == 1) && GrblSettings.GetInteger(GrblSetting.SoftLimitsEnable) == 1;
+                // The complementary case: grblHAL clamps jog targets itself ($40=1), silently - we
+                // predict that clamp at send time purely to tell the operator (JogSoftLimitFeedback).
+                fwClampsJog = GrblInfo.IsGrblHAL && GrblSettings.GetInteger(grblHALSetting.SoftLimitJogging) == 1 && GrblSettings.GetInteger(GrblSetting.SoftLimitsEnable) == 1;
                 limitSwitchesClearance = GrblSettings.GetDouble(GrblSetting.HomingPulloff);
 
                 JogData.SetMetric(mode == "G21");
@@ -517,6 +521,7 @@ namespace CNC.Controls
             if (cmd == "stop") {
                 jogAxis = -1;
                 JogGate.Clear();   // cancel is a realtime byte, not gated - and clears whatever it's cancelling
+                JogSoftLimitFeedback.Reset();   // a fresh press at the wall announces again
                 cmd = ((char)GrblConstants.CMD_JOG_CANCEL).ToString();
             }
             else
@@ -565,10 +570,13 @@ namespace CNC.Controls
                         return;
                     }
 
-                    if (axis != jogAxis || model.GrblState.State != GrblStates.Jog)
-                        position = distance + model.MachinePosition.Values[axis];
-                    else
-                        position += distance;
+                    // basePos: where this axis effectively is for this request - the live machine
+                    // position on a fresh jog, the accumulated target while a jog is in flight. Kept
+                    // so the clamp outcome below can tell "truncated" from "no move at all".
+                    double basePos = (axis != jogAxis || model.GrblState.State != GrblStates.Jog)
+                                      ? model.MachinePosition.Values[axis] : position;
+                    position = basePos + distance;
+                    double requested = position;
 
                     if (GrblInfo.ForceSetOrigin)
                     {
@@ -595,18 +603,39 @@ namespace CNC.Controls
                             position = -(GrblInfo.MaxTravel.Values[axis] - limitSwitchesClearance);
                     }
 
+                    int jogDir = cmd[1] == '-' ? -1 : 1;
+
                     if (position == 0d)
                     {
+                        JogSoftLimitFeedback.Report(model, axis, jogDir, JogSoftLimitFeedback.Outcome.Refused, 0d);
                         JogGate.Clear();   // clamped to a no-op move - nothing sent, so release the gate
                         return;
                     }
+
+                    // Say so when the clamp above changed the move: refused when it can't move at all,
+                    // clamped when a step got truncated. A continuous jog stopping AT the limit is its
+                    // normal ending - only its refused case is announced.
+                    JogSoftLimitFeedback.Report(model, axis, jogDir,
+                        position == requested ? JogSoftLimitFeedback.Outcome.Free
+                        : Math.Abs(position - basePos) < JogSoftLimitFeedback.NoMoveEps ? JogSoftLimitFeedback.Outcome.Refused
+                        : jogIsContinuous ? JogSoftLimitFeedback.Outcome.Free
+                        : JogSoftLimitFeedback.Outcome.Clamped,
+                        position);
 
                     jogAxis = axis;
 
                     cmd = string.Format("$J=G53{0}{1}{2}F{3}", mode, cmd.Substring(0, 1), position.ToInvariantString(), Math.Ceiling(jogFeed).ToInvariantString());
                 }
                 else
+                {
+                    // grblHAL clamps this incremental jog to the envelope itself ($40=1) and says
+                    // nothing - predict the clamp purely to tell the operator. The command is sent
+                    // unchanged either way.
+                    if (fwClampsJog && canJog(model.GrblState.State))
+                        JogSoftLimitFeedback.PredictFirmwareClamp(model, axis, cmd[1] == '-' ? -1 : 1, Math.Abs(distance), jogIsContinuous);
+
                     cmd = string.Format("$J=G91{0}{1}{2}F{3}", mode, cmd.Substring(0, 1), distance.ToInvariantString(), Math.Ceiling(jogFeed).ToInvariantString());
+                }
             }
 
             model.ExecuteCommand(cmd);
