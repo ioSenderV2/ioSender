@@ -152,16 +152,19 @@ namespace CNC.Core
             if (DebugLog.Enabled)
                 DebugLog.Write("jog", "JogSoftLimitFeedback announce: " + msg);
 
-            model.ResponseLog.Add(msg);
-            model.SetErrorMessage(msg);
+            // Ding FIRST: this is information, not an error - SetErrorMessage would route it into
+            // the error message box (modal, so the ding only sounded after it was dismissed).
+            // A plain Message shows in the status line and stays out of dialogs.
             SystemSounds.Beep.Play();
+            model.ResponseLog.Add(msg);
+            model.Message = msg;
         }
 
         /// <summary>
         /// Predict what grblHAL's own jog clamping ($40=1) will do with an incremental jog and
         /// report it - the firmware clamps silently, so this is the only feedback path. The move is
-        /// still sent unchanged; nothing here alters motion. Continuous jogs only announce the
-        /// refused case (stopping AT the limit is a continuous jog's normal ending, not noise).
+        /// still sent unchanged; nothing here alters motion. Continuous jogs announce refused sends
+        /// immediately and arm the arrival watch for the wall they are heading into.
         /// Unknown envelope (travel or pull-off not readable) stays unknown: say nothing.
         /// </summary>
         public static void PredictFirmwareClamp(GrblViewModel model, int axis, int dir, double distance, bool continuous)
