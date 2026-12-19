@@ -548,6 +548,15 @@ namespace GCode_Sender
                 return;
             }
 
+            // Fallout of a reset/recovery the operator just asked for (status-bar Reset / Reset and
+            // Unlock, reset keys): the alarm banner and a refused $X are expected - don't pop the
+            // box over each one. The message still lands in the log and the status line.
+            if (CNC.Core.Grbl.UserRecoveryActive)
+            {
+                RefreshMessageLogText();
+                return;
+            }
+
             string cause = CriticalCause(model);
             string text = cause == null ? msg : msg + "\n\n" + cause;
 

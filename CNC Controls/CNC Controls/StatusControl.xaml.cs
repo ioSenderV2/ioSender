@@ -225,6 +225,10 @@ namespace CNC.Controls
             if (model == null || EStopBlocks(model))
                 return;
 
+            // The whole sequence below is the operator digging out of an alarm - its expected
+            // fallout (reset banner, a refused $X) goes to the log, not the error pop-up.
+            Grbl.NoteUserRecovery();
+
             if (goal == RecoverGoal.Reset)
             {
                 Grbl.Reset();

@@ -736,6 +736,7 @@ namespace CNC.Controls
 
         private bool Reset(Key key)
         {
+            Grbl.NoteUserRecovery();
             Comms.com.WriteByte((byte)GrblConstants.CMD_RESET);
             return true;
         }
@@ -745,9 +746,10 @@ namespace CNC.Controls
         // default. The delay lets the controller finish its restart before $X, which it would otherwise drop.
         private bool ResetAndUnlock(Key key)
         {
+            Grbl.NoteUserRecovery();
             Comms.com.WriteByte((byte)GrblConstants.CMD_RESET);
             var timer = new System.Windows.Threading.DispatcherTimer { Interval = TimeSpan.FromMilliseconds(1000) };
-            timer.Tick += (s, e) => { timer.Stop(); model.ExecuteCommand(GrblConstants.CMD_UNLOCK); };
+            timer.Tick += (s, e) => { timer.Stop(); Grbl.NoteUserRecovery(); model.ExecuteCommand(GrblConstants.CMD_UNLOCK); };
             timer.Start();
             return true;
         }

@@ -309,6 +309,7 @@ namespace CNC.Controls
                     Comms.com.WriteByte(GrblLegacy.ConvertRTCommand(GrblConstants.CMD_FEED_HOLD));
                     break;
                 case ControllerAction.Reset:
+                    Grbl.NoteUserRecovery();
                     Comms.com.WriteByte(GrblConstants.CMD_RESET);
                     break;
                 case ControllerAction.SpindleStop:

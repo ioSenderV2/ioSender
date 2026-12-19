@@ -122,10 +122,30 @@ namespace CNC.Core
     {
         public static void Reset()
         {
+            NoteUserRecovery();
             Comms.com.WriteByte((byte)GrblConstants.CMD_RESET);
             System.Threading.Thread.Sleep(20);
             //grblState.State = GrblStates.Unknown;
             //grblState.Substate = 0;
+        }
+
+        // Operator-initiated reset/recovery window. A soft reset the USER just asked for (status-bar
+        // Reset / Reset and Unlock, the bindable reset keys, a gamepad reset) produces expected
+        // fallout - the alarm banner, a refused $X - and popping the error message box over each one
+        // tells the operator nothing they don't know. While this window is open those messages go to
+        // the log and status line only. Every reset path that is a direct user gesture notes it;
+        // automatic sequences that write CMD_RESET themselves (connect handshake, validator, fixture
+        // flows) deliberately do not.
+        private static System.DateTime lastUserRecovery = System.DateTime.MinValue;
+
+        public static void NoteUserRecovery()
+        {
+            lastUserRecovery = System.DateTime.UtcNow;
+        }
+
+        public static bool UserRecoveryActive
+        {
+            get { return (System.DateTime.UtcNow - lastUserRecovery).TotalSeconds < 3d; }
         }
 
         public static GrblViewModel GrblViewModel { get; set; } = null;
