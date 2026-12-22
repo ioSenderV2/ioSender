@@ -460,14 +460,15 @@ namespace CNC.Controls
 
             if (!AnalogJogEnabled || !service.IsConnected)
             {
-                StopAnalogJog();
+                StopAnalogJog(!AnalogJogEnabled ? "analog jog disabled" : "controller service disconnected");
                 return;
             }
 
             XInputState state;
-            if (!XInput.GetState(service.ControllerIndex, out state))
+            uint xiError;
+            if (!XInput.GetState(service.ControllerIndex, out state, out xiError))
             {
-                StopAnalogJog();
+                StopAnalogJog(string.Format("GetState failed error=0x{0:X}", xiError));
                 return;
             }
             XInputGamepad pad = state.Gamepad;
@@ -483,7 +484,7 @@ namespace CNC.Controls
 
             if (!Enabled || !IsConnected || !CanJog || mag <= 0d)
             {
-                StopAnalogJog();
+                StopAnalogJog(!Enabled ? "mapper disabled" : !IsConnected ? "machine link down" : !CanJog ? "machine state refuses jog" : "stick released");
                 return;
             }
 
@@ -522,11 +523,16 @@ namespace CNC.Controls
             sb.Append(axis).Append(dist.ToString("0.###", CultureInfo.InvariantCulture));
         }
 
-        private void StopAnalogJog()
+        private void StopAnalogJog(string reason)
         {
             if (analogJogging)
             {
                 analogJogging = false;
+                // One line per actual stop of a live jog (not per idle tick) - the reason is the
+                // discriminator for a jog that ended when the operator didn't let go. DebugLog is
+                // thread-safe; this loop is the analog background thread.
+                if (CNC.Core.DebugLog.Enabled)
+                    CNC.Core.DebugLog.Write("controller", "analog jog stopped: " + reason);
                 if (Comms.com != null)
                     Comms.com.WriteByte(GrblConstants.CMD_JOG_CANCEL);
             }

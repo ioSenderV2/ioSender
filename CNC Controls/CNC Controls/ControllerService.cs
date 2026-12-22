@@ -90,6 +90,8 @@ namespace CNC.Controls
                         connected = true;
                         pad = s.Gamepad;
                         prevButtons = s.Gamepad.wButtons;   // adopt held buttons so they don't fire on connect
+                        if (CNC.Core.DebugLog.Enabled)
+                            CNC.Core.DebugLog.Write("controller", "connected: XInput slot " + i);
                         Connected?.Invoke(this, EventArgs.Empty);
                         Polled?.Invoke(this, EventArgs.Empty);
                         return;
@@ -99,8 +101,13 @@ namespace CNC.Controls
             }
 
             XInputState state;
-            if (!XInput.GetState(activeIndex, out state))
+            uint xiError;
+            if (!XInput.GetState(activeIndex, out state, out xiError))
             {
+                // The raw XInput result is the discriminator for a mid-use drop: 0x48F means the
+                // device really left (power/battery/BT); anything else is a driver-level surprise.
+                if (CNC.Core.DebugLog.Enabled)
+                    CNC.Core.DebugLog.Write("controller", string.Format("disconnected: XInput slot {0} GetState error=0x{1:X}", activeIndex, xiError));
                 activeIndex = -1;
                 connected = false;
                 prevButtons = 0;

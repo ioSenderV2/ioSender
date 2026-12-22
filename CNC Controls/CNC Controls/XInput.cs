@@ -117,22 +117,45 @@ namespace CNC.Controls
             catch (DllNotFoundException) { return false; }
         }
 
+        // All XInput calls are serialized: the UI poll timer (60 Hz) and the analog-jog background
+        // thread (15 Hz) both call GetState, and Microsoft documents no thread-safety guarantee for
+        // XInputGetState. A collision was one candidate for a controller that "disconnected" mid-use
+        // (2026-12-21, during analog Y jogging); the calls are sub-millisecond, so the lock is free.
+        private static readonly object xinputLock = new object();
+
+        /// <summary>Error code 0x48F: the slot has no connected controller.</summary>
+        public const uint ErrorDeviceNotConnected = 0x48F;
+
         /// <summary>Reads controller <paramref name="index"/> (0-3). Returns false if not connected.</summary>
         public static bool GetState(int index, out XInputState state)
         {
+            uint error;
+            return GetState(index, out state, out error);
+        }
+
+        /// <summary>
+        /// Reads controller <paramref name="index"/> (0-3), exposing the raw XInput result code so a
+        /// failure can be diagnosed (0x48F = not connected; anything else is a driver-level surprise;
+        /// 0xFFFFFFFF here = the XInput DLL itself is missing).
+        /// </summary>
+        public static bool GetState(int index, out XInputState state, out uint error)
+        {
             state = default(XInputState);
+            error = ErrorDeviceNotConnected;
 
             if (index < 0 || index >= MaxControllers)
                 return false;
 
             try
             {
-                uint result = Use14 ? XInputGetState14((uint)index, out state)
-                                    : XInputGetState910((uint)index, out state);
-                return result == ERROR_SUCCESS;
+                lock (xinputLock)
+                    error = Use14 ? XInputGetState14((uint)index, out state)
+                                  : XInputGetState910((uint)index, out state);
+                return error == ERROR_SUCCESS;
             }
             catch (DllNotFoundException)
             {
+                error = 0xFFFFFFFF;
                 return false;
             }
         }
@@ -147,10 +170,13 @@ namespace CNC.Controls
 
             try
             {
-                if (Use14)
-                    XInputSetState14((uint)index, ref v);
-                else
-                    XInputSetState910((uint)index, ref v);
+                lock (xinputLock)
+                {
+                    if (Use14)
+                        XInputSetState14((uint)index, ref v);
+                    else
+                        XInputSetState910((uint)index, ref v);
+                }
             }
             catch (DllNotFoundException)
             {
