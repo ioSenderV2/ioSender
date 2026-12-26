@@ -85,7 +85,15 @@ namespace CNC.Controls
             service = controllerService;
             LoadDefaults();
             service.ButtonPressed += OnButtonPressed;
-            service.Connected += (s, e) => service.Rumble(20000, 20000, 150);   // brief "found it" buzz
+            service.Connected += (s, e) =>
+            {
+                service.Rumble(20000, 20000, 150);   // brief "found it" buzz
+                lastBatteryType = null;
+                lastBatteryLevel = -1;
+                nextBatteryCheck = DateTime.MinValue;   // check on the next poll tick
+            };
+            service.Disconnected += (s, e) => { lastBatteryType = null; lastBatteryLevel = -1; };
+            service.Polled += (s, e) => CheckBattery();
 
             // Analog stick/trigger jogging runs on its own background thread rather than off the UI-thread
             // ButtonService poll timer - see the comment above AnalogJogLoop for why.
@@ -434,6 +442,46 @@ namespace CNC.Controls
 
         private readonly Thread analogThread;
         private bool analogJogging = false;
+
+        // ---- battery warning ---------------------------------------------------------------------
+        // The 0x48F mid-jog drops (2026-12-22) were the controller powering itself off - the classic
+        // low-battery signature on Bluetooth. XInput's own battery call is coarse (Empty/Low/Medium/
+        // Full) and famously optimistic, so this is a heads-up, not a guarantee: warn once per level
+        // while at Low or Empty on an actual battery. Wired/Unknown/unavailable stays silent -
+        // an unknown level must never be rendered as a reading.
+        private DateTime nextBatteryCheck = DateTime.MinValue;
+        private XInputBatteryType? lastBatteryType = null;
+        private int lastBatteryLevel = -1;
+        private static readonly TimeSpan BatteryCheckInterval = TimeSpan.FromSeconds(60);
+
+        // Runs on the UI thread (ControllerService.Polled) - safe to touch the model's collections.
+        private void CheckBattery()
+        {
+            if (!service.IsConnected || DateTime.UtcNow < nextBatteryCheck)
+                return;
+            nextBatteryCheck = DateTime.UtcNow + BatteryCheckInterval;
+
+            XInputBatteryType type;
+            XInputBatteryLevel level;
+            if (!XInput.GetBatteryInfo(service.ControllerIndex, out type, out level))
+                return;
+
+            if ((lastBatteryType != type || lastBatteryLevel != (int)level) && CNC.Core.DebugLog.Enabled)
+                CNC.Core.DebugLog.Write("controller", string.Format("battery: type={0} level={1}", type, level));
+
+            bool onBattery = type == XInputBatteryType.Alkaline || type == XInputBatteryType.NiMH;
+            if (onBattery && level <= XInputBatteryLevel.Low && lastBatteryLevel != (int)level)
+            {
+                string msg = level == XInputBatteryLevel.Empty
+                    ? "Controller battery is EMPTY - expect it to power off."
+                    : "Controller battery is LOW - it may power off under load. Charge or swap it soon.";
+                grbl.ResponseLog.Add(msg);
+                grbl.Message = msg;
+            }
+
+            lastBatteryType = type;
+            lastBatteryLevel = (int)level;
+        }
 
         private void AnalogJogLoop()
         {

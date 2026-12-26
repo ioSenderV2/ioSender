@@ -57,6 +57,25 @@ namespace CNC.Controls
         public ushort wRightMotorSpeed;
     }
 
+    /// <summary>What powers the controller (XINPUT_BATTERY_INFORMATION.BatteryType).</summary>
+    public enum XInputBatteryType : byte
+    {
+        Disconnected = 0x00,
+        Wired = 0x01,
+        Alkaline = 0x02,
+        NiMH = 0x03,
+        Unknown = 0xFF
+    }
+
+    /// <summary>Coarse battery level (XINPUT_BATTERY_INFORMATION.BatteryLevel). Only meaningful for a battery type.</summary>
+    public enum XInputBatteryLevel : byte
+    {
+        Empty = 0x00,
+        Low = 0x01,
+        Medium = 0x02,
+        Full = 0x03
+    }
+
     /// <summary>Thin managed wrapper over XInput. All methods are safe to call when no controller is present.</summary>
     public static class XInput
     {
@@ -123,6 +142,18 @@ namespace CNC.Controls
         // (2026-12-21, during analog Y jogging); the calls are sub-millisecond, so the lock is free.
         private static readonly object xinputLock = new object();
 
+        [DllImport("xinput1_4.dll", EntryPoint = "XInputGetBatteryInformation")]
+        private static extern uint XInputGetBatteryInformation14(uint dwUserIndex, byte devType, out XInputBatteryInformation pBatteryInformation);
+
+        private const byte BATTERY_DEVTYPE_GAMEPAD = 0;
+
+        [StructLayout(LayoutKind.Sequential)]
+        private struct XInputBatteryInformation
+        {
+            public byte BatteryType;
+            public byte BatteryLevel;
+        }
+
         /// <summary>Error code 0x48F: the slot has no connected controller.</summary>
         public const uint ErrorDeviceNotConnected = 0x48F;
 
@@ -156,6 +187,41 @@ namespace CNC.Controls
             catch (DllNotFoundException)
             {
                 error = 0xFFFFFFFF;
+                return false;
+            }
+        }
+
+        /// <summary>
+        /// Reads the controller's battery state (xinput1_4 only - the 9_1_0 redist has no battery
+        /// call). Returns false when the information is not available; an unavailable or Unknown
+        /// reading must stay unknown - never invent a level from it.
+        /// </summary>
+        public static bool GetBatteryInfo(int index, out XInputBatteryType type, out XInputBatteryLevel level)
+        {
+            type = XInputBatteryType.Unknown;
+            level = XInputBatteryLevel.Empty;
+
+            if (index < 0 || index >= MaxControllers || !Use14)
+                return false;
+
+            try
+            {
+                XInputBatteryInformation info;
+                uint result;
+                lock (xinputLock)
+                    result = XInputGetBatteryInformation14((uint)index, BATTERY_DEVTYPE_GAMEPAD, out info);
+                if (result != ERROR_SUCCESS)
+                    return false;
+                type = (XInputBatteryType)info.BatteryType;
+                level = (XInputBatteryLevel)info.BatteryLevel;
+                return true;
+            }
+            catch (DllNotFoundException)
+            {
+                return false;
+            }
+            catch (EntryPointNotFoundException)
+            {
                 return false;
             }
         }
