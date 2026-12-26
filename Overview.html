@@ -161,7 +161,7 @@ at runtime; the <a href="#features-and-fixes">full changelog</a> follows below &
 
 <section id="features-and-fixes">
 <h1>Features &amp; Fixes</h1>
-<div class="sub">Fork <code>stevenrwood/ioSender</code> &nbsp;·&nbsp; base branch <code>master</code> &nbsp;·&nbsp; <strong>435 improvements in the <code>integration</code> build.</strong> The fork ships as one all-in-one build &mdash; every change below is already in the <code>integration</code> branch and consumed wholesale. &nbsp;·&nbsp; all LF-normalized (<code>.gitattributes</code> <code>* text=auto eol=lf</code>).</div>
+<div class="sub">Fork <code>stevenrwood/ioSender</code> &nbsp;·&nbsp; base branch <code>master</code> &nbsp;·&nbsp; <strong>436 improvements in the <code>integration</code> build.</strong> The fork ships as one all-in-one build &mdash; every change below is already in the <code>integration</code> branch and consumed wholesale. &nbsp;·&nbsp; all LF-normalized (<code>.gitattributes</code> <code>* text=auto eol=lf</code>).</div>
 
 <div class="feat">
 <div class="foot" style="margin:0 0 8px"><strong>Features at a glance</strong> &mdash; grouped by area. <span class="t-new">NEW</span> new capability, <span class="t-chg">CHG</span> changes existing behaviour, <span class="t-fix">FIX</span> bug fix. Numbers link to the detail below.</div>
@@ -221,6 +221,7 @@ at runtime; the <a href="#features-and-fixes">full changelog</a> follows below &
 <tr><td>Settings &gt; User Interface &gt; General &gt; "Classic run strip" cuts the bottom bar back to what the original ioSender had for running a job, and gives it back its inline MDI box and status message line.</td><td class="tag"><span class="t-new">NEW</span></td><td class="prs"><a href="#pr415">415</a></td></tr>
 <tr><td>Signals can be put left or right of the 3D view again, a set lamp is an outlined box rather than a filled disc, and the T lamp stops meaning two different things.</td><td class="tag"><span class="t-chg">CHG</span></td><td class="prs"><a href="#pr417">417</a></td></tr>
 <tr><td>Jogging into a soft limit announces itself - a console/status line naming the axis and boundary, plus the system ding - instead of motion silently stopping (covers the sender's own clamping and grblHAL's silent $40 jog clamping alike)</td><td class="tag"><span class="t-new">NEW</span></td><td class="prs"><a href="#pr434">434</a></td></tr>
+<tr><td>Xbox controller: a battery reading Low/Empty posts a warning (the mid-jog dropouts were the pack powering off), every connect/disconnect is logged with its XInput error code, and all XInput calls are serialized</td><td class="tag"><span class="t-new">NEW</span></td><td class="prs"><a href="#pr436">436</a></td></tr>
 </table>
 
 <h3>Machine setup &amp; settings</h3>
@@ -1108,7 +1109,8 @@ at runtime; the <a href="#features-and-fixes">full changelog</a> follows below &
 <tr><td class="n">433</td><td><a href="#pr433">3D view input: bindable keys + mouse assignments</a></td><td class="sz"><span class="k">Files:</span> <span class="chg">13</span> <span class="del">0</span> <span class="add">+0</span><br><span class="k">Lines:</span> <span class="add">+361</span> <span class="del">-111</span></td></tr>
 <tr><td class="n">434</td><td><a href="#pr434">Jog soft-limit feedback: console line, status message, ding</a></td><td class="sz"><span class="k">Files:</span> <span class="chg">3</span> <span class="del">0</span> <span class="add">+1</span><br><span class="k">Lines:</span> <span class="add">+280</span> <span class="del">-4</span></td></tr>
 <tr><td class="n">435</td><td><a href="#pr435">User-initiated reset: no error pop-up for its own fallout</a></td><td class="sz"><span class="k">Files:</span> <span class="chg">5</span> <span class="del">0</span> <span class="add">0</span><br><span class="k">Lines:</span> <span class="add">+37</span> <span class="del">-1</span></td></tr>
-<tr class="tot"><td class="n"></td><td>Totals (435 changes)</td><td class="sz"><span class="k">Files:</span> <span class="chg">3476</span> <span class="del">32</span> <span class="add">+318</span><br><span class="k">Lines:</span> <span class="add">+142848</span> <span class="del">-30650</span></td></tr>
+<tr><td class="n">436</td><td><a href="#pr436">Xbox controller: dropout diagnosis + battery warning</a></td><td class="sz"><span class="k">Files:</span> <span class="chg">3</span> <span class="del">0</span> <span class="add">0</span><br><span class="k">Lines:</span> <span class="add">+167</span> <span class="del">-14</span></td></tr>
+<tr class="tot"><td class="n"></td><td>Totals (436 changes)</td><td class="sz"><span class="k">Files:</span> <span class="chg">3479</span> <span class="del">32</span> <span class="add">+318</span><br><span class="k">Lines:</span> <span class="add">+143015</span> <span class="del">-30664</span></td></tr>
 </table>
 </div>
 
@@ -7647,6 +7649,18 @@ G92.1</pre><ul><li><strong>It is a rapid, not <code>G92 X#&lt;x_org&gt; Y#&lt;y_
 <tr><td class="mono">CNC Controls/ControllerMapper.cs</td><td class="num add">1</td><td class="num">0</td></tr>
 </table>
 <div class="desc"><p>With an E-Stop asserted, every refused click rightly pops the <a href="#pr430">#430</a> error box &mdash; but right-clicking the alarm and choosing <strong>Reset and Unlock</strong> popped it <em>again</em> for the reset's own aftermath (the alarm banner, a refused $X). The operator just asked for that reset; its fallout tells them nothing.</p><ul><li><strong>A 3-second sliding quiet window</strong> opens whenever a reset is a direct user gesture &mdash; <code>Grbl.NoteUserRecovery()</code>, noted by <code>Grbl.Reset()</code> itself (status-bar Reset / Reset and Unlock / recovery Home, remote actions, stop paths), the bindable Reset and ResetAndUnlock keys (the delayed $X re-notes, keeping the window open for its response), <code>StatusControl.Recover</code> (so the light-touch $X refusal is quiet too) and the gamepad Reset action.</li><li><strong>Inside the window</strong>, MainWindow's error-box gate routes arriving error messages to the status log and status line instead of the modal box; nothing is dropped.</li><li><strong>Automatic sequences</strong> that write CMD_RESET themselves (connect handshake, controller validator, fixture flows, firmware update) deliberately do not note &mdash; a genuine error there still pops.</li></ul><p class="foot">Builds and launches; awaiting hardware check (E-Stop > refused click pops, Reset and Unlock does not).</p></div>
+</div>
+
+<!-- ===== #436 ===== -->
+<div class="pr">
+<h2 id="pr436"><span class="badge">#436</span>Xbox controller: dropout diagnosis + battery warning</h2>
+<table class="files">
+<tr><th>File</th><th style="text-align:right">+</th><th style="text-align:right">&minus;</th></tr>
+<tr><td class="mono">CNC Controls/XInput.cs</td><td class="num add">99</td><td class="num del">7</td></tr>
+<tr><td class="mono">CNC Controls/ControllerMapper.cs</td><td class="num add">60</td><td class="num del">6</td></tr>
+<tr><td class="mono">CNC Controls/ControllerService.cs</td><td class="num add">8</td><td class="num del">1</td></tr>
+</table>
+<div class="desc"><p>Analog jogging with the Bluetooth Xbox controller kept ending the same way: the axis moves, then the controller is suddenly &ldquo;disconnected&rdquo;. The wire log exonerated the machine link completely &mdash; clean jog segments, one jog-cancel, then silence &mdash; so the question was <em>why</em> XInput stopped answering, and nothing was recording that.</p><ul><li><strong>Instrumented first, fixed second.</strong> <code>GetState</code> now exposes the raw XInput result code; every controller connect/disconnect and every stop of a live analog jog is logged with its reason. The very next repro named the cause: <strong>error 0x48F, device not connected</strong> &mdash; the controller powering itself off mid-use, the classic Bluetooth low-battery signature.</li><li><strong>All XInput calls serialized</strong> behind one lock &mdash; the UI poll (60&nbsp;Hz) and the analog-jog background thread (15&nbsp;Hz) were calling <code>XInputGetState</code> concurrently with no documented thread-safety guarantee. That was the one app-side candidate; closed by construction (and the repro above proved it wasn't the cause).</li><li><strong>Battery warning, no Bluetooth API needed.</strong> <code>XInputGetBatteryInformation</code> reports the pack as Empty/Low/Medium/Full. Checked at connect and every 60s; an actual battery (alkaline/NiMH) reading Low or Empty posts a status-line + console message once per level per connection &mdash; <em>Controller battery is LOW - it may power off under load</em>. Wired, Unknown, or unavailable (the 9_1_0 fallback DLL has no battery call) stays silent: an unknown level is never rendered as a reading. Coarse and famously optimistic, so it's a heads-up, not a guarantee.</li></ul><p class="foot">Dropout diagnosis verified on hardware (the 0x48F line was captured on the first repro after instrumenting); the battery warning itself builds and launches, awaiting a connect with the suspect pack.</p></div>
 </div>
 </section>
 
