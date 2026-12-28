@@ -42,6 +42,7 @@ using System.Globalization;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Input;
+using System.Windows.Media;
 
 namespace CNC.Controls
 {
@@ -59,6 +60,29 @@ namespace CNC.Controls
             TextWrapping = TextWrapping.NoWrap;
             if (Format == NumericProperties.MetricFormat)
                 NumericProperties.OnFormatChanged(this, np, Format);
+
+            NumberPad.Attach(this, PadLabelText, () => np.AllowSign, () => np.AllowDP, () => IsEnabled && !IsReadOnly, CommitFromPad);
+        }
+
+        /// <summary>Name shown on the touch number pad. Null = the label of the NumericField this is in.</summary>
+        public string PadLabel { get; set; }
+
+        private string PadLabelText()
+        {
+            if (PadLabel != null)
+                return PadLabel;
+
+            DependencyObject d = this;
+            while (d != null && !(d is NumericField))
+                d = VisualTreeHelper.GetParent(d);
+            return ((d as NumericField)?.Label ?? string.Empty).TrimEnd(':', ' ');
+        }
+
+        // The box never had the focus, so nothing that waits for it to leave would hear about the new number.
+        private void CommitFromPad(double value)
+        {
+            Text = Math.Round(value, np.Precision).ToString(np.DisplayFormat, CultureInfo.InvariantCulture);
+            RaiseEvent(new RoutedEventArgs(LostFocusEvent, this));
         }
 
         // Select the whole value the first time the field gains focus (tab or click) so the user can

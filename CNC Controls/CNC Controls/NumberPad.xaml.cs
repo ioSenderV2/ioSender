@@ -23,12 +23,31 @@ namespace CNC.Controls
         private readonly Action<double> commit;
         private string entry = string.Empty;
 
-        private NumberPad(string label, string current, bool allowNegative, Action<double> commit)
+        // What to do when a box is touched. Kept on the box so a second Attach replaces the first: every
+        // NumericTextBox attaches itself, and an owner that needs its own commit (the DRO) attaches again.
+        private class Options
+        {
+            public Func<string> Label;
+            public Func<bool> AllowNegative, AllowDecimal, CanOpen;
+            public Action<double> Commit;
+        }
+
+        private static readonly DependencyProperty OptionsProperty =
+            DependencyProperty.RegisterAttached("Options", typeof(Options), typeof(NumberPad), new PropertyMetadata(null));
+
+        private NumberPad(string label, string current, bool allowNegative, bool allowDecimal, Action<double> commit)
         {
             InitializeComponent();
 
             txtLabel.Text = label;
+            if (label.Length > 5)
+            {
+                // A field's name does not fit beside the number the way "X" or "RPM" does.
+                DockPanel.SetDock(txtLabel, Dock.Top);
+                txtLabel.FontSize = 14;
+            }
             btnSign.IsEnabled = allowNegative;
+            btnDot.IsEnabled = allowDecimal;
             this.current = current;
             this.commit = commit;
             Update();
@@ -41,6 +60,16 @@ namespace CNC.Controls
         /// </summary>
         public static void Attach(TextBox box, string label, bool allowNegative, Func<bool> canOpen, Action<double> commit)
         {
+            Attach(box, () => label, () => allowNegative, () => true, canOpen, commit);
+        }
+
+        public static void Attach(TextBox box, Func<string> label, Func<bool> allowNegative, Func<bool> allowDecimal, Func<bool> canOpen, Action<double> commit)
+        {
+            bool attached = box.GetValue(OptionsProperty) != null;
+            box.SetValue(OptionsProperty, new Options { Label = label, AllowNegative = allowNegative, AllowDecimal = allowDecimal, CanOpen = canOpen, Commit = commit });
+            if (attached)
+                return;
+
             bool touched = false;
 
             box.PreviewTouchDown += (s, e) => touched = !box.IsKeyboardFocusWithin;
@@ -69,20 +98,21 @@ namespace CNC.Controls
                 e.Handled = true;
                 box.ReleaseMouseCapture();
 
-                if (canOpen())
-                    Show(box, label, box.Text, allowNegative, value => { if (canOpen()) commit(value); });
+                var o = (Options)box.GetValue(OptionsProperty);
+                if (o.CanOpen())
+                    Show(box, new NumberPad(o.Label() ?? string.Empty, box.Text, o.AllowNegative(), o.AllowDecimal(), value => { if (o.CanOpen()) o.Commit(value); }));
             };
         }
 
         // Above the box; WPF moves it below when there is no room. The current value is shown greyed until
         // something is typed. Only Set calls commit: Cancel, or a tap anywhere else, just closes the pad.
-        private static void Show(UIElement target, string label, string current, bool allowNegative, Action<double> commit)
+        private static void Show(UIElement target, NumberPad pad)
         {
             Close();
 
             popup = new Popup
             {
-                Child = new NumberPad(label, current, allowNegative, commit),
+                Child = pad,
                 PlacementTarget = target,
                 Placement = PlacementMode.Top,
                 AllowsTransparency = true,

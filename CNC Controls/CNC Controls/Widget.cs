@@ -247,6 +247,7 @@ namespace CNC.Controls
                     wNumericTextBox = new NumericTextBox
                     {
                         Format = widget.Format,
+                        PadLabel = widget.Label,
                         MinHeight = 22
                     };
                     labelWidth = 210;

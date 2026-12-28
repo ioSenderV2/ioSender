@@ -16,7 +16,7 @@
         <StackPanel>
             <Border Background="White" BorderBrush="#FFCCCCCC" BorderThickness="1" CornerRadius="4" Margin="3" Padding="8,4">
                 <DockPanel>
-                    <TextBlock x:Name="txtLabel" DockPanel.Dock="Left" FontSize="22" Margin="0,0,12,0" VerticalAlignment="Center"/>
+                    <TextBlock x:Name="txtLabel" DockPanel.Dock="Left" FontSize="22" Margin="0,0,12,0" VerticalAlignment="Center" TextWrapping="Wrap" MaxWidth="250"/>
                     <TextBlock x:Name="txtEntry" FontSize="24" TextAlignment="Right" VerticalAlignment="Center"/>
                 </DockPanel>
             </Border>
@@ -35,7 +35,7 @@
                 <Button x:Uid="btn_padCancel" x:Name="btnCancel" Content="Cancel" FontSize="14"/>
                 <Button Content="0"/>
                 <Button Content="00"/>
-                <Button Content="."/>
+                <Button x:Name="btnDot" Content="."/>
                 <Button x:Uid="btn_padSet" x:Name="btnSet" Content="Set" FontSize="16" FontWeight="Bold" Background="LightGreen"/>
             </UniformGrid>
         </StackPanel>
