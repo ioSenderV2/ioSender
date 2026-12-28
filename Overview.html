@@ -161,7 +161,7 @@ at runtime; the <a href="#features-and-fixes">full changelog</a> follows below &
 
 <section id="features-and-fixes">
 <h1>Features &amp; Fixes</h1>
-<div class="sub">Fork <code>stevenrwood/ioSender</code> &nbsp;·&nbsp; base branch <code>master</code> &nbsp;·&nbsp; <strong>443 improvements in the <code>integration</code> build.</strong> The fork ships as one all-in-one build &mdash; every change below is already in the <code>integration</code> branch and consumed wholesale. &nbsp;·&nbsp; all LF-normalized (<code>.gitattributes</code> <code>* text=auto eol=lf</code>).</div>
+<div class="sub">Fork <code>stevenrwood/ioSender</code> &nbsp;·&nbsp; base branch <code>master</code> &nbsp;·&nbsp; <strong>447 improvements in the <code>integration</code> build.</strong> The fork ships as one all-in-one build &mdash; every change below is already in the <code>integration</code> branch and consumed wholesale. &nbsp;·&nbsp; all LF-normalized (<code>.gitattributes</code> <code>* text=auto eol=lf</code>).</div>
 
 <div class="feat">
 <div class="foot" style="margin:0 0 8px"><strong>Features at a glance</strong> &mdash; grouped by area. <span class="t-new">NEW</span> new capability, <span class="t-chg">CHG</span> changes existing behaviour, <span class="t-fix">FIX</span> bug fix. Numbers link to the detail below.</div>
@@ -228,6 +228,8 @@ at runtime; the <a href="#features-and-fixes">full changelog</a> follows below &
 <tr><td>Logs from a simulator session go to a <code>simulator</code> folder under <code>logs</code>, so they no longer mix with the machine&rsquo;s logs or push them out</td><td class="tag"><span class="t-chg">CHG</span></td><td class="prs"><a href="#pr440">440</a></td></tr>
 <tr><td>A held jog button always stops the machine when you let go. On a touch screen, holding for about a second could leave the axis running to the end of its travel. A press during a continuous jog now only stops it</td><td class="tag"><span class="t-fix">FIX</span></td><td class="prs"><a href="#pr442">442</a></td></tr>
 <tr><td>Block spindle starts: a setting for a machine whose spindle must not run yet. While it is ticked ioSender refuses CW, CCW, typed commands, macros and programs that would start it</td><td class="tag"><span class="t-new">NEW</span></td><td class="prs"><a href="#pr443">443</a></td></tr>
+<tr><td>A program is no longer sent twice when a late reply arrives just as it starts, Stop pressed at that moment works, and a run that completed is no longer taken for a failure, which could stop Guided setup half way</td><td class="tag"><span class="t-fix">FIX</span></td><td class="prs"><a href="#pr444">444</a></td></tr>
+<tr><td>Touch screens: tapping any numeric field, Grbl settings included, opens the number pad instead of the Windows keyboard</td><td class="tag"><span class="t-chg">CHG</span></td><td class="prs"><a href="#pr445">445</a></td></tr>
 </table>
 
 <h3>Machine setup &amp; settings</h3>
@@ -310,6 +312,8 @@ at runtime; the <a href="#features-and-fixes">full changelog</a> follows below &
 <tr><td>One Guided setup button on Machine Setup's probing step teaches the tool-length target, the reference and the park position - plus three probing fixes it uncovered.</td><td class="tag"><span class="t-new">NEW</span></td><td class="prs"><a href="#pr425">425</a></td></tr>
 <tr><td>Check for Updates now flashes the RP23U5XBB too: it reboots the board into its UF2 bootloader with $UF2, copies the new firmware onto the USB drive that appears, and the board restarts on the new build - no loader tool, no button press.</td><td class="tag"><span class="t-new">NEW</span></td><td class="prs"><a href="#pr427">427</a></td></tr>
 <tr><td>Choose Simulator in the Connect dialog and ioSender downloads the one that matches your machine and copies your settings to it. There is nothing to build, and Settings &gt; Simulator, the Machine Setup step and <em>Copy to simulator</em> are gone</td><td class="tag"><span class="t-chg">CHG</span></td><td class="prs"><a href="#pr441">441</a></td></tr>
+<tr><td>Measuring a tool moves down quickly and slows down 30 mm (adjustable) above the tool setter, and the saved tool length reference is used after the controller was reset instead of asking for a new one</td><td class="tag"><span class="t-chg">CHG</span></td><td class="prs"><a href="#pr446">446</a></td></tr>
+<tr><td>Guided setup asks how far from the tool setter to park as a number, for example -80 or 20, and goes as far as it can when there is less room, instead of offering only 120 mm either way</td><td class="tag"><span class="t-chg">CHG</span></td><td class="prs"><a href="#pr447">447</a></td></tr>
 </table>
 
 <h3>Commissioning &amp; workflow tools</h3>
@@ -1124,7 +1128,11 @@ at runtime; the <a href="#features-and-fixes">full changelog</a> follows below &
 <tr><td class="n">441</td><td><a href="#pr441">The simulator is always there to connect to</a></td><td class="sz"><span class="k">Files:</span> <span class="chg">21</span> <span class="del">2</span> <span class="add">+0</span><br><span class="k">Lines:</span> <span class="add">+381</span> <span class="del">-1851</span></td></tr>
 <tr><td class="n">442</td><td><a href="#pr442">A held jog always stops when you let go</a></td><td class="sz"><span class="k">Files:</span> <span class="chg">3</span> <span class="del">0</span> <span class="add">0</span><br><span class="k">Lines:</span> <span class="add">+245</span> <span class="del">-37</span></td></tr>
 <tr><td class="n">443</td><td><a href="#pr443">Block spindle starts</a></td><td class="sz"><span class="k">Files:</span> <span class="chg">18</span> <span class="del">0</span> <span class="add">+3</span><br><span class="k">Lines:</span> <span class="add">+275</span> <span class="del">-1</span></td></tr>
-<tr class="tot"><td class="n"></td><td>Totals (443 changes)</td><td class="sz"><span class="k">Files:</span> <span class="chg">3556</span> <span class="del">34</span> <span class="add">+329</span><br><span class="k">Lines:</span> <span class="add">+144971</span> <span class="del">-32629</span></td></tr>
+<tr><td class="n">444</td><td><a href="#pr444">A program is sent once, and a finished run counts as finished</a></td><td class="sz"><span class="k">Files:</span> <span class="chg">2</span> <span class="del">0</span> <span class="add">0</span><br><span class="k">Lines:</span> <span class="add">+26</span> <span class="del">-1</span></td></tr>
+<tr><td class="n">445</td><td><a href="#pr445">Touch: a number pad for every numeric field</a></td><td class="sz"><span class="k">Files:</span> <span class="chg">4</span> <span class="del">0</span> <span class="add">0</span><br><span class="k">Lines:</span> <span class="add">+62</span> <span class="del">-7</span></td></tr>
+<tr><td class="n">446</td><td><a href="#pr446">Tool measuring: fast approach, and the saved reference is used after a reset</a></td><td class="sz"><span class="k">Files:</span> <span class="chg">18</span> <span class="del">0</span> <span class="add">0</span><br><span class="k">Lines:</span> <span class="add">+256</span> <span class="del">-35</span></td></tr>
+<tr><td class="n">447</td><td><a href="#pr447">Guided setup: type how far from the tool setter to park</a></td><td class="sz"><span class="k">Files:</span> <span class="chg">1</span> <span class="del">0</span> <span class="add">0</span><br><span class="k">Lines:</span> <span class="add">+123</span> <span class="del">-30</span></td></tr>
+<tr class="tot"><td class="n"></td><td>Totals (447 changes)</td><td class="sz"><span class="k">Files:</span> <span class="chg">3581</span> <span class="del">34</span> <span class="add">+329</span><br><span class="k">Lines:</span> <span class="add">+145438</span> <span class="del">-32702</span></td></tr>
 </table>
 </div>
 
@@ -7800,6 +7808,55 @@ G92.1</pre><ul><li><strong>It is a rapid, not <code>G92 X#&lt;x_org&gt; Y#&lt;y_
 <tr><td class="mono">tools/spindle-lock-probe (new, 2 files)</td><td class="num add">74</td><td class="num">0</td></tr>
 </table>
 <div class="desc"><p>For a machine that can move but whose spindle must not run yet, for example a water cooled one with no coolant in it. CW is one tap away on the run strip. The setting is <strong>Settings &gt; Application &gt; Main &gt; Block spindle starts</strong>, off by default.</p><ul><li><strong>CW and CCW are greyed out.</strong> Off always works.</li><li><strong>Commands that would start the spindle are refused</strong> with a message, and so is a speed for a spindle that is already switched on.</li><li><strong>A program or macro containing M3 or M4 is refused before it starts</strong>, naming the line. Skipping only that command would push a stopped cutter into the work.</li><li><strong>Files on the controller are not run</strong>, because ioSender cannot check them.</li><li><strong>Dry run, check mode and the simulator</strong> are not affected.</li><li><strong>What it cannot stop:</strong> a macro stored on the controller that starts the spindle itself, and anything not sent by ioSender. It is not a substitute for switching off the spindle drive.</li></ul><p class="foot">Checked in the app against a stand-in controller, and with <code>tools/spindle-lock-probe</code>. The refusal of files on the controller has not been tried.</p></div>
+</div>
+<!-- ===== #444 ===== -->
+<div class="pr">
+<h2 id="pr444"><span class="badge">#444</span>A program is sent once, and a finished run counts as finished</h2>
+<table class="files">
+<tr><th>File</th><th style="text-align:right">+</th><th style="text-align:right">&minus;</th></tr>
+<tr><td class="mono">CNC Core/GrblViewModel.cs</td><td class="num add">3</td><td class="num">0</td></tr>
+<tr><td class="mono">CNC Core/JobRunner.cs</td><td class="num add">23</td><td class="num del">1</td></tr>
+</table>
+<div class="desc"><p>ioSender asks the controller a few questions before it starts a program. Two timing faults around that are fixed.</p><ul><li><strong>Sent twice.</strong> If the last answer arrived just as the program was starting, the old sending code sent the program and the new code then sent it again from the top. A short program ran twice.</li><li><strong>Stop at the very start</strong> now stops the run before its first line goes out.</li><li><strong>Finished, but reported as failed.</strong> If the machine reported idle before the last line was confirmed, whatever was waiting for the program was told that it had failed. Guided setup stopped after the probe, without a message.</li></ul></div>
+</div>
+<!-- ===== #445 ===== -->
+<div class="pr">
+<h2 id="pr445"><span class="badge">#445</span>Touch: a number pad for every numeric field</h2>
+<table class="files">
+<tr><th>File</th><th style="text-align:right">+</th><th style="text-align:right">&minus;</th></tr>
+<tr><td class="mono">CNC Controls/NumberPad.xaml(.cs)</td><td class="num add">37</td><td class="num del">7</td></tr>
+<tr><td class="mono">CNC Controls/NumericTextBox.cs</td><td class="num add">24</td><td class="num">0</td></tr>
+<tr><td class="mono">CNC Controls/Widget.cs</td><td class="num add">1</td><td class="num">0</td></tr>
+</table>
+<div class="desc"><p>The number pad from <a href="#pr438">#438</a> now opens for every numeric field: Grbl settings, Machine Setup, probing and the rest.</p><ul><li><strong>The pad shows the name of the field</strong>, and only offers the sign and the decimal point where the field takes them.</li><li><strong>Text fields</strong>, such as names and IP addresses, still use the keyboard.</li><li><strong>With a mouse</strong> nothing changes: you type in the field itself.</li></ul></div>
+</div>
+<!-- ===== #446 ===== -->
+<div class="pr">
+<h2 id="pr446"><span class="badge">#446</span>Tool measuring: fast approach, and the saved reference is used after a reset</h2>
+<table class="files">
+<tr><th>File</th><th style="text-align:right">+</th><th style="text-align:right">&minus;</th></tr>
+<tr><td class="mono">CNC Controls/AppConfig.cs</td><td class="num add">36</td><td class="num del">1</td></tr>
+<tr><td class="mono">CNC Controls/MachineSetupWizard.xaml(.cs)</td><td class="num add">38</td><td class="num del">7</td></tr>
+<tr><td class="mono">CNC Controls/MacroProcessor.cs</td><td class="num add">62</td><td class="num del">8</td></tr>
+<tr><td class="mono">CNC Controls/RunStripPanel.xaml.cs</td><td class="num add">3</td><td class="num del">4</td></tr>
+<tr><td class="mono">CNC Controls/SignalsControl.xaml</td><td class="num add">1</td><td class="num del">1</td></tr>
+<tr><td class="mono">CNC Controls/WorkParametersControl.xaml</td><td class="num add">1</td><td class="num del">1</td></tr>
+<tr><td class="mono">CNC Core/GrblViewModel.cs</td><td class="num add">28</td><td class="num del">3</td></tr>
+<tr><td class="mono">CNC Core/JobRunner.cs</td><td class="num add">26</td><td class="num del">2</td></tr>
+<tr><td class="mono">CNC Core/MacroRunner.cs</td><td class="num add">1</td><td class="num del">1</td></tr>
+<tr><td class="mono">Locale/*/csv (7 locales)</td><td class="num add">28</td><td class="num del">7</td></tr>
+<tr><td class="mono">macros/tlo.macro</td><td class="num add">32</td><td class="num">0</td></tr>
+</table>
+<div class="desc"><p>The search for the tool setter starts at the top of Z, so that any tool clears it. On a tall gantry that was 200&nbsp;mm at 500&nbsp;mm/min.</p><ul><li><strong>Fast approach.</strong> The macro covers the empty part at 1500&nbsp;mm/min and slows down 30&nbsp;mm above the point where the reference tool touched. It still stops on contact if a tool is longer than expected. A touch plate and a 3D probe keep the slow search. The setting is <strong>Machine Setup &gt; Probe definitions &gt; Slow down above the tool setter</strong>; 0 turns it off.</li><li><strong>The saved reference is used.</strong> The controller forgets its tool length reference at every reset. ioSender now sends the saved one before a tool change, and the indicators go by it.</li><li><strong>The Probe definitions page says so</strong> when Guided setup has already set the reference.</li></ul><p class="foot">Needs the updated <code>tlo.macro</code> on the controller: Machine Setup, step 7, Install ATC macros.</p></div>
+</div>
+<!-- ===== #447 ===== -->
+<div class="pr">
+<h2 id="pr447"><span class="badge">#447</span>Guided setup: type how far from the tool setter to park</h2>
+<table class="files">
+<tr><th>File</th><th style="text-align:right">+</th><th style="text-align:right">&minus;</th></tr>
+<tr><td class="mono">CNC Controls/MachineSetupWizard.xaml.cs</td><td class="num add">123</td><td class="num del">30</td></tr>
+</table>
+<div class="desc"><p>The park position for tool changes (G30) was always 120&nbsp;mm to one side of the tool setter, and was refused when the machine did not have that much room.</p><ul><li><strong>Type the distance.</strong> -80 parks 80&nbsp;mm towards &minus;X, 20 parks 20&nbsp;mm towards +X. The window shows how much room there is each way.</li><li><strong>Too large a number</strong> goes as far as the travel allows.</li><li><strong>The number is remembered</strong> and offered next time.</li><li><strong>A step that was refused</strong> no longer counts as done.</li></ul></div>
 </div>
 </section>
 
