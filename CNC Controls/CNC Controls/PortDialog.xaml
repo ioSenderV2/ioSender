@@ -47,6 +47,7 @@
             <RowDefinition Height="Auto" />
             <RowDefinition Height="Auto" />
         </Grid.RowDefinitions>
+        <!-- On the port boxes Width must come after Format: setting Format sizes the box to its digits alone. -->
         <TabControl x:Name="tab" Grid.Row="0" Margin="5,5,5,0">
             <TabItem x:Uid="tab_serial" x:Name="tabSerial" Header="Serial">
                 <StackPanel>
@@ -84,7 +85,7 @@
                               ToolTip="Connect over WebSocket instead of a plain TCP socket - use this only if your controller's network stack requires it (most grblHAL network builds use plain TCP)."/>
                     <StackPanel Orientation="Horizontal" Margin="0,5">
                         <Label x:Uid="lbl_netPort" Content="Port:" HorizontalAlignment="Left" HorizontalContentAlignment="Right" Width="80"/>
-                        <local:NumericTextBox x:Uid="fld_netPort" Style="{StaticResource PortErrorStyle}" Width="120" Format="####0"
+                        <local:NumericTextBox x:Uid="fld_netPort" Style="{StaticResource PortErrorStyle}" Format="####0" Width="120"
                                               ToolTip="TCP/WebSocket port to connect to. Must match the port configured in the controller's network settings.">
                             <local:NumericTextBox.Value>
                                 <Binding Path="NetPort" Mode="TwoWay" ValidatesOnNotifyDataErrors="True" ValidatesOnDataErrors="True" NotifyOnValidationError="True" UpdateSourceTrigger="PropertyChanged">
@@ -142,7 +143,7 @@
                     </Grid.RowDefinitions>
 
                     <Label x:Uid="lbl_simPort" Grid.Row="0" Grid.Column="0" Content="Port:" HorizontalContentAlignment="Right" VerticalAlignment="Center" Margin="0,4,8,0"/>
-                    <local:NumericTextBox Grid.Row="0" Grid.Column="1" Width="90" HorizontalAlignment="Left" Margin="0,4,0,0" Format="####0">
+                    <local:NumericTextBox Grid.Row="0" Grid.Column="1" HorizontalAlignment="Left" Margin="0,4,0,0" Format="####0" Width="90">
                         <local:NumericTextBox.Value>
                             <Binding Path="NetPort" Mode="TwoWay" ValidatesOnNotifyDataErrors="True" ValidatesOnDataErrors="True" NotifyOnValidationError="True" UpdateSourceTrigger="PropertyChanged">
                                 <Binding.ValidationRules>
