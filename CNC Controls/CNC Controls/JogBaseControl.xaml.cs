@@ -62,6 +62,11 @@ namespace CNC.Controls
         private string holdCmd;                 // the axis command captured on press, decided on release/timeout
         private bool holdFired;                 // the hold threshold elapsed -> a continuous jog was started
         private const int HoldThresholdMs = 250;
+        private JogButton pressed;              // the button whose press is in charge; null = whatever is held is ignored
+        // A continuous jog was started and nothing has stopped it yet. Static: the pad on the Job tab and the
+        // one in the run strip are separate instances, and either must be able to stop the other's jog.
+        private static bool continuousRunning = false;
+        private static DateTime continuousSentUtc;
         private KeypressHandler keyboard;
         private static bool keyboardMappingsOk = false;
         private static volatile int jogAxis = -1;
@@ -522,7 +527,11 @@ namespace CNC.Controls
                 jogAxis = -1;
                 JogGate.Clear();   // cancel is a realtime byte, not gated - and clears whatever it's cancelling
                 JogSoftLimitFeedback.Reset();   // a fresh press at the wall announces again
-                cmd = ((char)GrblConstants.CMD_JOG_CANCEL).ToString();
+                continuousRunning = false;
+                // Straight to the controller, NOT through ExecuteCommand: that refuses everything but a jog
+                // while the controller is in its tool change state, and a stop must never be refused.
+                MdiDispatcher.CancelJog();
+                return;
             }
             else
             {
@@ -657,11 +666,50 @@ namespace CNC.Controls
                 }
             }
 
+            if (jogIsContinuous)
+            {
+                continuousRunning = true;
+                continuousSentUtc = DateTime.UtcNow;
+            }
+
             model.ExecuteCommand(cmd);
+        }
+
+        // Is a continuous jog still going? One that reached the end of its travel stops by itself, and the
+        // status report is what says so - it is given a second to show the jog in the first place. With
+        // polling off there is no report to go by, so the answer stays yes: a press then costs a needless
+        // stop instead of queueing a move behind one nobody can see.
+        private bool IsContinuousRunning()
+        {
+            GrblViewModel model = DataContext as GrblViewModel;
+
+            if (continuousRunning && model != null && model.Poller.IsEnabled && model.GrblState.State != GrblStates.Jog &&
+                 (DateTime.UtcNow - continuousSentUtc).TotalMilliseconds > 1000d)
+                continuousRunning = false;
+
+            return continuousRunning;
         }
 
         private void JogButton_JogStart(object sender, EventArgs e)
         {
+            // A press while a continuous jog is running, or while another button is waiting to become one,
+            // stops that and does nothing else - its own release included (pressed stays null). Moves must
+            // never pile up behind one that is running away.
+            bool waiting = holdTimer != null && holdTimer.IsEnabled;
+            if (waiting)
+                holdTimer.Stop();
+            if (IsContinuousRunning() || waiting)
+            {
+                if (DebugLog.Enabled)
+                    DebugLog.Write("jog", string.Format("press on {0} used to stop the jog in progress", (sender as JogButton).Content));
+                pressed = null;
+                holdFired = false;
+                JogCommand("stop");
+                return;
+            }
+
+            pressed = sender as JogButton;
+
             string cmd = (string)(sender as JogButton).Tag == "stop" ? "stop" : (string)(sender as JogButton).Content;
 
             if (cmd == "stop") {
@@ -692,16 +740,23 @@ namespace CNC.Controls
         private void HoldTimer_Tick(object sender, EventArgs e)
         {
             holdTimer.Stop();
+            if (pressed == null || !pressed.CheckContact())   // the finger went without the timer being told
+                return;
             holdFired = true;
             JogCommand(holdCmd, JogKind.Continuous);   // held past the threshold -> start the continuous jog
         }
 
-        private void JogButton_JogEnd(object sender, EventArgs e)
+        private void JogButton_JogEnd(object sender, JogEndEventArgs e)
         {
+            if (sender != pressed)   // this press only stopped a jog, or was overruled by a later one
+                return;
+            pressed = null;
+
             if (holdTimer != null && holdTimer.IsEnabled)   // released before the threshold -> tap -> one discrete step
             {
                 holdTimer.Stop();
-                JogCommand(holdCmd, JogKind.Step);
+                if (e.Released)      // slid off or interrupted is not a tap: no move
+                    JogCommand(holdCmd, JogKind.Step);
                 return;
             }
 

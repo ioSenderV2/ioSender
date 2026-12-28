@@ -71,6 +71,8 @@ namespace CNC.Core
                 return;
             }
 
+            last = this;
+
             lock (sync)
             {
                 queue.Enqueue(command);
@@ -94,6 +96,44 @@ namespace CNC.Core
             }
 
             pacer.Post(Kick);                   // dispatch happens on the pacer thread, never here
+        }
+
+        private static volatile MdiDispatcher last;     // the one jogs go through
+
+        /// <summary>
+        /// Cancel jogging: drops any $J still waiting here, then sends the cancel byte. The byte bypasses
+        /// the queue, so without the drop it would overtake a waiting jog, which then ran with nothing left
+        /// to stop it.
+        /// </summary>
+        public static void CancelJog()
+        {
+            var mdi = last;
+            if (mdi != null)
+            {
+                int purged;
+                lock (mdi.sync)
+                    purged = mdi.PurgeJogs();
+                if (purged > 0 && DebugLog.Enabled)
+                    DebugLog.Write("jobrunner", string.Format("MDI jog cancel - dropped {0} queued $J", purged));
+            }
+
+            if (Comms.com != null)
+                Comms.com.WriteByte(GrblConstants.CMD_JOG_CANCEL);
+        }
+
+        // Call with sync held. Non-jog rows keep their order.
+        private int PurgeJogs()
+        {
+            int purged = 0;
+            for (int n = queue.Count; n > 0; n--)
+            {
+                string queued = queue.Dequeue();
+                if (IsJog(queued))
+                    purged++;
+                else
+                    queue.Enqueue(queued);
+            }
+            return purged;
         }
 
         /// <summary>Stop dispatching (connection lost / shutdown). Idempotent.</summary>
@@ -163,20 +203,10 @@ namespace CNC.Core
             WirePacer.Sent flushed;
             pacer.TryComplete(out flushed);
 
-            int purged = 0, kept;
+            int purged, kept;
             lock (sync)
             {
-                var survivors = new Queue<string>();
-                while (queue.Count > 0)
-                {
-                    string queued = queue.Dequeue();
-                    if (IsJog(queued))
-                        purged++;
-                    else
-                        survivors.Enqueue(queued);
-                }
-                while (survivors.Count > 0)
-                    queue.Enqueue(survivors.Dequeue());
+                purged = PurgeJogs();
                 kept = queue.Count;
             }
 
