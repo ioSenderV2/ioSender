@@ -184,6 +184,9 @@
              Feed/rapid override + MDI. Docked just above the status bar, full width, present on every tab so
              Feed Hold / Stop / MDI are always reachable regardless of the active tab. -->
         <Border x:Name="runControlBorder" DockPanel.Dock="Bottom" BorderBrush="#FFCCCCCC" BorderThickness="0,1,0,0" Background="#FFF5F5F5">
+            <!-- Scales the strip down when the window is too narrow for it, instead of letting the DRO cover
+                 MDI / Status / State. Off for the classic strip: its message line trims itself. -->
+            <cnccontrols:ShrinkToFitWidth IsActive="{Binding Source={x:Static cnccontrols:AppConfig.Settings}, Path=Base.ClassicRunStrip, Converter={StaticResource BooleanConverter}}">
             <Grid Margin="6,4">
                 <!-- LAYOUT PASS 2026-08-09. Five columns:
                      [button row | jog pad | jog config | signals | feeds+overrides]
@@ -211,7 +214,7 @@
                              box on the strip was a worse place to type g-code than the console, which
                              has history, multi-line paste and the replies right above it. The button
                              opens that instead, focused and ready to type. -->
-                        <Grid Margin="0,5,0,0" Width="{Binding ElementName=buttonRow, Path=ActualWidth}">
+                        <Grid Margin="0,5,0,0">
                             <Grid.ColumnDefinitions>
                                 <ColumnDefinition Width="Auto"/>
                                 <ColumnDefinition Width="Auto"/>
@@ -261,9 +264,9 @@
                             </StackPanel>
                         </Grid>
                         <!-- State: / Check directly under Home/Unlock/Reset, with the Jog distance/feed preset
-                             spinners on the same line. Width is tied to the button row so the selector's right
-                             edge ("Feed") aligns with the Program button's right edge above. -->
-                        <Grid Margin="0,7,0,0" Width="{Binding ElementName=buttonRow, Path=ActualWidth}">
+                             spinners on the same line. No Width binding to the button row: the row stretches to
+                             the column by itself, and ActualWidth would feed back into ShrinkToFitWidth. -->
+                        <Grid Margin="0,7,0,0">
                             <Grid.ColumnDefinitions>
                                 <ColumnDefinition Width="*"/>
                                 <ColumnDefinition Width="Auto"/>
@@ -383,6 +386,7 @@
                                            Margin="4,0,4,0" VerticalAlignment="Center"
                                            Visibility="{Binding Source={x:Static cnccontrols:AppConfig.Settings}, Path=Base.ClassicRunStrip, Converter={StaticResource IsNotVisibleConverter}}"/>
             </Grid>
+            </cnccontrols:ShrinkToFitWidth>
         </Border>
         <!-- Top margin clears the main-nav tab STRIP (header row only) so the always-visible flyout panels
              (G28/G30/G59.3/Set etc.) don't overlap the tab labels. Two hand-tuned guesses here (34, then 38)

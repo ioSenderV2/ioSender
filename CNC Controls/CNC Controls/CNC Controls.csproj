@@ -364,6 +364,7 @@
       <SubType>Designer</SubType>
       <Generator>MSBuild:Compile</Generator>
     </Page>
+    <Compile Include="ShrinkToFitWidth.cs" />
     <Compile Include="RunStripPanel.xaml.cs">
       <DependentUpon>RunStripPanel.xaml</DependentUpon>
     </Compile>
