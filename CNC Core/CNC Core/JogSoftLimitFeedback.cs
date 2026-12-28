@@ -20,7 +20,6 @@
 using System;
 using System.ComponentModel;
 using System.Globalization;
-using System.Media;
 
 namespace CNC.Core
 {
@@ -32,6 +31,12 @@ namespace CNC.Core
             Clamped,   // target truncated; motion will stop at the soft limit
             Refused    // no motion possible - already at (or within epsilon of) the limit
         }
+
+        /// <summary>
+        /// Plays the system ding. Installed by the host (CNC.Controls.UiPump.Register): SystemSounds does
+        /// not exist on net8.0, where Core also has to compile. Null in a headless host - nobody to ding.
+        /// </summary>
+        public static System.Action Ding;
 
         // Below this, a clamped move is "no move" for announcement purposes (2 microns).
         public const double NoMoveEps = 0.002d;
@@ -155,7 +160,7 @@ namespace CNC.Core
             // Ding FIRST: this is information, not an error - SetErrorMessage would route it into
             // the error message box (modal, so the ding only sounded after it was dismissed).
             // A plain Message shows in the status line and stays out of dialogs.
-            SystemSounds.Beep.Play();
+            Ding?.Invoke();
             model.ResponseLog.Add(msg);
             model.Message = msg;
         }

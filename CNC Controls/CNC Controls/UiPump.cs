@@ -28,6 +28,7 @@ namespace CNC.Controls
         {
             UiContext.Register(new DispatcherSynchronizationContext(Dispatcher.CurrentDispatcher));
             EventUtils.Pump = DoEvents;
+            JogSoftLimitFeedback.Ding = System.Media.SystemSounds.Beep.Play;
         }
 
         // Every caller of this is a "wait for the controller while keeping the UI alive" loop:
