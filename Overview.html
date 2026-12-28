@@ -150,7 +150,7 @@ at runtime; the <a href="#features-and-fixes">full changelog</a> follows below &
 <p class="foot" style="margin:0 0 8px">The app and simulator moved to the <code>ioSenderV2</code> org (original names kept, full git history preserved). The Teensy grblHAL <strong>firmware</strong> was <em>not</em> migrated &mdash; its deep submodule web makes it all&#8209;or&#8209;nothing, so it stays in the frozen fork, referenced by the <code>pr-era-cutoff</code> tag. The newer RP23 firmware lives in its own active fork repo.</p>
 <table>
 <tr><td class="repo"><code>ioSenderV2/ioSender</code></td><td>The WPF sender app (this document lives here). Talks to the controller over USB&nbsp;serial or Telnet/WebSocket.</td></tr>
-<tr><td class="repo"><code>ioSenderV2/Simulator</code></td><td><strong>Option&#8209;matched simulator.</strong> On connect the app reads the controller&rsquo;s build options &rarr; a 12&#8209;hex signature, then pulls a matching sim from this repo&rsquo;s <code>sim-&lt;sig&gt;</code> releases (a shared build cache), dispatching the <code>build-matched-sim</code> CI to produce one if absent. Every download is public; a token is only needed to <em>trigger</em> a build.</td></tr>
+<tr><td class="repo"><code>ioSenderV2/Simulator</code></td><td><strong>Option&#8209;matched simulator.</strong> The app turns the last controller&rsquo;s axes, rotation and lathe words into a 12&#8209;hex signature and downloads this repo&rsquo;s ready-made <code>sim-&lt;sig&gt;</code> release when you connect to the simulator. The <code>build-common-sims</code> CI publishes every combination. Downloads are public; no login or token is needed.</td></tr>
 <tr><td class="repo"><code>stevenrwood/iMXRT1062</code><br><span class="foot">firmware &middot; tag&#8209;only</span></td><td>The grblHAL firmware build (Teensy&nbsp;4.1 driver superproject + <code>core</code> submodule at <code>srw/combined</code>, incl. the WCS&#8209;rotation transform fix) the app connects to. Stays in the fork &mdash; build branch <code>srw/local-build-config</code>, frozen reference at tag <code>pr-era-cutoff</code>.</td></tr>
 <tr><td class="repo"><code>stevenrwood/RP2040</code><br><span class="foot">firmware &middot; RP23U5XBB</span></td><td>The grblHAL firmware for the new CNC&rsquo;s <strong>RP23U5XBB</strong> (RP2350) controller &mdash; driver superproject + submodules, build branch <code>master</code>, output <code>build/grblHAL.uf2</code>. Check&nbsp;for&nbsp;Updates flashes it in place over <code>$UF2</code> with no loader tool or button press (<a href="#pr427">#427</a>), and a dev build of the app offers the repo&rsquo;s local build output directly. No CI releases published yet.</td></tr>
 </table>
@@ -161,7 +161,7 @@ at runtime; the <a href="#features-and-fixes">full changelog</a> follows below &
 
 <section id="features-and-fixes">
 <h1>Features &amp; Fixes</h1>
-<div class="sub">Fork <code>stevenrwood/ioSender</code> &nbsp;·&nbsp; base branch <code>master</code> &nbsp;·&nbsp; <strong>438 improvements in the <code>integration</code> build.</strong> The fork ships as one all-in-one build &mdash; every change below is already in the <code>integration</code> branch and consumed wholesale. &nbsp;·&nbsp; all LF-normalized (<code>.gitattributes</code> <code>* text=auto eol=lf</code>).</div>
+<div class="sub">Fork <code>stevenrwood/ioSender</code> &nbsp;·&nbsp; base branch <code>master</code> &nbsp;·&nbsp; <strong>441 improvements in the <code>integration</code> build.</strong> The fork ships as one all-in-one build &mdash; every change below is already in the <code>integration</code> branch and consumed wholesale. &nbsp;·&nbsp; all LF-normalized (<code>.gitattributes</code> <code>* text=auto eol=lf</code>).</div>
 
 <div class="feat">
 <div class="foot" style="margin:0 0 8px"><strong>Features at a glance</strong> &mdash; grouped by area. <span class="t-new">NEW</span> new capability, <span class="t-chg">CHG</span> changes existing behaviour, <span class="t-fix">FIX</span> bug fix. Numbers link to the detail below.</div>
@@ -224,6 +224,8 @@ at runtime; the <a href="#features-and-fixes">full changelog</a> follows below &
 <tr><td>Xbox controller: a battery reading Low/Empty posts a warning (the mid-jog dropouts were the pack powering off), every connect/disconnect is logged with its XInput error code, and all XInput calls are serialized</td><td class="tag"><span class="t-new">NEW</span></td><td class="prs"><a href="#pr436">436</a></td></tr>
 <tr><td>On a narrow window (a tablet at 200% scaling) the bottom run strip scales itself down to fit, instead of the DRO covering the MDI and Status buttons and the State field</td><td class="tag"><span class="t-fix">FIX</span></td><td class="prs"><a href="#pr437">437</a></td></tr>
 <tr><td>Touch screens: tapping a DRO axis or the spindle speed opens a number pad instead of the Windows keyboard, a tap on State opens its Reset / Unlock / Home menu, and read-only boxes no longer raise the keyboard</td><td class="tag"><span class="t-new">NEW</span></td><td class="prs"><a href="#pr438">438</a></td></tr>
+<tr><td>Go-to buttons, jogging, MDI, macros and Run are refused, with a message, while the connection to the controller is lost. They used to be queued, and the wrong half of a move could run when it came back</td><td class="tag"><span class="t-fix">FIX</span></td><td class="prs"><a href="#pr439">439</a></td></tr>
+<tr><td>Logs from a simulator session go to a <code>simulator</code> folder under <code>logs</code>, so they no longer mix with the machine&rsquo;s logs or push them out</td><td class="tag"><span class="t-chg">CHG</span></td><td class="prs"><a href="#pr440">440</a></td></tr>
 </table>
 
 <h3>Machine setup &amp; settings</h3>
@@ -305,6 +307,7 @@ at runtime; the <a href="#features-and-fixes">full changelog</a> follows below &
 <tr><td>A brand-new installation now starts on the ioSenderClassic layout preset rather than the generated V3.0 one; an upgrade keeps whatever arrangement it already has.</td><td class="tag"><span class="t-chg">CHG</span></td><td class="prs"><a href="#pr419">419</a></td></tr>
 <tr><td>One Guided setup button on Machine Setup's probing step teaches the tool-length target, the reference and the park position - plus three probing fixes it uncovered.</td><td class="tag"><span class="t-new">NEW</span></td><td class="prs"><a href="#pr425">425</a></td></tr>
 <tr><td>Check for Updates now flashes the RP23U5XBB too: it reboots the board into its UF2 bootloader with $UF2, copies the new firmware onto the USB drive that appears, and the board restarts on the new build - no loader tool, no button press.</td><td class="tag"><span class="t-new">NEW</span></td><td class="prs"><a href="#pr427">427</a></td></tr>
+<tr><td>Choose Simulator in the Connect dialog and ioSender downloads the one that matches your machine and copies your settings to it. There is nothing to build, and Settings &gt; Simulator, the Machine Setup step and <em>Copy to simulator</em> are gone</td><td class="tag"><span class="t-chg">CHG</span></td><td class="prs"><a href="#pr441">441</a></td></tr>
 </table>
 
 <h3>Commissioning &amp; workflow tools</h3>
@@ -1114,7 +1117,10 @@ at runtime; the <a href="#features-and-fixes">full changelog</a> follows below &
 <tr><td class="n">436</td><td><a href="#pr436">Xbox controller: dropout diagnosis + battery warning</a></td><td class="sz"><span class="k">Files:</span> <span class="chg">3</span> <span class="del">0</span> <span class="add">0</span><br><span class="k">Lines:</span> <span class="add">+167</span> <span class="del">-14</span></td></tr>
 <tr><td class="n">437</td><td><a href="#pr437">Run strip fits a narrow screen: MDI, Status and State no longer covered</a></td><td class="sz"><span class="k">Files:</span> <span class="chg">1</span> <span class="del">0</span> <span class="add">+1</span><br><span class="k">Lines:</span> <span class="add">+82</span> <span class="del">-4</span></td></tr>
 <tr><td class="n">438</td><td><a href="#pr438">Touch: number pad for the DROs and spindle, State menu on a tap</a></td><td class="sz"><span class="k">Files:</span> <span class="chg">17</span> <span class="del">0</span> <span class="add">+2</span><br><span class="k">Lines:</span> <span class="add">+268</span> <span class="del">-16</span></td></tr>
-<tr class="tot"><td class="n"></td><td>Totals (438 changes)</td><td class="sz"><span class="k">Files:</span> <span class="chg">3497</span> <span class="del">32</span> <span class="add">+321</span><br><span class="k">Lines:</span> <span class="add">+143365</span> <span class="del">-30684</span></td></tr>
+<tr><td class="n">439</td><td><a href="#pr439">Motion is refused while the controller link is lost, not queued</a></td><td class="sz"><span class="k">Files:</span> <span class="chg">9</span> <span class="del">0</span> <span class="add">+2</span><br><span class="k">Lines:</span> <span class="add">+333</span> <span class="del">-3</span></td></tr>
+<tr><td class="n">440</td><td><a href="#pr440">Simulator sessions have their own log folder</a></td><td class="sz"><span class="k">Files:</span> <span class="chg">8</span> <span class="del">0</span> <span class="add">+3</span><br><span class="k">Lines:</span> <span class="add">+372</span> <span class="del">-53</span></td></tr>
+<tr><td class="n">441</td><td><a href="#pr441">The simulator is always there to connect to</a></td><td class="sz"><span class="k">Files:</span> <span class="chg">21</span> <span class="del">2</span> <span class="add">+0</span><br><span class="k">Lines:</span> <span class="add">+381</span> <span class="del">-1851</span></td></tr>
+<tr class="tot"><td class="n"></td><td>Totals (441 changes)</td><td class="sz"><span class="k">Files:</span> <span class="chg">3535</span> <span class="del">34</span> <span class="add">+326</span><br><span class="k">Lines:</span> <span class="add">+144451</span> <span class="del">-32591</span></td></tr>
 </table>
 </div>
 
@@ -7696,6 +7702,67 @@ G92.1</pre><ul><li><strong>It is a rapid, not <code>G92 X#&lt;x_org&gt; Y#&lt;y_
 <tr><td class="mono">Locale/*/csv (7 locales)</td><td class="num add">14</td><td class="num">0</td></tr>
 </table>
 <div class="desc"><p>On a tablet the Windows touch keyboard covers the whole run strip, so a value typed there could not be seen, and it also came up over boxes that cannot be edited.</p><ul><li><strong>Number pad.</strong> Touching X, Y or Z on either DRO, or the spindle speed on the run strip, opens a pad beside the box. Nothing is sent until <strong>Set</strong>; Cancel or a tap elsewhere closes it. The DRO pad does not open while a job is running. A mouse still edits in the box as before.</li><li><strong>The run strip DRO can be edited.</strong> Only the Job tab&rsquo;s DRO had ever been enabled for it; the strip&rsquo;s took the focus and stayed read-only.</li><li><strong>State opens its menu on a tap</strong> or left click as well as a right-click. The menu sits above the field, so a double tap cannot land on Reset. The tooltips on State and its menu are gone, because by touch they covered the menu; the console still gives the alarm text.</li><li><strong>Read-only number boxes</strong> (machine position, override percentages, tool number and others) no longer take the focus, so touching them does not raise the keyboard.</li><li><strong>Feed rate has no pad</strong>: it comes from the program and no command sets it directly.</li></ul><p class="foot">State, and Set on the DRO and spindle pads, were checked by hand on a tablet connected to a controller; the rest with simulated touch.</p></div>
+</div>
+<!-- ===== #439 ===== -->
+<div class="pr">
+<h2 id="pr439"><span class="badge">#439</span>Motion is refused while the controller link is lost, not queued</h2>
+<table class="files">
+<tr><th>File</th><th style="text-align:right">+</th><th style="text-align:right">&minus;</th></tr>
+<tr><td class="mono">CNC Controls/ControllerMapper.cs</td><td class="num add">1</td><td class="num del">1</td></tr>
+<tr><td class="mono">CNC Controls/JogBaseControl.xaml.cs</td><td class="num add">22</td><td class="num">0</td></tr>
+<tr><td class="mono">CNC Controls/MacroProcessor.cs</td><td class="num add">8</td><td class="num">0</td></tr>
+<tr><td class="mono">CNC Core/GrblViewModel.cs</td><td class="num add">20</td><td class="num">0</td></tr>
+<tr><td class="mono">CNC Core/JobRunner.cs</td><td class="num add">10</td><td class="num">0</td></tr>
+<tr><td class="mono">CNC Core/JogController.cs</td><td class="num add">9</td><td class="num">0</td></tr>
+<tr><td class="mono">CNC Core/MdiDispatcher.cs</td><td class="num add">9</td><td class="num">0</td></tr>
+<tr><td class="mono">CNC GCodeViewer/Renderer.xaml.cs</td><td class="num add">6</td><td class="num">0</td></tr>
+<tr><td class="mono">tools/delta-probe/Program.cs</td><td class="num add">7</td><td class="num del">2</td></tr>
+<tr><td class="mono">tools/linkdown-probe (new, 2 files)</td><td class="num add">241</td><td class="num">0</td></tr>
+</table>
+<div class="desc"><p>With the network link down, a go-to button was still accepted. It sends two commands, <em>raise Z</em> and then <em>travel</em>. The first was lost in the dead link and the second waited behind it, so the first reply after the reconnect released the travel on its own, with Z never raised.</p><ul><li><strong>Anything that would move the machine is refused</strong> while the link is down, and says so: go-to buttons, jogging from the screen, keyboard and game controller, click to jog, MDI, macros and Run.</li><li><strong>Nothing is kept back</strong> to be sent later.</li></ul><p class="foot">The fault was reproduced and the fix confirmed against the simulator (<code>tools/linkdown-probe</code>). Not yet tried on a machine.</p></div>
+</div>
+<!-- ===== #440 ===== -->
+<div class="pr">
+<h2 id="pr440"><span class="badge">#440</span>Simulator sessions have their own log folder</h2>
+<table class="files">
+<tr><th>File</th><th style="text-align:right">+</th><th style="text-align:right">&minus;</th></tr>
+<tr><td class="mono">CNC Controls/AppConfig.cs</td><td class="num add">3</td><td class="num">0</td></tr>
+<tr><td class="mono">CNC Core/CNC Core.csproj</td><td class="num add">1</td><td class="num">0</td></tr>
+<tr><td class="mono">CNC Core/ConsoleLog.cs</td><td class="num add">17</td><td class="num del">9</td></tr>
+<tr><td class="mono">CNC Core/DebugLog.cs</td><td class="num add">17</td><td class="num del">14</td></tr>
+<tr><td class="mono">CNC Core/LogFile.cs</td><td class="num add">4</td><td class="num del">2</td></tr>
+<tr><td class="mono">CNC Core/SessionLog.cs</td><td class="num add">151</td><td class="num">0</td></tr>
+<tr><td class="mono">CNC Core/StatusLog.cs</td><td class="num add">17</td><td class="num del">9</td></tr>
+<tr><td class="mono">CNC Core/WireLog.cs</td><td class="num add">21</td><td class="num del">17</td></tr>
+<tr><td class="mono">ioSender XL/App.xaml.cs</td><td class="num">0</td><td class="num del">2</td></tr>
+<tr><td class="mono">tools/log-routing-probe (new, 2 files)</td><td class="num add">141</td><td class="num">0</td></tr>
+</table>
+<div class="desc"><p>A few runs against the simulator could use up the number of log files kept for the day, and the machine&rsquo;s own logs were the ones deleted.</p><ul><li><strong>The logs follow the connection.</strong> Connecting to a simulator moves the console, status, wire and debug logs to <code>logs\simulator</code>; connecting to a machine moves them back. Each file ends with a line saying where the session continues.</li><li><strong>The wire log is created by the first line written</strong>, so a launch that never connects does not leave an empty one.</li></ul><p class="foot">Checked with <code>tools/log-routing-probe</code> and in use on the tablet.</p></div>
+</div>
+<!-- ===== #441 ===== -->
+<div class="pr">
+<h2 id="pr441"><span class="badge">#441</span>The simulator is always there to connect to</h2>
+<table class="files">
+<tr><th>File</th><th style="text-align:right">+</th><th style="text-align:right">&minus;</th></tr>
+<tr><td class="mono">CNC Controls/AppConfig.cs</td><td class="num add">63</td><td class="num del">53</td></tr>
+<tr><td class="mono">CNC Controls/GrblConfigControl.xaml.cs</td><td class="num">0</td><td class="num del">24</td></tr>
+<tr><td class="mono">CNC Controls/GrblConfigView.xaml</td><td class="num add">1</td><td class="num del">2</td></tr>
+<tr><td class="mono">CNC Controls/GrblConfigView.xaml.cs</td><td class="num add">1</td><td class="num del">20</td></tr>
+<tr><td class="mono">CNC Controls/IGrblConfigTab.cs</td><td class="num">0</td><td class="num del">1</td></tr>
+<tr><td class="mono">CNC Controls/JobControl.xaml.cs</td><td class="num add">1</td><td class="num del">1</td></tr>
+<tr><td class="mono">CNC Controls/MachineSetupWizard.xaml</td><td class="num add">2</td><td class="num del">22</td></tr>
+<tr><td class="mono">CNC Controls/MachineSetupWizard.xaml.cs</td><td class="num add">1</td><td class="num del">150</td></tr>
+<tr><td class="mono">CNC Controls/PortDialog.xaml</td><td class="num add">8</td><td class="num del">8</td></tr>
+<tr><td class="mono">CNC Controls/PortDialog.xaml.cs</td><td class="num add">2</td><td class="num del">36</td></tr>
+<tr><td class="mono">CNC Controls/SimulatorConfigView.xaml (removed)</td><td class="num">0</td><td class="num del">103</td></tr>
+<tr><td class="mono">CNC Controls/SimulatorConfigView.xaml.cs (removed)</td><td class="num">0</td><td class="num del">230</td></tr>
+<tr><td class="mono">CNC Controls/SimulatorManager.cs</td><td class="num add">287</td><td class="num del">884</td></tr>
+<tr><td class="mono">ioSender XL/JobView.xaml.cs</td><td class="num add">1</td><td class="num del">46</td></tr>
+<tr><td class="mono">ioSender XL/MainWindow.xaml.cs</td><td class="num add">7</td><td class="num del">2</td></tr>
+<tr><td class="mono">ioSender XL/ioSender XL.csproj</td><td class="num">0</td><td class="num del">12</td></tr>
+<tr><td class="mono">Locale/*/csv (7 locales)</td><td class="num add">7</td><td class="num del">257</td></tr>
+</table>
+<div class="desc"><p>Using the simulator meant building one first, on a page of options, and then copying the machine&rsquo;s settings to it. ioSender already knows both.</p><ul><li><strong>It remembers the machine.</strong> Every connection to a real controller records its axes, rotation, lathe words and settings.</li><li><strong>It gets the simulator ready when you connect to it</strong>: downloads the matching one if it is missing or a newer one has been published, and copies the settings if they have changed. The first time takes a few seconds, after that there is nothing to do.</li><li><strong>Without a network</strong> it uses the one already installed, and says so if that is not a match. <strong>Simulate</strong> on the Run button goes back to the machine, without running the job, if there is no simulator to use.</li><li><strong>All the combinations are published ready-made</strong>, so no GitHub login is involved. The simulator now supports WCS rotation, and listens only on this computer, so Windows Firewall no longer asks about it.</li><li><strong>The port boxes in the Connect dialog show the whole number</strong>; they were cut off after a digit.</li><li><strong><code>-port</code> after a simulator session</strong> no longer starts the simulator as well.</li></ul><p class="foot">Checked in the app against a stand-in controller: first connection, restart, a changed setting, no network, and Simulate. Also used from a real machine: its settings were recorded and copied.</p></div>
 </div>
 </section>
 
