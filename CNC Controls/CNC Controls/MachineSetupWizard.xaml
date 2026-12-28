@@ -83,8 +83,8 @@
                         <TextBlock x:Uid="ov_body" TextWrapping="Wrap" Margin="0,4,0,0"
                                    Text="This guided setup describes your machine to ioSender. Work down the steps on the left - each one is a page of its own:"/>
                         <!-- One entry per page returned by GetPages(), in the same order and with the same
-                             numbering as the step headers (hdrMachine ... hdrSimulator). This list stopped at
-                             six for a long time while the wizard had eight steps, and numbered "Controller
+                             numbering as the step headers (hdrMachine ... hdrMacros). This list stopped at
+                             six for a long time while the wizard had more, and numbered "Controller
                              macros" as 6 when it is 7 - so the app contradicted its own navigation tree and
                              the manual. If a step is added, it needs a line here AND a locale row. -->
                         <TextBlock x:Uid="ov_s1" TextWrapping="Wrap" Margin="0,6,0,0" Text="1 · Machine - pick your make / product / model (or Custom) to pre-fill typical values."/>
@@ -94,7 +94,6 @@
                         <TextBlock x:Uid="ov_s5" TextWrapping="Wrap" Margin="0,2,0,0" Text="5 · Probe definitions - the probes fitted to this machine."/>
                         <TextBlock x:Uid="ov_s6" TextWrapping="Wrap" Margin="0,2,0,0" Text="6 · Fixture definitions - named workholding that Setup can probe against."/>
                         <TextBlock x:Uid="ov_s7" TextWrapping="Wrap" Margin="0,2,0,0" Text="7 · Controller macros - install the controller-side macro set."/>
-                        <TextBlock x:Uid="ov_s8" TextWrapping="Wrap" Margin="0,2,0,0" Text="8 · Build simulator - an offline grblHAL simulator matching this machine's own options. Not shown while the active connection is that simulator."/>
                         <TextBlock x:Uid="ov_foot" TextWrapping="Wrap" Margin="0,8,0,0" Foreground="Gray"
                                    Text="Nothing is sent to the controller until you press Apply. On a connected machine ioSender pre-fills what the controller already reports ($$), so often you just confirm each step and Apply."/>
                     </StackPanel>
@@ -630,25 +629,6 @@
                 </Grid>
             </TabItem>
 
-            <!-- 8. Build a simulator matching this machine (optional, non-gating - like Fixtures). One button:
-                 by now every option a simulator build needs is already known from this machine's own $I/$$,
-                 so there's nothing left to pick. -->
-            <TabItem x:Uid="tabstep_simulator" x:Name="tabStepSimulator" ToolTip="Build a grblHAL simulator matching this machine's configuration.">
-                <TabItem.Header><TextBlock x:Uid="step_simulator" x:Name="hdrSimulator" Text="8 · Build simulator"/></TabItem.Header>
-                <Grid Margin="10">
-                    <Grid.RowDefinitions>
-                        <RowDefinition Height="Auto"/>
-                        <RowDefinition Height="Auto"/>
-                        <RowDefinition Height="Auto"/>
-                    </Grid.RowDefinitions>
-                    <TextBlock Grid.Row="0" x:Uid="txt_simWizardDesc" TextWrapping="Wrap" Margin="0,0,0,6"
-                               Text="Build a grblHAL simulator matching this machine's axes, probe, rotation and other options - detected automatically from the connected controller, no picks needed here. Installs to %AppData%\ioSender\Simulator, the same simulator the Connect dialog's Simulator tab launches. For manual option control or later rebuilds, use Settings &gt; Simulator."/>
-                    <StackPanel Grid.Row="1" Orientation="Horizontal" Margin="0,4,0,0">
-                        <Button x:Uid="btn_buildSimWizard" x:Name="btnBuildSimWizard" Content="Build simulator matching this machine" Padding="14,2" MinHeight="26" Click="BuildSimWizard_Click"/>
-                    </StackPanel>
-                    <TextBlock x:Uid="txt_simWizardStatus" x:Name="txtSimWizardStatus" Grid.Row="2" TextWrapping="Wrap" Margin="0,10,0,0" Opacity="0.85"/>
-                </Grid>
-            </TabItem>
         </local:StretchTabControl>
 
         <!-- Footer -->

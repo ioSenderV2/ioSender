@@ -208,7 +208,7 @@ namespace CNC.Controls
         }
 
         // Locate the bundled teensy_loader_cli.exe (see tools\teensy_loader_cli\build.ps1 and the
-        // CopyFirmwareTools MSBuild target) - same lookup shape as SimulatorManager.FindExecutable.
+        // CopyFirmwareTools MSBuild target).
         public static string FindTeensyLoaderCli()
         {
             string baseDir = AppDomain.CurrentDomain.BaseDirectory;

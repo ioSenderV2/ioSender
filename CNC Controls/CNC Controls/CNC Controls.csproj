@@ -377,9 +377,6 @@
     <Compile Include="PIDLogView.xaml.cs">
       <DependentUpon>PIDLogView.xaml</DependentUpon>
     </Compile>
-    <Compile Include="SimulatorConfigView.xaml.cs">
-      <DependentUpon>SimulatorConfigView.xaml</DependentUpon>
-    </Compile>
     <Compile Include="TearableTab.cs" />
     <Compile Include="PipeServer.cs" />
     <Compile Include="ButtonClickSound.cs" />
@@ -850,10 +847,6 @@
       <Generator>MSBuild:Compile</Generator>
     </Page>
     <Page Include="PIDLogView.xaml">
-      <SubType>Designer</SubType>
-      <Generator>MSBuild:Compile</Generator>
-    </Page>
-    <Page Include="SimulatorConfigView.xaml">
       <SubType>Designer</SubType>
       <Generator>MSBuild:Compile</Generator>
     </Page>

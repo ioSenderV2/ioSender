@@ -32,7 +32,6 @@ obj/
 *.code-workspace
 __pycache__/
 EEPROM.DAT
-MyMachine.DAT
 # Bundled grblHAL simulator runtime (everything except the committed docs)
 simulator/*
 !simulator/README.md

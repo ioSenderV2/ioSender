@@ -269,18 +269,6 @@
   <Target Name="AfterBuild">
   </Target>
   -->
-  <!-- Copy the bundled simulator (grblHAL_sim / grblHAL_validator) into <output>\simulator\ so the
-       connection dialog's Simulator tab finds it via AppDomain.BaseDirectory when running from the repo.
-       Mirrors the installed layout (simulator folder next to the exe). -->
-  <Target Name="CopySimulator" AfterTargets="Build">
-    <ItemGroup>
-      <!-- Exclude *.DAT: EEPROM.DAT is the simulator's runtime NVRAM (the user's machine settings). Copying
-           it would clobber the configured settings in the output folder on every build. The sim recreates it
-           on first run if absent. -->
-      <SimulatorFiles Include="$(ProjectDir)..\..\simulator\**\*" Exclude="$(ProjectDir)..\..\simulator\**\*.DAT" />
-    </ItemGroup>
-    <Copy SourceFiles="@(SimulatorFiles)" DestinationFolder="$(OutDir)simulator\%(RecursiveDir)" SkipUnchangedFiles="true" />
-  </Target>
   <!-- Copy the bundled teensy_loader_cli (vendored + built from tools\teensy_loader_cli, see its build.ps1)
        into <output>\firmware-tools\ so Machine Setup's firmware-update flash step finds it via
        AppDomain.BaseDirectory. Mirrors CopySimulator above. -->

@@ -128,10 +128,8 @@
                 </StackPanel>
             </TabItem>
             <TabItem x:Uid="tab_simulator" x:Name="tabSimulator" Header="Simulator">
-                <!-- Enabled only once a simulator has been built to %AppData%\Simulator\grblHAL_sim.exe (see
-                     PortDialog.xaml.cs UpdateSimulatorAvailability, and Settings > Simulator / SimulatorConfigView
-                     which builds it). When present, Ok launches it (if not already running) and connects to
-                     127.0.0.1 on the port below. -->
+                <!-- Ok gets the simulator ready (see SimulatorManager.Prepare), starts it and connects to 127.0.0.1 on
+                     this port. -->
                 <Grid Margin="5,8,5,8" Grid.IsSharedSizeScope="True">
                     <Grid.ColumnDefinitions>
                         <ColumnDefinition Width="Auto" SharedSizeGroup="simlbl"/>
@@ -143,7 +141,7 @@
                     </Grid.RowDefinitions>
 
                     <Label x:Uid="lbl_simPort" Grid.Row="0" Grid.Column="0" Content="Port:" HorizontalContentAlignment="Right" VerticalAlignment="Center" Margin="0,4,8,0"/>
-                    <local:NumericTextBox Grid.Row="0" Grid.Column="1" HorizontalAlignment="Left" Margin="0,4,0,0" Format="####0" Width="90">
+                    <local:NumericTextBox x:Name="fldSimPort" Grid.Row="0" Grid.Column="1" HorizontalAlignment="Left" Margin="0,4,0,0" Format="####0" Width="90">
                         <local:NumericTextBox.Value>
                             <Binding Path="NetPort" Mode="TwoWay" ValidatesOnNotifyDataErrors="True" ValidatesOnDataErrors="True" NotifyOnValidationError="True" UpdateSourceTrigger="PropertyChanged">
                                 <Binding.ValidationRules>
@@ -153,7 +151,8 @@
                         </local:NumericTextBox.Value>
                     </local:NumericTextBox>
 
-                    <TextBlock x:Uid="txt_simHint" x:Name="txtSimHint" Grid.Row="1" Grid.Column="1" Margin="0,10,0,0" TextWrapping="Wrap" MaxWidth="340" Opacity="0.75"/>
+                    <TextBlock x:Uid="txt_simHint" Grid.Row="1" Grid.Column="1" HorizontalAlignment="Left" Margin="0,10,0,0" TextWrapping="Wrap" MaxWidth="340" Opacity="0.75"
+                               Text="A simulated machine, set up like the last one you connected to. ioSender downloads it the first time and starts it for you."/>
                 </Grid>
             </TabItem>
         </TabControl>

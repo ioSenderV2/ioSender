@@ -64,13 +64,12 @@
         <!-- One shared footer for the whole Settings area. Right group = Save settings (hidden when the relevant
              autosave is on) + Restart (shown when a restart-only change fires). Left group = Reset to Default
              (shown on tabs whose panels opt in via ISettingsResettable). The Grbl sub-footer (Reload/Backup/
-             Restore/Copy to simulator) shows only on the Grbl tab. Per-tab visibility is set in UpdateFooterForTab. -->
+             Restore) shows only on the Grbl tab. Per-tab visibility is set in UpdateFooterForTab. -->
         <StackPanel x:Name="footer" DockPanel.Dock="Bottom" Margin="0,2,0,0">
             <StackPanel x:Name="grblTools" Orientation="Horizontal" Margin="5,0,5,2" Visibility="Collapsed">
                 <Button x:Uid="btn_reload" x:Name="btnReload" Content="Reload" Margin="0,0,5,0" Padding="5,0" Click="btnReload_Click" Style="{StaticResource ConfigButtonStyle}" ToolTip="Reload settings from the controller (discards unsaved edits)."/>
                 <Button x:Uid="btn_backup" x:Name="btnBackup" Content="Backup" Margin="0,0,5,0" Padding="5,0" Click="btnBackup_Click" Style="{StaticResource ConfigButtonStyle}" ToolTip="Write settings + work offsets to files in the sender folder."/>
                 <Button x:Uid="btn_restore" x:Name="btnRestore" Content="Restore" Margin="0,0,5,0" Padding="5,0" Click="btnRestore_Click" Style="{StaticResource ConfigButtonStyle}" ToolTip="Restore settings from a backup / restore point."/>
-                <Button x:Uid="btn_copyToSim" x:Name="btnCopyToSim" Content="Copy to simulator" Margin="0,0,5,0" MinWidth="120" Click="btnCopyToSim_Click" Style="{StaticResource ConfigButtonStyle}" ToolTip="Mirror the current settings into the bundled simulator's &quot;My Machine&quot; profile."/>
             </StackPanel>
             <DockPanel Margin="5,0,5,3">
                 <StackPanel DockPanel.Dock="Right" Orientation="Horizontal">

@@ -337,7 +337,6 @@ namespace CNC.Controls
             if (tab == tabStepProbes) return "Tab.MachineSetup.Probes";
             if (tab == tabStepFixtures) return "Tab.MachineSetup.Fixtures";
             if (tab == tabStepMacros) return "Tab.MachineSetup.Macros";
-            if (tab == tabStepSimulator) return "Tab.MachineSetup.Simulator";
             return null;
         }
 
@@ -380,9 +379,7 @@ namespace CNC.Controls
                 new SettingsSubPage("Tab.MachineSetup.Homing", HeaderText(tabStepHoming), this) { IndexRoot = tabStepHoming.Content as FrameworkElement, Status = () => hdrHoming.Foreground },
                 new SettingsSubPage("Tab.MachineSetup.Probes", HeaderText(tabStepProbes), this) { IndexRoot = tabStepProbes.Content as FrameworkElement, Status = () => hdrProbes.Foreground },
                 new SettingsSubPage("Tab.MachineSetup.Fixtures", HeaderText(tabStepFixtures), this) { IndexRoot = tabStepFixtures.Content as FrameworkElement, Status = () => hdrFixtures.Foreground },
-                new SettingsSubPage("Tab.MachineSetup.Macros", HeaderText(tabStepMacros), this) { IndexRoot = tabStepMacros.Content as FrameworkElement, Status = () => hdrMacros.Foreground },
-                new SettingsSubPage("Tab.MachineSetup.Simulator", HeaderText(tabStepSimulator), this)
-                    { IndexRoot = tabStepSimulator.Content as FrameworkElement, Status = () => hdrSimulator.Foreground, IsAvailable = () => tabStepSimulator.Visibility == Visibility.Visible }
+                new SettingsSubPage("Tab.MachineSetup.Macros", HeaderText(tabStepMacros), this) { IndexRoot = tabStepMacros.Content as FrameworkElement, Status = () => hdrMacros.Foreground }
             };
             return pages;
         }
@@ -409,7 +406,6 @@ namespace CNC.Controls
                 case "Tab.MachineSetup.Probes": target = tabStepProbes; break;
                 case "Tab.MachineSetup.Fixtures": target = tabStepFixtures; break;
                 case "Tab.MachineSetup.Macros": target = tabStepMacros; break;
-                case "Tab.MachineSetup.Simulator": target = tabStepSimulator; break;
                 default: target = null; break;
             }
 
@@ -460,7 +456,6 @@ namespace CNC.Controls
             SetStepColor(hdrProbes, StepStatusOf(5));
             SetStepColor(hdrFixtures, StepStatusOf(6));
             SetStepColor(hdrMacros, StepStatusOf(7));
-            SetStepColor(hdrSimulator, StepState.Complete);
 
             // Keep the guided button, its next-step line and the collapse in step with the same facts the
             // dots were just painted from - this is the one place that already runs after every change.
@@ -706,7 +701,6 @@ namespace CNC.Controls
                 // the controller's reply - doing that mid-layout throws and leaves the tab frozen.
                 Dispatcher.BeginInvoke((System.Action)ReloadSettingsFromController, System.Windows.Threading.DispatcherPriority.Background);
 
-                UpdateSimulatorStepVisibility();
                 RefreshFirmwareVersion();
             }
             else
@@ -2979,9 +2973,6 @@ namespace CNC.Controls
             // generated this nested TabControl's items.
             if (e.OriginalSource == tabSteps && tabSteps.SelectedItem == tabStepMacros)
                 Dispatcher.BeginInvoke((System.Action)RefreshMacroStatus, System.Windows.Threading.DispatcherPriority.Background);
-
-            if (e.OriginalSource == tabSteps && tabSteps.SelectedItem == tabStepSimulator)
-                Dispatcher.BeginInvoke((System.Action)RefreshSimulatorStep, System.Windows.Threading.DispatcherPriority.Background);
         }
 
         private void RefreshMacroStatus()
@@ -3345,146 +3336,6 @@ namespace CNC.Controls
                 model.PropertyChanged -= doneHandler;
                 model.PropertyChanged -= zHandler;
             }
-        }
-
-        // ---- Step 8: build a simulator matching this machine ----
-
-        // What Settings > Simulator would auto-detect from this controller right now (SimulatorConfigView.
-        // SyncFromHardware derives the same fields the same way) - shared by the status readout below and
-        // the Build click itself, so they can never disagree about what "matching this machine" means.
-        private static SimulatorManager.ManualSimOptions CurrentMachineOptions()
-        {
-            return new SimulatorManager.ManualSimOptions
-            {
-                Axes = GrblInfo.NumAxes,
-                Probe = GrblInfo.HasProbe,
-                Toolsetter = GrblInfo.HasToolSetter,
-                Rotation = GrblInfo.RotationSupported,
-                LatheUvw = GrblInfo.LatheUVWModeEnabled,
-                SafetyDoor = (GrblInfo.OptionalSignals & Signals.SafetyDoor) != 0,
-                EStop = (GrblInfo.OptionalSignals & Signals.EStop) != 0
-            };
-        }
-
-        // Same readout as Settings > Simulator's RefreshStatus: build id + whether it still matches this
-        // machine's current options, or a plain "not built yet" - not just an enabled/disabled button.
-        // Step 8 makes no sense while the active connection IS the simulator (there's no "connected
-        // machine" left to build a matching one from) - hidden rather than merely disabled, and bumped off
-        // if it happened to be the selected step when the sim connection was made.
-        private void UpdateSimulatorStepVisibility()
-        {
-            if (tabStepSimulator == null)
-                return;
-
-            bool hide = SimulatorManager.IsSimulatorConnection();
-            tabStepSimulator.Visibility = hide ? Visibility.Collapsed : Visibility.Visible;
-            if (hide && tabSteps.SelectedItem == tabStepSimulator)
-                tabSteps.SelectedItem = tabStepOverview;
-        }
-
-        private void RefreshSimulatorStep()
-        {
-            if (btnBuildSimWizard == null)
-                return;
-
-            bool connected = SimulatorManager.IsRealControllerConnected();
-            btnBuildSimWizard.IsEnabled = connected;
-
-            if (!connected)
-            {
-                txtSimWizardStatus.Text = "Connect to the real machine first - this step builds from its detected options.";
-                return;
-            }
-
-            if (!SimulatorManager.AppDataSimulatorPresent())
-            {
-                txtSimWizardStatus.Text = "No simulator built yet.";
-                return;
-            }
-
-            string sig;
-            SimulatorManager.BuildManualOptionSymbols(CurrentMachineOptions(), out sig);
-            string activeSig = SimulatorManager.AppDataActiveSignature();
-            txtSimWizardStatus.Text = sig == activeSig
-                ? "Ready for Connect (build " + sig + ")."
-                : "Installed (build " + activeSig + "), but this machine's options have changed since - rebuild recommended.";
-        }
-
-        // One button: derive options from the connected controller exactly like SimulatorConfigView's
-        // SeedDefaults does (no picks to make here - the machine already specifies everything), ensure a
-        // matching %AppData%\Simulator build exists, then copy this machine's live settings into it. Same
-        // background-thread + Dispatcher.BeginInvoke pattern as SimulatorConfigView.btnBuild_Click - these
-        // calls are blocking network/process I/O and must not run on the UI thread.
-        private void BuildSimWizard_Click(object sender, RoutedEventArgs e)
-        {
-            if (!SimulatorManager.IsRealControllerConnected())
-                return;
-
-            btnBuildSimWizard.IsEnabled = false;
-            var opts = CurrentMachineOptions();
-            txtSimWizardStatus.Text = "Checking for a matching build...";
-
-            System.Threading.ThreadPool.QueueUserWorkItem(_ =>
-            {
-                try
-                {
-                    string sig, detail;
-                    var r = SimulatorManager.EnsureAppDataSimulator(opts, out sig, out detail);
-                    bool installed;
-                    string exeStatus;
-                    switch (r)
-                    {
-                        case SimulatorManager.MatchResult.AlreadyCurrent:
-                            installed = true; exeStatus = "Already up to date (build " + sig + ")."; break;
-                        case SimulatorManager.MatchResult.InstalledFromRelease:
-                            installed = true; exeStatus = "Installed (build " + sig + ")."; break;
-                        case SimulatorManager.MatchResult.BuildTriggered:
-                            SetSimWizardStatus("Building (build " + sig + ") - this can take a few minutes...");
-                            installed = SimulatorManager.PollAndInstallAppData(opts, sig);
-                            exeStatus = installed
-                                ? "Build ready and installed (build " + sig + ")."
-                                : "Still building (build " + sig + ") - try again shortly.";
-                            break;
-                        default:
-                            FinishSimWizard(detail ?? "Build failed.");
-                            return;
-                    }
-
-                    if (!installed)
-                    {
-                        FinishSimWizard(exeStatus);
-                        return;
-                    }
-
-                    SetSimWizardStatus(exeStatus + " Copying this machine's settings...");
-                    var cmds = GrblSettings.Settings.Select(s => "$" + s.Id + "=" + s.Value).ToList();
-                    string eepromErr = "no settings to copy.";
-                    bool eepromOk = cmds.Count > 0 && SimulatorManager.BuildAppDataEeprom(cmds, out eepromErr);
-                    FinishSimWizard(exeStatus + (eepromOk
-                        ? " Machine settings copied to EEPROM.DAT."
-                        : " Settings copy failed" + (string.IsNullOrEmpty(eepromErr) ? "." : (": " + eepromErr))));
-                }
-                catch (Exception ex) { FinishSimWizard(ex.Message); }
-            });
-        }
-
-        private void SetSimWizardStatus(string text)
-        {
-            try { Dispatcher.BeginInvoke((System.Action)(() => txtSimWizardStatus.Text = text)); }
-            catch { }
-        }
-
-        private void FinishSimWizard(string text)
-        {
-            try
-            {
-                Dispatcher.BeginInvoke((System.Action)(() =>
-                {
-                    txtSimWizardStatus.Text = text;
-                    btnBuildSimWizard.IsEnabled = SimulatorManager.IsRealControllerConnected();
-                }));
-            }
-            catch { }
         }
 
         // Populate the Apply tooltip on hover with the exact pending changes (old -> new), recomputed live

@@ -144,7 +144,7 @@ namespace CNC.Controls
                     bool switched = SimulatorManager.SwitchToSimulatorForRun?.Invoke() ?? false;
                     if (!switched)
                     {
-                        model.Message = "Could not switch to the simulator - build one in Settings > Simulator first.";
+                        model.Message = "Could not switch to the simulator.";
                         UpdateRunButtonLabel();
                         return false;
                     }

@@ -94,7 +94,7 @@ static class TloSeekProbe
         string simSrc = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), @"ioSender\Simulator");
         if (!File.Exists(Path.Combine(simSrc, "grblHAL_sim.exe")))
         {
-            Console.WriteLine("\nno simulator at " + simSrc + " - build one in Settings > Simulator first");
+            Console.WriteLine("\nno simulator at " + simSrc + " - connect ioSender to the simulator once first");
             return 2;
         }
 

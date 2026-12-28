@@ -237,30 +237,6 @@ namespace CNC.Controls
             }
         }
 
-        // Mirror the current settings into the bundled simulator's "My Machine" EEPROM (same action as the
-        // Machine Setup Wizard), so a later simulator connection boots with this machine's configuration.
-        // Runs off the UI thread - it briefly drives a headless simulator instance. Public: shared footer.
-        private bool _copyingToSim = false;
-        public async void CopyToSimulator()
-        {
-            if (_copyingToSim)
-                return;
-
-            var cmds = GrblSettings.Settings.Select(s => "$" + s.Id + "=" + s.Value).ToList();
-            if (cmds.Count == 0)
-            {
-                model.Message = "No settings to copy - reload settings from the controller first.";
-                return;
-            }
-
-            _copyingToSim = true;
-            model.Message = "Copying settings to the simulator...";
-            string err = null;
-            bool ok = await Task.Run(() => SimulatorManager.BuildMyMachineEeprom(cmds, out err));
-            _copyingToSim = false;
-            model.Message = ok ? "Copied settings to the simulator (My Machine)." : ("Copy to simulator failed - " + err);
-        }
-
         private void ShowSetting(GrblSettingDetails setting, bool assign)
         {
             details.Visibility = Visibility.Visible;

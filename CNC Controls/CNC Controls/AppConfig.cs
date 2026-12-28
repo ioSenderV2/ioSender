@@ -472,7 +472,6 @@ namespace CNC.Controls
         // Remember when the saved target is the bundled simulator so startup auto-reconnect can launch
         // it first (a 127.0.0.1:port target is otherwise indistinguishable from a real network controller).
         public bool StartSimulator { get; set; } = false;
-        public string SimulatorExe { get; set; } = "grblHAL_sim.exe";
         public string SimulatorArgs { get; set; } = string.Empty;
         // grblHAL_sim "-t" speedup: how fast simulated time runs vs real time. 1 = real time (machine speed),
         // 2/4/... = that many times faster, 0 = as fast as the host can (motion finishes near-instantly).
@@ -2623,37 +2622,26 @@ namespace CNC.Controls
 
             // -simulator: rewrite the startup target to 127.0.0.1:<port> and mark it as a simulator
             // connection (same fields PersistSimulatorChoice sets from the Connect dialog's Simulator tab),
-            // so OpenConnection's EnsureSimulatorRunning launches the bundled sim before connecting. An
+            // so OpenConnection's StartSimulatorFor launches the bundled sim before connecting. An
             // explicit "-simulator <port>" wins outright; otherwise reuses the last simulator port if the
             // saved target was itself already a simulator connection, else falls back to 23 (PortDialog's
-            // own default). No-op (with a message) if nothing has been built to %AppData%\Simulator yet -
-            // same precondition the Connect dialog's tab enforces.
+            // own default).
             if (_useSimulator)
             {
-                if (!SimulatorManager.AppDataSimulatorPresent())
+                int simPort = 23;
+                if (Base.StartSimulator && !string.IsNullOrEmpty(Base.PortParams))
                 {
-                    AppDialogs.Show("No simulator has been built yet - build one in Settings > Simulator, then retry -simulator.",
-                        appname, MessageBoxButton.OK, MessageBoxImage.Exclamation);
-                    _useSimulator = false;
+                    var parts = Base.PortParams.Split(':');
+                    int existing;
+                    if (parts.Length == 2 && int.TryParse(parts[1], out existing))
+                        simPort = existing;
                 }
-                else
-                {
-                    int simPort = 23;
-                    if (Base.StartSimulator && !string.IsNullOrEmpty(Base.PortParams))
-                    {
-                        var parts = Base.PortParams.Split(':');
-                        int existing;
-                        if (parts.Length == 2 && int.TryParse(parts[1], out existing))
-                            simPort = existing;
-                    }
-                    if (_useSimulatorPort.HasValue)
-                        simPort = _useSimulatorPort.Value;
+                if (_useSimulatorPort.HasValue)
+                    simPort = _useSimulatorPort.Value;
 
-                    Base.StartSimulator = true;
-                    Base.SimulatorExe = SimulatorManager.AppDataSimulatorExePath();
-                    Base.SimulatorArgs = "-p " + simPort;
-                    port = "127.0.0.1:" + simPort;
-                }
+                Base.StartSimulator = true;
+                Base.SimulatorArgs = "-p " + simPort;
+                port = "127.0.0.1:" + simPort;
             }
 
             _startupPort = port;
@@ -2691,7 +2679,8 @@ namespace CNC.Controls
             {
                 if (!string.IsNullOrEmpty(port))
                     setPort(port, _startupBaud);
-                OpenStreamFor(model, dispatcher);
+                if (!OpenStreamFor(model, dispatcher))
+                    status = 2;
             }
 
             if ((Comms.com == null || !Comms.com.IsOpen) && string.IsNullOrEmpty(port))
@@ -2706,8 +2695,10 @@ namespace CNC.Controls
                 {
                     PersistSimulatorChoice(portsel);
                     setPort(port, string.Empty);
-                    OpenStreamFor(model, dispatcher);
-                    Save();
+                    if (OpenStreamFor(model, dispatcher))
+                        Save();
+                    else
+                        status = 2;
                 }
             }
 
@@ -2715,8 +2706,9 @@ namespace CNC.Controls
         }
 
         // Open the comms stream for the current Base.PortParams, picking the transport from the
-        // target string (ws:// / COMx / host:port). Shared by startup and the Connect menu item.
-        private void OpenStreamFor(GrblViewModel model, System.Windows.Threading.Dispatcher dispatcher)
+        // target string (ws:// / COMx / host:port). Shared by startup and the Connect menu item. False when
+        // the target is the simulator and there is none to start - the user has been told why.
+        private bool OpenStreamFor(GrblViewModel model, System.Windows.Threading.Dispatcher dispatcher)
         {
             // The stream classes take a portable SynchronizationContext, not a Dispatcher (CNC.Core is
             // being made WPF-free for a .NET 8 server). DispatcherSynchronizationContext is exactly the
@@ -2742,7 +2734,8 @@ namespace CNC.Controls
             // Before the stream exists, so the first byte is already in the right file.
             LogRouting.Route(Base.StartSimulator || LogRouting.IsLocalTarget(Base.PortParams));
 
-            EnsureSimulatorRunning();   // launch the bundled simulator first if the saved target is it
+            if (Base.StartSimulator && !StartSimulatorFor(model, dispatcher))
+                return false;
 #if USEWEBSOCKET
             if (Base.PortParams.ToLower().StartsWith("ws://"))
                 new WebsocketStream(Base.PortParams, syncContext);
@@ -2764,21 +2757,35 @@ namespace CNC.Controls
             model.ConnectionTarget = (Comms.com != null && Comms.com.IsOpen)
                 ? (Base.StartSimulator ? "Simulator" : Base.PortParams)
                 : null;
+
+            return true;
         }
 
-        // Auto-launch the simulator on a startup auto-reconnect to a previously-chosen simulator target - the
-        // same start-if-not-running behaviour as the Connect dialog's OK button (PortDialog.xaml.cs), but for
-        // the path that skips the dialog entirely (a saved Base.PortParams). No-op if the exe this target was
-        // saved with is missing (e.g. it was since deleted) - the connect attempt then just fails to reach
-        // 127.0.0.1:<port>, same as before this existed.
-        private void EnsureSimulatorRunning()
+        // Get the simulator ready and running, for every way of reaching it: the Connect dialog, a startup
+        // auto-reconnect, -simulator, and the Run button's Simulate mode. The first time, and after the
+        // machine's settings have changed, that takes a few seconds; the rest of the time none.
+        private bool StartSimulatorFor(GrblViewModel model, System.Windows.Threading.Dispatcher dispatcher)
         {
-            if (!Base.StartSimulator)
-                return;
+            if (preparingSimulator)     // the wait below pumps, so the menu that led here can be clicked again
+                return false;
 
-            string exe = !string.IsNullOrWhiteSpace(Base.SimulatorExe) ? Base.SimulatorExe : SimulatorManager.AppDataSimulatorExePath();
-            if (!System.IO.File.Exists(exe))
-                return;
+            string problem = null;
+            bool ready = false;
+            preparingSimulator = true;
+            try
+            {
+                EventUtils.RunPumped(() =>
+                    ready = SimulatorManager.Prepare(text => dispatcher.BeginInvoke(new System.Action(() => model.Message = text)), out problem));
+            }
+            finally { preparingSimulator = false; }
+
+            model.Message = string.Empty;
+            if (problem != null)
+                AppDialogs.Show(problem, "ioSender", MessageBoxButton.OK, ready ? MessageBoxImage.Warning : MessageBoxImage.Error);
+            if (!ready)
+                return false;
+
+            string exe = SimulatorManager.SimulatorExePath();
 
             // Mirror the machine's geometry FIRST and unconditionally: the simulator derives G30/G59.3
             // from this file at boot, so a running instance booted with whatever was there before and
@@ -2789,7 +2796,11 @@ namespace CNC.Controls
 
             if (!SimulatorManager.IsProcessRunningByExe(exe))
                 SimulatorManager.StartSimulator(exe, MachineOffsets.SimulatorArgs(exe, Base.SimulatorArgs), true);
+
+            return true;
         }
+
+        private bool preparingSimulator = false;
 
         // Remember an IP address to default the Connect dialog's network tab to next time. Call once a
         // connection is fully up (GrblInfo loaded, so $I/GrblInfo.IpAddress is available). On a network
@@ -2829,10 +2840,7 @@ namespace CNC.Controls
         {
             Base.StartSimulator = portsel.IsSimulatorConnection;
             if (portsel.IsSimulatorConnection)
-            {
-                Base.SimulatorExe = portsel.SelectedSimulatorExe;
-                Base.SimulatorArgs = portsel.SelectedSimulatorArgs;
-            }
+                Base.SimulatorArgs = portsel.SimulatorArgs;
         }
 
         // Show the connection dialog and connect to the chosen target without reloading config.
@@ -2847,7 +2855,8 @@ namespace CNC.Controls
 
             PersistSimulatorChoice(portsel);
             setPort(port, string.Empty);
-            OpenStreamFor(model, dispatcher);
+            if (!OpenStreamFor(model, dispatcher))
+                return 2;
             Save();
 
             return InitConnectedController(appname, model, 0);
@@ -2870,12 +2879,9 @@ namespace CNC.Controls
         // startup port-reuse logic as LoadConfig's own simulator branch. Deliberately does NOT Save() - a
         // Simulate run is session-only and must never silently become the app's saved startup target; the
         // caller is expected to reconnect to the real target afterward (RestoreConnectionAfterSimulate).
-        // Returns 2 (matching the dialog-cancelled convention) if no simulator has been built yet.
+        // Returns 2 (matching the dialog-cancelled convention) if there is no simulator to start.
         public int ConnectToSimulator(string appname, GrblViewModel model, System.Windows.Threading.Dispatcher dispatcher)
         {
-            if (!SimulatorManager.AppDataSimulatorPresent())
-                return 2;
-
             int simPort = 23;
             if (Base.StartSimulator && !string.IsNullOrEmpty(Base.PortParams))
             {
@@ -2886,10 +2892,10 @@ namespace CNC.Controls
             }
 
             Base.StartSimulator = true;
-            Base.SimulatorExe = SimulatorManager.AppDataSimulatorExePath();
             Base.SimulatorArgs = "-p " + simPort;
             setPort("127.0.0.1:" + simPort, string.Empty);
-            OpenStreamFor(model, dispatcher);
+            if (!OpenStreamFor(model, dispatcher))
+                return 2;
 
             return InitConnectedController(appname, model, 0);
         }

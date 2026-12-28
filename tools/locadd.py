@@ -58,7 +58,6 @@ TARGETS = [
     ('CNC Controls/CNC Controls/OddJobsFeedsSpeedsDialog.xaml', 'CNC.Controls.WPF'),
     ('CNC Controls/CNC Controls/TrinamicView.xaml', 'CNC.Controls.WPF'),
     ('CNC Controls/CNC Controls/PIDLogView.xaml', 'CNC.Controls.WPF'),
-    ('CNC Controls/CNC Controls/SimulatorConfigView.xaml', 'CNC.Controls.WPF'),
     ('CNC Controls/CNC Controls/MachineSetupWizard.xaml', 'CNC.Controls.WPF'),
     ('CNC Controls/CNC Controls/CalibrationView.xaml', 'CNC.Controls.WPF'),
     ('CNC Controls/CNC Controls/MaintenanceView.xaml', 'CNC.Controls.WPF'),

@@ -35,7 +35,7 @@ static class Probe
         string simSrc = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), @"ioSender\Simulator");
         if (!File.Exists(Path.Combine(simSrc, "grblHAL_sim.exe")))
         {
-            Console.WriteLine("no simulator at " + simSrc + " - build one in Settings > Simulator first");
+            Console.WriteLine("no simulator at " + simSrc + " - connect ioSender to the simulator once first");
             return 2;
         }
         string simDir = Path.Combine(Path.GetTempPath(), "waitidle-probe-sim");

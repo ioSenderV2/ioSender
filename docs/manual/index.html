@@ -541,7 +541,7 @@
       <tr><td><a href="#offsets">Offsets</a></td><td>The work-coordinate table — review, nudge and manage G54–G59.3.</td></tr>
       <tr><td><a href="#sdcard">SD Card</a></td><td>Browse and run files held on the controller itself.</td></tr>
       <tr><td><a href="#work-order">Work Order</a></td><td>Compose a quick job (pockets, drills, contours…) without a CAM round-trip.</td></tr>
-      <tr><td><a href="#machine-setup">Machine Setup</a></td><td>Commissioning: the eight-step wizard that describes your machine to ioSender.</td></tr>
+      <tr><td><a href="#machine-setup">Machine Setup</a></td><td>Commissioning: the seven-step wizard that describes your machine to ioSender.</td></tr>
       <tr><td><a href="#lathe">Lathe Tools</a></td><td>The turning wizards — only enabled when the controller reports lathe mode.</td></tr>
     </table>
     <p>And the menu bar beside them:</p>
@@ -615,7 +615,7 @@
       <tr><th>Tab</th><th>Use when…</th><th>You enter</th></tr>
       <tr><td>Serial</td><td>The controller is on a USB / COM port (most machines).</td><td>The <code>COM</code> port and baud rate.</td></tr>
       <tr><td>Network</td><td>The controller has Ethernet / Wi-Fi (telnet or websocket).</td><td><code>host:port</code> — a hostname or IP and port.</td></tr>
-      <tr><td>Simulator</td><td>You have no hardware and want to try the app, or test a job offline.</td><td>Nothing — ioSender starts and connects to a bundled grblHAL simulator.</td></tr>
+      <tr><td>Simulator</td><td>You have no hardware and want to try the app, or test a job offline.</td><td>Nothing — ioSender downloads a grblHAL simulator the first time, sets it up like the last machine you connected to, starts it and connects.</td></tr>
     </table>
 
     <div class="callout tip"><span class="k">Tip</span><br>
@@ -628,8 +628,8 @@
     <p>Once the link opens, ioSender runs a <strong>handshake</strong> with the controller: it reads the
     firmware build, the axis count, and the available options (probing, WCS rotation, plugins), then enables
     only the views that controller actually supports — a tab or a menu entry for something your board can't
-    do simply isn't there. This is also when the
-    <a href="#getting-started">option-matched simulator</a> is selected, if you're running one.</p>
+    do simply isn't there. It also remembers the machine's options and settings, which is what the
+    <strong>Simulator</strong> is set up from the next time you connect to that.</p>
     <p>It also <strong>says what it found</strong>, in the <a href="#job">status log</a>:
     how many controller settings were read, the controller's identity, version, build and its reported
     options, and — if the board was already latched in <a href="#errors-alarms">alarm</a> before you
@@ -2330,9 +2330,9 @@
     <div class="tags"><span class="tag int">Intermediate</span><span class="tag mac">Machinist</span></div>
     <figure>
       <img src="img/machine-setup-overview.png" alt="Machine Setup on step 1, with the steps listed in the navigation tree">
-      <figcaption>Machine Setup on <strong>1 · Machine</strong>. All eight steps sit in the tree on the left,
+      <figcaption>Machine Setup on <strong>1 · Machine</strong>. All seven steps sit in the tree on the left,
       each with its status dot — green here, meaning this machine is fully commissioned.
-      <em>This shot predates the move of Calibration out to its own view, so it still shows a ninth step
+      <em>This shot predates the move of Calibration out to its own view, so it still shows extra steps
       expanded to Stepper and Squareness pages; those now live under <strong>Tools → Calibration</strong>.</em></figcaption>
     </figure>
     <p><strong>What you're looking at:</strong></p>
@@ -2355,7 +2355,7 @@
       If setup isn't finished, ioSender opens straight on the <em>first incomplete step</em> — so you can't
       accidentally try to run a half-configured machine. Once all the steps are done, it stops nagging.</div>
 
-    <h3>The eight steps</h3>
+    <h3>The seven steps</h3>
     <p>An <strong>Overview</strong> page lists them; each is a numbered entry in the tree that you complete in order.</p>
     <table class="reftab">
       <tr><th>Step</th><th>What you set</th><th>grbl settings</th></tr>
@@ -2366,7 +2366,6 @@
       <tr><td><strong>5 · Probe definitions</strong></td><td>Three questions: what probes this machine has, which of them measures tool length, and where <code>G59.3</code> and <code>G30</code> go. Also where the tool-length baseline is probed — see below.</td><td><code>$65</code></td></tr>
       <tr><td><strong>6 · Fixture definitions</strong></td><td>Define your own named workholding fixtures (a specific vise, fence, dog-hole grid…) that <a href="#setup">Setup</a> can pick from, with a captured machine-coordinate reference position.</td><td>—</td></tr>
       <tr><td><strong>7 · Controller macros</strong></td><td>Install the controller-side macro set onto the controller's storage (e.g. <em>Install ATC macros…</em>). This step queries the controller to show what's installed or outdated.</td><td>—</td></tr>
-      <tr><td><strong>8 · Build simulator</strong></td><td>Build a grblHAL simulator matching this machine's axes, probe and options — detected automatically, no picks needed — so you can test jobs offline (see <a href="#connect">Connect</a>).</td><td>—</td></tr>
     </table>
 
     <div class="callout note"><span class="k">What Apply commits, and what is already saved</span><br>
@@ -2855,7 +2854,7 @@
       <li>The <strong>Search</strong> box above the tree filters it live and reports a <strong>match count</strong>. It searches the <em>words on each page</em>, not just page names — "backlash" finds <em>Axis information</em>, "OBS" finds <em>Demo recording</em>.</li>
       <li>The page area (right) shows one config panel at a time, with room to breathe — panels are no longer crammed two or three to a column.</li>
       <li><strong>Save / Restart / Reset to Default</strong> (bottom) is a shared footer; which buttons appear depends on the page (Reset only shows where the page actually has resettable settings).</li>
-      <li>On the <strong>Grbl</strong> page specifically, the footer gains <strong>Reload / Backup / Restore / Copy to simulator</strong> — Backup/Restore snapshot and roll back a whole settings set; Copy to simulator pushes the same settings into the bundled offline simulator so it matches your real machine.</li>
+      <li>On the <strong>Grbl</strong> page specifically, the footer gains <strong>Reload / Backup / Restore</strong> — Backup/Restore snapshot and roll back a whole settings set.</li>
     </ul>
     <p><strong>Settings</strong> — the first tab on the strip in a fresh install, or wherever you have moved
     it to — holds the
@@ -2863,7 +2862,7 @@
     categories:</p>
     <table class="reftab">
       <tr><th>Category</th><th>Pages</th></tr>
-      <tr><td><strong>Controller</strong></td><td><strong>Grbl</strong> — every <code>$</code> setting the controller has, with its own group tree and <code>$</code>-search (see below). <strong>Simulator</strong> — build and manage the bundled option-matched grblHAL simulator (see <a href="#connect">Connect</a> and <a href="#machine-setup">Machine Setup</a>), also reachable at startup via the <code>-simulator</code> command-line flag.</td></tr>
+      <tr><td><strong>Controller</strong></td><td><strong>Grbl</strong> — every <code>$</code> setting the controller has, with its own group tree and <code>$</code>-search (see below).</td></tr>
       <tr><td><strong>Application</strong></td><td>One page per panel — <strong>Main</strong> is how ioSender <em>talks to the controller</em> (reset delay, poll interval, buffer size and aggressive buffering, comment/line-number handling, prefer-network-if-available, and the grbl auto-save pair), plus <strong>Work Order</strong>, <strong>Camera</strong> and <strong>Demo recording (OBS)</strong>. How the app itself <em>looks and behaves</em> is not here — that's User Interface → General, below.</td></tr>
       <tr><td><strong>Jogging</strong></td><td><strong>UI jogging</strong> and <strong>Keyboard jogging</strong> — jog steps and feeds for each, and mirroring them to the controller's firmware jog (<code>$5x</code>). See <a href="#jogging">Jogging</a>.</td></tr>
       <tr><td><strong>G Code</strong></td><td><strong>GCode command stripping</strong> — what gets filtered on the way out to the controller. That is the whole category now: what the <a href="#gcode-viewer">3D view</a> draws is set <em>in the view</em>, from its own <strong>View options</strong> button. The <em>GCode Viewer</em> page that used to sit here drove an earlier renderer the app no longer uses, so nothing on it affected anything; it has been removed rather than left to mislead.</td></tr>

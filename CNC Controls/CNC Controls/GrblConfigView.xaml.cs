@@ -71,7 +71,6 @@ namespace CNC.Controls
         // The two panels that used to be declared in XAML as tab content. They are ordinary pages now,
         // but the rest of this file still talks to them by name.
         private readonly GrblConfigControl basicConfig = new GrblConfigControl();
-        private readonly SimulatorConfigView simConfig = new SimulatorConfigView();
 
         // Category keys live in SettingsCategories so panels in any assembly can name them.
         private const string CatController = SettingsCategories.Controller;
@@ -80,7 +79,7 @@ namespace CNC.Controls
         private const string CatGCode = SettingsCategories.GCode;
         private const string CatInterface = SettingsCategories.UserInterface;
 
-        private SettingsNavNode nodeGrbl, nodeSimulator, nodeKeyboard, nodeController, nodeMacros, nodeJobLayout, nodeTopTabs;
+        private SettingsNavNode nodeGrbl, nodeKeyboard, nodeController, nodeMacros, nodeJobLayout, nodeTopTabs;
         private readonly Dictionary<UserControl, List<SettingsNavNode>> panelNodes = new Dictionary<UserControl, List<SettingsNavNode>>();
 
         // True only while the Settings view is the active top-level view. The inner TabControl raises an initial
@@ -115,7 +114,6 @@ namespace CNC.Controls
             {
                 settingsSnapshot = SerializeConfig(AppConfig.Settings.Base);
                 ApplyPanelVisibility();
-                UpdateSimulatorTabVisibility();
 
                 // Settle the selection with navigation events suppressed. On first entry the selection
                 // moves null -> first page, and letting that raise SelectedNodeChanged would enter the
@@ -266,7 +264,6 @@ namespace CNC.Controls
         {
             var controller = new SettingsNavNode(CatController, Localized("SettingsCatController", "Controller"));
             nodeGrbl = controller.Add(new SettingsNavNode("Tab.Settings.Grbl", "Grbl", basicConfig));
-            nodeSimulator = controller.Add(new SettingsNavNode("Tab.Settings.Simulator", "Simulator", simConfig));
 
             var application = new SettingsNavNode(CatApplication, Localized("SettingsCatApplication", "Application"));
             var jogging = new SettingsNavNode(CatJogging, Localized("SettingsCatJogging", "Jogging"));
@@ -416,17 +413,6 @@ namespace CNC.Controls
             }), System.Windows.Threading.DispatcherPriority.Background);
         }
 
-        // Settings > Simulator makes no sense while the active connection IS the simulator (there's no
-        // "connected machine" left to build a matching one from) - hidden rather than merely disabled, and
-        // bumped off if it happened to be the selected tab when the sim connection was made.
-        private void UpdateSimulatorTabVisibility()
-        {
-            bool hide = SimulatorManager.IsSimulatorConnection();
-            nodeSimulator.IsVisible = !hide;
-            if (hide && ReferenceEquals(nav.SelectedNode, nodeSimulator))
-                nav.Select(nodeGrbl);
-        }
-
         private void EnterNode(SettingsNavNode node)
         {
             if (node == null)
@@ -440,8 +426,6 @@ namespace CNC.Controls
 
             if (node == nodeGrbl)
                 basicConfig.Activate(true);
-            else if (node == nodeSimulator)
-                simConfig.Activate(true);
         }
 
         private void LeaveNode(SettingsNavNode node, SettingsNavNode next = null)
@@ -451,8 +435,6 @@ namespace CNC.Controls
 
             if (node == nodeGrbl)
                 basicConfig.Activate(false);
-            else if (node == nodeSimulator)
-                simConfig.Activate(false);
             else
             {
                 // Save-on-leave. Moving BETWEEN two pages of the same editor (Keyboard -> Controller) is
@@ -617,7 +599,6 @@ namespace CNC.Controls
         private void btnReload_Click(object sender, RoutedEventArgs e) { basicConfig.ReloadSettings(); }
         private void btnBackup_Click(object sender, RoutedEventArgs e) { basicConfig.BackupSettings(); }
         private void btnRestore_Click(object sender, RoutedEventArgs e) { basicConfig.RestoreSettings(); }
-        private void btnCopyToSim_Click(object sender, RoutedEventArgs e) { basicConfig.CopyToSimulator(); }
 
         // Surface the Restart button (relaunch to apply) for a setting that only takes effect at startup.
         private void EnableRestart(string message)

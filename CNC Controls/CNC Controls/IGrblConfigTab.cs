@@ -51,7 +51,6 @@ namespace CNC.Controls
         WorkOrder,
         AutoSquare,
         AutoSquareProbe,
-        Simulator,
         Maintenance
     }
     interface IGrblConfigTab

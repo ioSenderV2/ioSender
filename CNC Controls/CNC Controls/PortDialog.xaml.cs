@@ -180,7 +180,6 @@ namespace CNC.Controls
                 }
             }
 
-            UpdateSimulatorAvailability();
             HighlightActiveConnection(orgport);
 
             // Seed the host combo with the current default (grblHAL.local or the last-connected IP) so the
@@ -212,24 +211,10 @@ namespace CNC.Controls
             active.FontWeight = FontWeights.Bold;
         }
 
-        // Only offer the Simulator tab once something has actually been built to %AppData%\Simulator (see
-        // SimulatorConfigView, Settings > Simulator). Re-checked every time the dialog opens, since a build
-        // may have completed since it was last shown. Points the disabled tab's own content at where to build
-        // one rather than leaving it a dead end.
-        private void UpdateSimulatorAvailability()
-        {
-            bool present = SimulatorManager.AppDataSimulatorPresent();
-            tabSimulator.IsEnabled = present;
-            txtSimHint.Text = present
-                ? "Connects to 127.0.0.1 at this port. Launches " + SimulatorManager.AppDataSimulatorExePath() + " first if it isn't already running."
-                : "No simulator has been built yet. Build one in Settings > Simulator, then reopen this dialog.";
-        }
-
         // Exposed so the caller can persist whether this connection is the bundled simulator (and how to
         // launch it) - used to auto-start the simulator on a later startup auto-reconnect to the same target.
         public bool IsSimulatorConnection { get; private set; }
-        public string SelectedSimulatorExe { get { return prop.SimulatorExe; } }
-        public string SelectedSimulatorArgs { get { return prop.SimulatorArgs; } }
+        public string SimulatorArgs { get; private set; } = string.Empty;
 
         private void btnOk_Click(object sender, RoutedEventArgs e)
         {
@@ -243,18 +228,7 @@ namespace CNC.Controls
             {
                 port = string.Format("127.0.0.1:{0}", prop.NetPort.ToString());
 
-                string exe = SimulatorManager.AppDataSimulatorExePath();
-                prop.SimulatorExe = exe;
-                prop.SimulatorArgs = "-p " + prop.NetPort.ToString();
-                // Mirror the real machine's toolsetter/tool-change positions into the simulated world
-                // before it boots - the sim reads sim_setup.cfg once, at startup, so a simulator that is
-                // already running has to be restarted for a changed geometry to mean anything at all
-                // (see MachineOffsets).
-                if (MachineOffsets.WriteSimSetup(exe) && SimulatorManager.IsProcessRunningByExe(exe))
-                    SimulatorManager.StopSimulator(exe);
-
-                if (!SimulatorManager.IsProcessRunningByExe(exe))
-                    SimulatorManager.StartSimulator(exe, MachineOffsets.SimulatorArgs(exe, prop.SimulatorArgs), prop.AutoKillSimulator);
+                SimulatorArgs = "-p " + prop.NetPort.ToString();   // AppConfig starts it, as it does for every other route here
             }
             else if(prop.Com.Ports.Count > 0)
             {
@@ -350,10 +324,6 @@ namespace CNC.Controls
         bool isWebSocket = false;
         string ipAddress = "grblHAL.local";
         int netport = 23;
-        bool simulatorStarted = false;
-        string simulatorExe = "grblHAL_sim.exe";
-        string simulatorArgs = string.Empty;
-        bool autoKillSimulator = true;
 
         // Hosts shown in the Network tab's editable IP combo: seeded with the default/last host, then
         // repopulated with the controllers found by Scan network.
@@ -370,10 +340,6 @@ namespace CNC.Controls
                 OnPropertyChanged();
             }
         }
-        public bool SimulatorStarted { get { return simulatorStarted; } set { simulatorStarted = value; OnPropertyChanged(); } }
-        public string SimulatorExe { get { return simulatorExe; } set { simulatorExe = value; OnPropertyChanged(); } }
-        public string SimulatorArgs { get { return simulatorArgs; } set { simulatorArgs = value; OnPropertyChanged(); } }
-        public bool AutoKillSimulator { get { return autoKillSimulator; } set { autoKillSimulator = value; OnPropertyChanged(); } }
         public string IpAddress { get { return ipAddress; } set { ipAddress = value; OnPropertyChanged(); } }
         public int NetPort { get { return netport; } set { netport = value; OnPropertyChanged(); } }
     }

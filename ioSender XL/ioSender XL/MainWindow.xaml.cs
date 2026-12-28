@@ -2873,6 +2873,10 @@ namespace GCode_Sender
 
             LogDisconnect(reason);
 
+            // As it is now, not as it was at connect: a simulator started next is set up from these.
+            SimulatorManager.RememberMachine();
+            MachineOffsets.CaptureFromMachine((GrblViewModel)DataContext);
+
             Comms.com.Close(); // explicit close - cancels auto-reconnect (see StreamComms.Close)
 
             var model = (GrblViewModel)DataContext;
@@ -2894,8 +2898,7 @@ namespace GCode_Sender
 
         // Switches the live connection to the bundled simulator, remembering the current real-controller
         // target first. Blocking (launches/connects synchronously), same cost every other connect path here
-        // already pays. Returns false - and leaves the connection exactly as it found it, i.e. still
-        // disconnected if it had to drop the prior one first - if no simulator has been built yet.
+        // already pays. Returns false, back on the previous connection, if the simulator could not be reached.
         private bool SwitchToSimulatorForRun()
         {
             _preSimulateTarget = (Comms.com != null && Comms.com.IsOpen) ? AppConfig.Settings.Base.PortParams : null;
@@ -2911,6 +2914,8 @@ namespace GCode_Sender
                 Comms.com.PurgeQueue();
                 jobView()?.Activate(true, ViewType.Startup);
             }
+            else
+                RestoreConnectionAfterSimulate();
             UpdateSimulatorTint();
             return ok;
         }

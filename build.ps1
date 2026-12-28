@@ -31,13 +31,10 @@
     process and launches its own copy, so a freshly started simulator gets killed on connect -
     "preload" has to mean "update the exe ioSender is about to launch".
 
-    And there are TWO simulator homes, which is the trap this exists for: the app folder's
-    simulator\ subfolder (auto-matched to the connected controller's options, and already a
-    deploy target of the Simulator repo's CMake build) and %AppData%\ioSender\Simulator - the
-    MANUALLY built one from Settings > Simulator, which nothing deploys to. A connection made
-    through the Connect dialog's Simulator tab uses the second one, so an afternoon of simulator
-    work can land in the repo and the app still runs a months-old binary. Measured 2026-10-27: the
-    installed copy was dated 11 August while the repo copies were minutes old.
+    ioSender runs the copy in %AppData%\ioSender\Simulator, which it downloads itself; the Simulator
+    repo's CMake build deploys to this repo's simulator\ folder, which nothing runs from. So an
+    afternoon of simulator work can land in the repo and the app still runs a months-old binary.
+    Measured 2026-10-27: the installed copy was dated 11 August while the repo copies were minutes old.
 
     So this finds the newest locally built grblHAL_sim.exe, compares it by hash with the installed
     one, and if they differ kills any running instance (the file is locked while it runs) and
@@ -528,13 +525,10 @@ $buildStateFile = Join-Path $env:TEMP 'ioSender-build-last.json'
 # kills every grblHAL_sim process and launches its own copy, so anything started here would be
 # killed on connect. "Preload" therefore means "update the exe it is about to launch".
 #
-# The target is %AppData%\ioSender\Simulator - the MANUALLY built simulator from Settings >
-# Simulator, which is what a connection through the Connect dialog's Simulator tab uses, and which
-# nothing deploys to. The app folder's own simulator\ subfolder is already a deploy target of the
-# Simulator repo's CMake build, so it keeps itself current; this one does not. That split is the
-# whole reason the switch exists - on 2026-10-27 an afternoon of simulator work sat in the repo
-# while the app ran an 11 August binary, and nothing on screen said so until $I started reporting
-# the simulator's build stamp as its driver version.
+# The target is %AppData%\ioSender\Simulator - the one ioSender downloads and runs. The Simulator
+# repo's CMake build deploys to this repo's simulator\ folder instead, which nothing runs from. On
+# 2026-10-27 an afternoon of simulator work sat in the repo while the app ran an 11 August binary, and
+# nothing on screen said so until $I started reporting the simulator's build stamp as its driver version.
 function Update-InstalledSimulator {
     $simName = 'grblHAL_sim.exe'
     $installed = Join-Path $env:APPDATA (Join-Path 'ioSender\Simulator' $simName)
@@ -555,7 +549,7 @@ function Update-InstalledSimulator {
     $latestTime = (Get-Item $latest).LastWriteTime
 
     if (-not (Test-Path $installed)) {
-        Write-Host "==> -PreloadSimulator: nothing installed at $installed - build one via Settings > Simulator first," -ForegroundColor Yellow
+        Write-Host "==> -PreloadSimulator: nothing installed at $installed - connect ioSender to the simulator once first," -ForegroundColor Yellow
         Write-Host "    so its options match your controller. This switch refreshes that copy, it does not create it." -ForegroundColor Yellow
         return
     }
@@ -614,10 +608,10 @@ function Update-InstalledSimulator {
         # SAY WHAT WAS TRADED AWAY. The copy that was there was built to MATCH the connected
         # controller's options; a local build carries the Simulator repo's defaults. ioSender will
         # not notice the swap - it checks a recorded signature, not the file - so nothing else is
-        # going to mention that the simulator may no longer mirror the machine. Rebuild via
-        # Settings > Simulator to get a matched one back.
+        # going to mention that the simulator may no longer mirror the machine. Delete the
+        # installed exe and ioSender downloads a matched one on the next connect.
         Write-Host "    NOTE: the replaced copy was option-matched to your controller; this one carries the" -ForegroundColor Yellow
-        Write-Host "    Simulator repo's default options. Settings > Simulator rebuilds a matched one when you need it." -ForegroundColor Yellow
+        Write-Host "    Simulator repo's default options. Delete it and ioSender downloads a matched one on the next connect." -ForegroundColor Yellow
         Write-Host "    EXPECT error:7 'A settings read failed' if the options differ enough: a build that disagrees" -ForegroundColor Yellow
         Write-Host "    about the NVS layout cannot read the EEPROM the matched build wrote, and auto-defaults what it" -ForegroundColor Yellow
         Write-Host "    cannot read. Seen 2026-10-27 on the coordinate systems. Restore with:" -ForegroundColor Yellow
