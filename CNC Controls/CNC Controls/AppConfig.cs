@@ -2643,6 +2643,10 @@ namespace CNC.Controls
                 Base.SimulatorArgs = "-p " + simPort;
                 port = "127.0.0.1:" + simPort;
             }
+            // -port names a machine: without this, one given after a simulator session started the simulator
+            // as well and was treated as it.
+            else if (!string.IsNullOrEmpty(port) && port != Base.PortParams)
+                Base.StartSimulator = false;
 
             _startupPort = port;
             _startupBaud = baud;
