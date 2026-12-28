@@ -161,7 +161,7 @@ at runtime; the <a href="#features-and-fixes">full changelog</a> follows below &
 
 <section id="features-and-fixes">
 <h1>Features &amp; Fixes</h1>
-<div class="sub">Fork <code>stevenrwood/ioSender</code> &nbsp;·&nbsp; base branch <code>master</code> &nbsp;·&nbsp; <strong>442 improvements in the <code>integration</code> build.</strong> The fork ships as one all-in-one build &mdash; every change below is already in the <code>integration</code> branch and consumed wholesale. &nbsp;·&nbsp; all LF-normalized (<code>.gitattributes</code> <code>* text=auto eol=lf</code>).</div>
+<div class="sub">Fork <code>stevenrwood/ioSender</code> &nbsp;·&nbsp; base branch <code>master</code> &nbsp;·&nbsp; <strong>443 improvements in the <code>integration</code> build.</strong> The fork ships as one all-in-one build &mdash; every change below is already in the <code>integration</code> branch and consumed wholesale. &nbsp;·&nbsp; all LF-normalized (<code>.gitattributes</code> <code>* text=auto eol=lf</code>).</div>
 
 <div class="feat">
 <div class="foot" style="margin:0 0 8px"><strong>Features at a glance</strong> &mdash; grouped by area. <span class="t-new">NEW</span> new capability, <span class="t-chg">CHG</span> changes existing behaviour, <span class="t-fix">FIX</span> bug fix. Numbers link to the detail below.</div>
@@ -227,6 +227,7 @@ at runtime; the <a href="#features-and-fixes">full changelog</a> follows below &
 <tr><td>Go-to buttons, jogging, MDI, macros and Run are refused, with a message, while the connection to the controller is lost. They used to be queued, and the wrong half of a move could run when it came back</td><td class="tag"><span class="t-fix">FIX</span></td><td class="prs"><a href="#pr439">439</a></td></tr>
 <tr><td>Logs from a simulator session go to a <code>simulator</code> folder under <code>logs</code>, so they no longer mix with the machine&rsquo;s logs or push them out</td><td class="tag"><span class="t-chg">CHG</span></td><td class="prs"><a href="#pr440">440</a></td></tr>
 <tr><td>A held jog button always stops the machine when you let go. On a touch screen, holding for about a second could leave the axis running to the end of its travel. A press during a continuous jog now only stops it</td><td class="tag"><span class="t-fix">FIX</span></td><td class="prs"><a href="#pr442">442</a></td></tr>
+<tr><td>Block spindle starts: a setting for a machine whose spindle must not run yet. While it is ticked ioSender refuses CW, CCW, typed commands, macros and programs that would start it</td><td class="tag"><span class="t-new">NEW</span></td><td class="prs"><a href="#pr443">443</a></td></tr>
 </table>
 
 <h3>Machine setup &amp; settings</h3>
@@ -1122,7 +1123,8 @@ at runtime; the <a href="#features-and-fixes">full changelog</a> follows below &
 <tr><td class="n">440</td><td><a href="#pr440">Simulator sessions have their own log folder</a></td><td class="sz"><span class="k">Files:</span> <span class="chg">8</span> <span class="del">0</span> <span class="add">+3</span><br><span class="k">Lines:</span> <span class="add">+372</span> <span class="del">-53</span></td></tr>
 <tr><td class="n">441</td><td><a href="#pr441">The simulator is always there to connect to</a></td><td class="sz"><span class="k">Files:</span> <span class="chg">21</span> <span class="del">2</span> <span class="add">+0</span><br><span class="k">Lines:</span> <span class="add">+381</span> <span class="del">-1851</span></td></tr>
 <tr><td class="n">442</td><td><a href="#pr442">A held jog always stops when you let go</a></td><td class="sz"><span class="k">Files:</span> <span class="chg">3</span> <span class="del">0</span> <span class="add">0</span><br><span class="k">Lines:</span> <span class="add">+245</span> <span class="del">-37</span></td></tr>
-<tr class="tot"><td class="n"></td><td>Totals (442 changes)</td><td class="sz"><span class="k">Files:</span> <span class="chg">3538</span> <span class="del">34</span> <span class="add">+326</span><br><span class="k">Lines:</span> <span class="add">+144696</span> <span class="del">-32628</span></td></tr>
+<tr><td class="n">443</td><td><a href="#pr443">Block spindle starts</a></td><td class="sz"><span class="k">Files:</span> <span class="chg">18</span> <span class="del">0</span> <span class="add">+3</span><br><span class="k">Lines:</span> <span class="add">+275</span> <span class="del">-1</span></td></tr>
+<tr class="tot"><td class="n"></td><td>Totals (443 changes)</td><td class="sz"><span class="k">Files:</span> <span class="chg">3556</span> <span class="del">34</span> <span class="add">+329</span><br><span class="k">Lines:</span> <span class="add">+144971</span> <span class="del">-32629</span></td></tr>
 </table>
 </div>
 
@@ -7776,6 +7778,28 @@ G92.1</pre><ul><li><strong>It is a rapid, not <code>G92 X#&lt;x_org&gt; Y#&lt;y_
 <tr><td class="mono">CNC Core/MdiDispatcher.cs</td><td class="num add">42</td><td class="num del">12</td></tr>
 </table>
 <div class="desc"><p>Holding a finger down for about a second also makes Windows send a right-click. The jog button took that as a second press and forgot that a continuous jog was running, so lifting the finger sent another move instead of the stop, and the axis ran to the end of its travel.</p><ul><li><strong>One touch is one press.</strong> It ends when the finger lifts, slides off the button, or another window takes over, and ioSender checks every 50&nbsp;ms that the finger is still there.</li><li><strong>A press on any jog button during a continuous jog only stops it</strong>, so moves cannot pile up behind it.</li><li><strong>The stop is never refused or overtaken.</strong> It used to be refused in the controller&rsquo;s tool change state. It now goes straight out, and drops any jog still waiting to be sent.</li><li><strong>Presses and releases are logged</strong>, with the reason a press ended.</li></ul><p class="foot">Reproduced on the previous build with simulated touch, then checked by touch and mouse against the simulator. Hold, slide off and tap were also tried on a machine.</p></div>
+</div>
+<!-- ===== #443 ===== -->
+<div class="pr">
+<h2 id="pr443"><span class="badge">#443</span>Block spindle starts</h2>
+<table class="files">
+<tr><th>File</th><th style="text-align:right">+</th><th style="text-align:right">&minus;</th></tr>
+<tr><td class="mono">CNC Controls/AppConfig.cs</td><td class="num add">7</td><td class="num del">1</td></tr>
+<tr><td class="mono">CNC Controls/BasicConfigControl.xaml</td><td class="num add">1</td><td class="num">0</td></tr>
+<tr><td class="mono">CNC Controls/BasicConfigControl.xaml.cs</td><td class="num add">1</td><td class="num">0</td></tr>
+<tr><td class="mono">CNC Controls/RunStripPanel.xaml</td><td class="num add">6</td><td class="num">0</td></tr>
+<tr><td class="mono">CNC Controls/RunStripPanel.xaml.cs</td><td class="num add">6</td><td class="num">0</td></tr>
+<tr><td class="mono">CNC Controls/SDCardView.xaml.cs</td><td class="num add">17</td><td class="num">0</td></tr>
+<tr><td class="mono">CNC Controls/SpindleControl.xaml.cs</td><td class="num add">8</td><td class="num">0</td></tr>
+<tr><td class="mono">CNC Core/CNC Core.csproj</td><td class="num add">1</td><td class="num">0</td></tr>
+<tr><td class="mono">CNC Core/GrblViewModel.cs</td><td class="num add">8</td><td class="num">0</td></tr>
+<tr><td class="mono">CNC Core/JobRunner.cs</td><td class="num add">44</td><td class="num">0</td></tr>
+<tr><td class="mono">CNC Core/MdiDispatcher.cs</td><td class="num add">8</td><td class="num">0</td></tr>
+<tr><td class="mono">CNC Core/SpindleLock.cs (new)</td><td class="num add">80</td><td class="num">0</td></tr>
+<tr><td class="mono">Locale/*/csv (7 locales)</td><td class="num add">14</td><td class="num">0</td></tr>
+<tr><td class="mono">tools/spindle-lock-probe (new, 2 files)</td><td class="num add">74</td><td class="num">0</td></tr>
+</table>
+<div class="desc"><p>For a machine that can move but whose spindle must not run yet, for example a water cooled one with no coolant in it. CW is one tap away on the run strip. The setting is <strong>Settings &gt; Application &gt; Main &gt; Block spindle starts</strong>, off by default.</p><ul><li><strong>CW and CCW are greyed out.</strong> Off always works.</li><li><strong>Commands that would start the spindle are refused</strong> with a message, and so is a speed for a spindle that is already switched on.</li><li><strong>A program or macro containing M3 or M4 is refused before it starts</strong>, naming the line. Skipping only that command would push a stopped cutter into the work.</li><li><strong>Files on the controller are not run</strong>, because ioSender cannot check them.</li><li><strong>Dry run, check mode and the simulator</strong> are not affected.</li><li><strong>What it cannot stop:</strong> a macro stored on the controller that starts the spindle itself, and anything not sent by ioSender. It is not a substitute for switching off the spindle drive.</li></ul><p class="foot">Checked in the app against a stand-in controller, and with <code>tools/spindle-lock-probe</code>. The refusal of files on the controller has not been tried.</p></div>
 </div>
 </section>
 
