@@ -145,6 +145,26 @@ namespace CNC.Controls
         /// </summary>
         public const double G30ParkOffset = 120d;
 
+        /// <summary>
+        /// The X travel left either side of G59.3, as signed distances from it. Infinite when the envelope
+        /// is not known: the controller's own limit then decides.
+        /// </summary>
+        private static void ParkRange(double g593x, out double min, out double max)
+        {
+            const double limitMargin = 1d;
+            double endA = GrblInfo.ReachableLimit(0, true), endB = GrblInfo.ReachableLimit(0, false);
+            bool known = !double.IsNaN(endA) && !double.IsNaN(endB);
+            min = known ? Math.Min(endA, endB) + limitMargin - g593x : double.NegativeInfinity;
+            max = known ? Math.Max(endA, endB) - limitMargin - g593x : double.PositiveInfinity;
+        }
+
+        private static double ClampPark(double g593x, double distance)
+        {
+            double min, max;
+            ParkRange(g593x, out min, out max);
+            return Math.Max(min, Math.Min(max, distance));
+        }
+
         public MachineSetupWizard()
         {
             InitializeComponent();
@@ -1828,7 +1848,7 @@ namespace CNC.Controls
         /// </summary>
         private void PlaceG30_Click(object sender, RoutedEventArgs e)
         {
-            PlaceG30((sender as FrameworkElement)?.Tag as string == "-1" ? -1 : 1);
+            PlaceG30((sender as FrameworkElement)?.Tag as string == "-1" ? -G30ParkOffset : G30ParkOffset);
         }
 
         /// <summary>
@@ -1878,8 +1898,11 @@ namespace CNC.Controls
             return PositionTaught("G30");
         }
 
+        private string _guidedLastStep;
+
         private void GuidedStepPerformed(string step)
         {
+            _guidedLastStep = step;
             if (_guidedRerun)
                 _guidedRerunDone.Add(step);
             RefreshStepColors();   // repaints the button, the next-step line and the summary
@@ -1979,19 +2002,19 @@ namespace CNC.Controls
                 return;
             }
 
-            // 3 - the park, placed relative to G59.3. The operator picks the side, because which one is
-            // clear is a fact about the bench.
+            // 3 - the park, placed relative to G59.3. The operator types how far and which way, because
+            // what is clear is a fact about the bench.
             if (!GuidedStepDone("g30"))
             {
-                var which = AppDialogs.Show(owner,
-                        string.Format("Which way from G59.3 should the machine park to swap tools?\r\n\r\nYes - {0:0} mm to \u2212X\r\nNo - {0:0} mm to +X\r\n\r\nIt will move there and store it as G30.",
-                                      G30ParkOffset),
-                        "Guided setup - park position", MessageBoxButton.YesNoCancel, MessageBoxImage.Question);
-                if (which == MessageBoxResult.Cancel)
+                double distance;
+                if (!AskParkDistance(owner, out distance))
                     return;
 
+                AppConfig.Settings.Base.ParkDistance = distance;
+                AppConfig.Settings.Save();
+
                 GuidedStepPerformed("g30");
-                PlaceG30(which == MessageBoxResult.Yes ? -1 : 1, confirmed: true, onDone: GuidedContinue);
+                PlaceG30(distance, confirmed: true, onDone: GuidedContinue);
                 return;
             }
 
@@ -2016,6 +2039,10 @@ namespace CNC.Controls
         private void GuidedContinue(bool ok)
         {
             GrblWorkParameters.Get(model);
+
+            // Or a re-run goes on to say "Done" over a step that was refused, with the old position still stored.
+            if (!ok)
+                _guidedRerunDone.Remove(_guidedLastStep);
 
             if (ok)
                 GuidedNext();
@@ -2120,22 +2147,90 @@ namespace CNC.Controls
         }
 
         /// <summary>
-        /// Place G30 one <see cref="G30ParkOffset"/> to the given side of G59.3 and store it. Split out of
-        /// the click handler so the guided sequence can call it without fabricating a sender whose Tag says
-        /// which way to go - the direction is the argument it always was.
+        /// Ask how far along X from G59.3 to park. False = cancelled.
         /// </summary>
-        private void PlaceG30(int sign, bool confirmed = false, System.Action<bool> onDone = null)
+        private static bool AskParkDistance(Window owner, out double distance)
+        {
+            var cs = GrblWorkParameters.GetCoordinateSystem("G59.3");
+            double min = double.NegativeInfinity, max = double.PositiveInfinity;
+            if (cs != null && cs.Values.Length > 0 && !double.IsNaN(cs.Values[0]))
+                ParkRange(cs.Values[0], out min, out max);
+            double offer = Math.Max(min, Math.Min(max, AppConfig.Settings.Base.ParkDistance));
+
+            var box = new TextBox
+            {
+                Uid = "txt_parkDistance",
+                Text = offer.ToInvariantString("0.###"),
+                FontSize = 20,
+                Width = 110,
+                Padding = new Thickness(4, 2, 4, 2),
+                HorizontalContentAlignment = HorizontalAlignment.Right
+            };
+            var row = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(0, 12, 0, 0) };
+            row.Children.Add(new TextBlock { Text = "X distance:", VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(0, 0, 8, 0) });
+            row.Children.Add(box);
+            row.Children.Add(new TextBlock { Text = "mm", VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(6, 0, 0, 0) });
+
+            var ok = new Button { Uid = "btn_parkOk", Content = "OK", MinWidth = 86, MinHeight = 32, IsDefault = true, Margin = new Thickness(0, 0, 8, 0) };
+            var cancel = new Button { Uid = "btn_parkCancel", Content = "Cancel", MinWidth = 86, MinHeight = 32, IsCancel = true };
+            var buttons = new StackPanel { Orientation = Orientation.Horizontal, HorizontalAlignment = HorizontalAlignment.Right, Margin = new Thickness(0, 14, 0, 0) };
+            buttons.Children.Add(ok);
+            buttons.Children.Add(cancel);
+
+            string range = double.IsInfinity(min) ? string.Empty
+                : string.Format(CultureInfo.InvariantCulture, "\r\n\r\nThere is room for {0:0.#} to +{1:0.#} mm. A larger number goes as far as it can.", min, max);
+            var panel = new StackPanel { Margin = new Thickness(16) };
+            panel.Children.Add(new TextBlock
+            {
+                Text = "How far from the tool setter (G59.3) should the machine park to swap tools?\r\n\r\nA minus number is towards \u2212X, a plus number towards +X." + range
+                     + "\r\n\r\nThe machine will move there when you press OK, and store it as G30.",
+                TextWrapping = TextWrapping.Wrap,
+                MaxWidth = 440
+            });
+            panel.Children.Add(row);
+            panel.Children.Add(buttons);
+
+            var win = new Window
+            {
+                Title = "Guided setup - park position",
+                Content = panel,
+                SizeToContent = SizeToContent.WidthAndHeight,
+                ResizeMode = ResizeMode.NoResize,
+                Owner = owner,
+                WindowStartupLocation = WindowStartupLocation.CenterOwner,
+                ShowInTaskbar = false
+            };
+
+            // A comma is how several of the supported locales write a decimal point.
+            double value = 0d;
+            Func<bool> parse = () => double.TryParse(box.Text.Trim().Replace(',', '.'), NumberStyles.Float, CultureInfo.InvariantCulture, out value)
+                                     && !double.IsNaN(value) && !double.IsInfinity(value);
+            box.TextChanged += (s, e) => ok.IsEnabled = parse();
+            NumberPad.Attach(box, "X distance", true, () => true, v => box.Text = v.ToInvariantString("0.###"));
+            // With a mouse the number is ready to type over. A touch gets the pad instead, so no focus here:
+            // it would bring up the Windows keyboard before anything was tapped.
+            win.ContentRendered += (s, e) => { if (Tablet.TabletDevices.Count == 0) { box.Focus(); box.SelectAll(); } };
+            ok.Click += (s, e) => { if (parse()) win.DialogResult = true; };
+            UIUtils.ActivateOwnerOnClose(win);
+
+            bool accepted = win.ShowDialog() == true;
+            distance = value;
+            return accepted;
+        }
+
+        /// <summary>
+        /// Place G30 <paramref name="distance"/> mm along X from G59.3, or as far that way as the travel
+        /// allows, and store it. Split out of
+        /// the click handler so the guided sequence can call it with the number the operator typed.
+        /// </summary>
+        private void PlaceG30(double distance, bool confirmed = false, System.Action<bool> onDone = null)
         {
             if (model == null)
                 return;
 
-            // The distance comes from G30ParkOffset - the ONE place it is written - and so do the button
-            // captions and the refusal message below. Nothing restates it.
-            //
             // safeZ is the height the placement move travels at, NOT G59.3's Z - G59.3 stays at the top of
             // travel, which is the only height every tool clears on the way in (see ProbeTloTarget_Click).
             const double safeZ = -5d;
-            const double offset = G30ParkOffset;
 
             GrblWorkParameters.Get(model);
             var cs = GrblWorkParameters.GetCoordinateSystem("G59.3");
@@ -2143,12 +2238,11 @@ namespace CNC.Controls
             {
                 AppDialogs.Show(Window.GetWindow(this), "Set G59.3 first - G30 is placed relative to it.",
                     "Set G30", MessageBoxButton.OK, MessageBoxImage.Information);
+                onDone?.Invoke(false);
                 return;
             }
 
-            double x = cs.Values[0] + sign * offset, y = cs.Values[1];
-
-            // Refuse a target outside the machine rather than let the controller alarm partway there.
+            // Too little room for the full distance is not a refusal: go as far as the travel allows.
             //
             // ASK ReachableLimit, do not assume a sign. This used to test "x > 0 || x < -travelX", which
             // hardcodes the usual convention of X running 0 .. -travel. On a machine whose X homes the
@@ -2156,16 +2250,7 @@ namespace CNC.Controls
             // so that test refused all of them: G59.3 at X128.747 less 120 is X8.747, comfortably inside,
             // and it was rejected as outside travel. ReachableLimit already works out which end is which
             // from $23 and force-set-origin, and min/max of its two ends is true either way round.
-            double endA = GrblInfo.ReachableLimit(0, true), endB = GrblInfo.ReachableLimit(0, false);
-            double xMin = Math.Min(endA, endB), xMax = Math.Max(endA, endB);
-            if (!double.IsNaN(endA) && !double.IsNaN(endB) && (x < xMin || x > xMax))
-            {
-                AppDialogs.Show(Window.GetWindow(this),
-                    string.Format(CultureInfo.CurrentCulture,
-                        "{1:0} mm that way from G59.3 is X {0:0.0}, which is outside this machine's travel. Try the other side, or jog to a park position and use \"Set from here\".", x, offset),
-                    "Set G30", MessageBoxButton.OK, MessageBoxImage.Warning);
-                return;
-            }
+            double x = cs.Values[0] + ClampPark(cs.Values[0], distance), y = cs.Values[1];
 
             if (!confirmed && AppDialogs.Show(Window.GetWindow(this),
                     string.Format(CultureInfo.CurrentCulture,
@@ -2195,6 +2280,8 @@ namespace CNC.Controls
             // here, not just the dialog above it, or the sequence still stutters.
             if (MacroProcessor.Run(model, "Set G30", b.ToString(), !confirmed, onDone: onDone))
                 RefreshStoredPositionsAfterWrite();
+            else
+                onDone?.Invoke(false);
         }
 
         /// <summary>
@@ -2249,6 +2336,7 @@ namespace CNC.Controls
                 AppDialogs.Show(Window.GetWindow(this),
                     "Choose what measures tool length first (question 2 above).",
                     "Probe the target", MessageBoxButton.OK, MessageBoxImage.Information);
+                onDone?.Invoke(false);
                 return;
             }
 
@@ -2262,6 +2350,7 @@ namespace CNC.Controls
                     "$65 has \"Auto select toolsetter\" switched on and a touch plate is on the main probe input, " +
                     "so the probe could not trigger. Turn it off on the row above, then try again.",
                     "Probe the target", MessageBoxButton.OK, MessageBoxImage.Warning);
+                onDone?.Invoke(false);
                 return;
             }
 
@@ -2273,6 +2362,7 @@ namespace CNC.Controls
                 AppDialogs.Show(Window.GetWindow(this),
                     "The machine's Z travel or pull-off could not be read, so a safe approach height for G59.3 cannot be worked out. Finish steps 3 and 4 first.",
                     "Probe the target", MessageBoxButton.OK, MessageBoxImage.Warning);
+                onDone?.Invoke(false);
                 return;
             }
 
@@ -2313,6 +2403,7 @@ namespace CNC.Controls
                 AppDialogs.Show(Window.GetWindow(this),
                     "The machine's Z travel could not be read, so how far the probe may safely descend is unknown. Finish steps 3 and 4 first.",
                     "Probe the target", MessageBoxButton.OK, MessageBoxImage.Warning);
+                onDone?.Invoke(false);
                 return;
             }
 
@@ -2339,6 +2430,7 @@ namespace CNC.Controls
                     "There is no room to probe: Z is at {0:0.0##} and its travel stops at {1:0.0##}." + Environment.NewLine + Environment.NewLine +
                     "Jog up, then position over the target and try again.", here.Z, zBottom),
                     "Probe the target", MessageBoxButton.OK, MessageBoxImage.Warning);
+                onDone?.Invoke(false);
                 return;
             }
 
@@ -2510,6 +2602,7 @@ namespace CNC.Controls
             {
                 model.PropertyChanged -= doneHandler;
                 model.PropertyChanged -= zHandler;
+                onDone?.Invoke(false);
             }
         }
 
