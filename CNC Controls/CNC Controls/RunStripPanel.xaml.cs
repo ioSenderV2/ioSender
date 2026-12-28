@@ -73,6 +73,8 @@ namespace CNC.Controls
         {
             InitializeComponent();
 
+            NumberPad.Attach(txtSpindleRpm, "RPM", false, () => model != null, SetSpindleRpm);
+
             // Limit row: the three real axes. (A 4th+ axis machine would want more here - driven off
             // GrblInfo.AxisLetters when that matters.)
             AddLamp(rowLimit, "X", Signals.LimitX);
@@ -512,6 +514,11 @@ namespace CNC.Controls
                 UpdateOverrides();
                 return;
             }
+            SetSpindleRpm(rpm);
+        }
+
+        private void SetSpindleRpm(double rpm)
+        {
             model.ExecuteCommand("S" + ((int)rpm));
         }
 

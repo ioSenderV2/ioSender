@@ -52,7 +52,6 @@ namespace CNC.Controls
     {
         private double orgpos;
         private bool hasFocus = false;
-        private bool touchDown = false;
         private Brush background = null;
         private static bool keyboardMappingsOk = false;
 
@@ -71,10 +70,9 @@ namespace CNC.Controls
                 axis.txtReadout.LostFocus += txtReadout_LostFocus;
                 axis.txtReadout.PreviewKeyDown += txtReadout_PreviewKeyDown;
                 axis.txtReadout.PreviewKeyUp += txtReadout_PreviewKeyUp;
-                axis.txtReadout.PreviewTouchDown += txtReadout_PreviewTouchDown;
-                axis.txtReadout.PreviewGotKeyboardFocus += txtReadout_PreviewGotKeyboardFocus;
-                axis.txtReadout.PreviewMouseLeftButtonDown += txtReadout_PreviewMouseLeftButtonDown;
-                axis.txtReadout.PreviewMouseLeftButtonUp += txtReadout_PreviewMouseLeftButtonUp;
+                NumberPad.Attach(axis.txtReadout, axis.Label, true,
+                                  () => IsFocusable && (DataContext as GrblViewModel)?.IsJobRunning == false,
+                                  value => AxisPositionChanged(GrblInfo.AxisIndexToLetter((int)axis.txtReadout.Tag), value));
                 axis.btnZero.Click += btnZero_Click;
             }
         }
@@ -250,50 +248,6 @@ namespace CNC.Controls
             hasFocus = false;
 
             DROEnabledChanged?.Invoke(false);
-        }
-
-        // A touch opens the number pad and never focuses the box: focus would raise the Windows keyboard, which
-        // covers the run strip. A real mouse still edits in place.
-        private void txtReadout_PreviewTouchDown(object sender, TouchEventArgs e)
-        {
-            touchDown = !hasFocus;
-        }
-
-        private void txtReadout_PreviewMouseLeftButtonDown(object sender, MouseButtonEventArgs e)
-        {
-            touchDown = e.StylusDevice != null && !hasFocus;
-            if (touchDown)
-                e.Handled = true;
-        }
-
-        // The mouse-down above is not enough on its own: with a pad already open its popup holds the capture and
-        // takes the PREVIEW event, while the TextBox still gets the MouseDown that follows, and focuses itself.
-        private void txtReadout_PreviewGotKeyboardFocus(object sender, KeyboardFocusChangedEventArgs e)
-        {
-            if (touchDown)
-                e.Handled = true;
-        }
-
-        private void txtReadout_PreviewMouseLeftButtonUp(object sender, MouseButtonEventArgs e)
-        {
-            if (!touchDown)
-                return;
-
-            touchDown = false;
-            e.Handled = true;
-
-            var box = (NumericTextBox)sender;
-            box.ReleaseMouseCapture();
-            if (!IsFocusable || (DataContext as GrblViewModel)?.IsJobRunning != false)
-                return;
-
-            string axis = GrblInfo.AxisIndexToLetter((int)box.Tag);
-            NumberPad.Show(box, axis, box.Text, value =>
-            {
-                // Asked again: a job can be started (remote, web client) while the pad is open.
-                if ((DataContext as GrblViewModel)?.IsJobRunning == false)
-                    AxisPositionChanged(axis, value);
-            });
         }
 
         private void txtReadout_PreviewKeyDown(object sender, KeyEventArgs e)

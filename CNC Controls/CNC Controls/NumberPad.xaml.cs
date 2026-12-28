@@ -23,28 +23,66 @@ namespace CNC.Controls
         private readonly Action<double> commit;
         private string entry = string.Empty;
 
-        private NumberPad(string label, string current, Action<double> commit)
+        private NumberPad(string label, string current, bool allowNegative, Action<double> commit)
         {
             InitializeComponent();
 
             txtLabel.Text = label;
+            btnSign.IsEnabled = allowNegative;
             this.current = current;
             this.commit = commit;
             Update();
         }
 
         /// <summary>
-        /// Open the pad above <paramref name="target"/> (WPF moves it below when there is no room above).
-        /// <paramref name="current"/> is shown greyed until something is typed. <paramref name="commit"/> is
-        /// called only by Set; Cancel or a tap anywhere else just closes the pad.
+        /// Make a touch on <paramref name="box"/> open the pad. The box is never focused by the touch: focus would
+        /// raise the Windows keyboard, which covers the run strip. A real mouse still edits in place.
+        /// <paramref name="canOpen"/> is asked again at Set, since a job can start while the pad is open.
         /// </summary>
-        public static void Show(UIElement target, string label, string current, Action<double> commit)
+        public static void Attach(TextBox box, string label, bool allowNegative, Func<bool> canOpen, Action<double> commit)
+        {
+            bool touched = false;
+
+            box.PreviewTouchDown += (s, e) => touched = !box.IsKeyboardFocusWithin;
+
+            box.PreviewMouseLeftButtonDown += (s, e) =>
+            {
+                touched = e.StylusDevice != null && !box.IsKeyboardFocusWithin;
+                if (touched)
+                    e.Handled = true;
+            };
+
+            // The mouse-down above is not enough on its own: with a pad already open its popup holds the capture
+            // and takes the PREVIEW event, while the box still gets the MouseDown that follows and focuses itself.
+            box.PreviewGotKeyboardFocus += (s, e) =>
+            {
+                if (touched)
+                    e.Handled = true;
+            };
+
+            box.PreviewMouseLeftButtonUp += (s, e) =>
+            {
+                if (!touched)
+                    return;
+
+                touched = false;
+                e.Handled = true;
+                box.ReleaseMouseCapture();
+
+                if (canOpen())
+                    Show(box, label, box.Text, allowNegative, value => { if (canOpen()) commit(value); });
+            };
+        }
+
+        // Above the box; WPF moves it below when there is no room. The current value is shown greyed until
+        // something is typed. Only Set calls commit: Cancel, or a tap anywhere else, just closes the pad.
+        private static void Show(UIElement target, string label, string current, bool allowNegative, Action<double> commit)
         {
             Close();
 
             popup = new Popup
             {
-                Child = new NumberPad(label, current, commit),
+                Child = new NumberPad(label, current, allowNegative, commit),
                 PlacementTarget = target,
                 Placement = PlacementMode.Top,
                 AllowsTransparency = true,
