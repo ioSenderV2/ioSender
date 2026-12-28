@@ -161,7 +161,7 @@ at runtime; the <a href="#features-and-fixes">full changelog</a> follows below &
 
 <section id="features-and-fixes">
 <h1>Features &amp; Fixes</h1>
-<div class="sub">Fork <code>stevenrwood/ioSender</code> &nbsp;·&nbsp; base branch <code>master</code> &nbsp;·&nbsp; <strong>437 improvements in the <code>integration</code> build.</strong> The fork ships as one all-in-one build &mdash; every change below is already in the <code>integration</code> branch and consumed wholesale. &nbsp;·&nbsp; all LF-normalized (<code>.gitattributes</code> <code>* text=auto eol=lf</code>).</div>
+<div class="sub">Fork <code>stevenrwood/ioSender</code> &nbsp;·&nbsp; base branch <code>master</code> &nbsp;·&nbsp; <strong>438 improvements in the <code>integration</code> build.</strong> The fork ships as one all-in-one build &mdash; every change below is already in the <code>integration</code> branch and consumed wholesale. &nbsp;·&nbsp; all LF-normalized (<code>.gitattributes</code> <code>* text=auto eol=lf</code>).</div>
 
 <div class="feat">
 <div class="foot" style="margin:0 0 8px"><strong>Features at a glance</strong> &mdash; grouped by area. <span class="t-new">NEW</span> new capability, <span class="t-chg">CHG</span> changes existing behaviour, <span class="t-fix">FIX</span> bug fix. Numbers link to the detail below.</div>
@@ -223,6 +223,7 @@ at runtime; the <a href="#features-and-fixes">full changelog</a> follows below &
 <tr><td>Jogging into a soft limit announces itself - a console/status line naming the axis and boundary, plus the system ding - instead of motion silently stopping (covers the sender's own clamping and grblHAL's silent $40 jog clamping alike)</td><td class="tag"><span class="t-new">NEW</span></td><td class="prs"><a href="#pr434">434</a></td></tr>
 <tr><td>Xbox controller: a battery reading Low/Empty posts a warning (the mid-jog dropouts were the pack powering off), every connect/disconnect is logged with its XInput error code, and all XInput calls are serialized</td><td class="tag"><span class="t-new">NEW</span></td><td class="prs"><a href="#pr436">436</a></td></tr>
 <tr><td>On a narrow window (a tablet at 200% scaling) the bottom run strip scales itself down to fit, instead of the DRO covering the MDI and Status buttons and the State field</td><td class="tag"><span class="t-fix">FIX</span></td><td class="prs"><a href="#pr437">437</a></td></tr>
+<tr><td>Touch screens: tapping a DRO axis or the spindle speed opens a number pad instead of the Windows keyboard, a tap on State opens its Reset / Unlock / Home menu, and read-only boxes no longer raise the keyboard</td><td class="tag"><span class="t-new">NEW</span></td><td class="prs"><a href="#pr438">438</a></td></tr>
 </table>
 
 <h3>Machine setup &amp; settings</h3>
@@ -1112,7 +1113,8 @@ at runtime; the <a href="#features-and-fixes">full changelog</a> follows below &
 <tr><td class="n">435</td><td><a href="#pr435">User-initiated reset: no error pop-up for its own fallout</a></td><td class="sz"><span class="k">Files:</span> <span class="chg">5</span> <span class="del">0</span> <span class="add">0</span><br><span class="k">Lines:</span> <span class="add">+37</span> <span class="del">-1</span></td></tr>
 <tr><td class="n">436</td><td><a href="#pr436">Xbox controller: dropout diagnosis + battery warning</a></td><td class="sz"><span class="k">Files:</span> <span class="chg">3</span> <span class="del">0</span> <span class="add">0</span><br><span class="k">Lines:</span> <span class="add">+167</span> <span class="del">-14</span></td></tr>
 <tr><td class="n">437</td><td><a href="#pr437">Run strip fits a narrow screen: MDI, Status and State no longer covered</a></td><td class="sz"><span class="k">Files:</span> <span class="chg">1</span> <span class="del">0</span> <span class="add">+1</span><br><span class="k">Lines:</span> <span class="add">+82</span> <span class="del">-4</span></td></tr>
-<tr class="tot"><td class="n"></td><td>Totals (437 changes)</td><td class="sz"><span class="k">Files:</span> <span class="chg">3480</span> <span class="del">32</span> <span class="add">+319</span><br><span class="k">Lines:</span> <span class="add">+143097</span> <span class="del">-30668</span></td></tr>
+<tr><td class="n">438</td><td><a href="#pr438">Touch: number pad for the DROs and spindle, State menu on a tap</a></td><td class="sz"><span class="k">Files:</span> <span class="chg">17</span> <span class="del">0</span> <span class="add">+2</span><br><span class="k">Lines:</span> <span class="add">+268</span> <span class="del">-16</span></td></tr>
+<tr class="tot"><td class="n"></td><td>Totals (438 changes)</td><td class="sz"><span class="k">Files:</span> <span class="chg">3497</span> <span class="del">32</span> <span class="add">+321</span><br><span class="k">Lines:</span> <span class="add">+143365</span> <span class="del">-30684</span></td></tr>
 </table>
 </div>
 
@@ -7673,6 +7675,27 @@ G92.1</pre><ul><li><strong>It is a rapid, not <code>G92 X#&lt;x_org&gt; Y#&lt;y_
 <tr><td class="mono">ioSender XL/MainWindow.xaml</td><td class="num add">8</td><td class="num del">4</td></tr>
 </table>
 <div class="desc"><p>On a 2880&times;1920 tablet at 200% scaling the window is 1440 units wide, and the bottom run strip needs more than that. Its left column was squeezed to about 310 units when it needed about 434, so the DRO was drawn on top of the <strong>MDI</strong> and <strong>Status</strong> buttons and the <strong>State</strong> field &mdash; which also took away the right-click reset on State.</p><ul><li><strong>The strip now scales down as a whole</strong> when the window is too narrow for it, so nothing overlaps or drops off. On a window wide enough it is drawn at full size, as before.</li><li><strong>The classic run strip is unchanged</strong>; its message line already trims itself to fit.</li></ul><p class="foot">Checked on the tablet and at a simulated wide-screen width, with no controller connected. Not yet checked while a job is running.</p></div>
+</div>
+<!-- ===== #438 ===== -->
+<div class="pr">
+<h2 id="pr438"><span class="badge">#438</span>Touch: number pad for the DROs and spindle, State menu on a tap</h2>
+<table class="files">
+<tr><th>File</th><th style="text-align:right">+</th><th style="text-align:right">&minus;</th></tr>
+<tr><td class="mono">CNC Controls Lathe/ThreadingWizard.xaml</td><td class="num add">2</td><td class="num del">2</td></tr>
+<tr><td class="mono">CNC Controls/DROControl.xaml.cs</td><td class="num add">3</td><td class="num">0</td></tr>
+<tr><td class="mono">CNC Controls/NumberPad.xaml</td><td class="num add">43</td><td class="num">0</td></tr>
+<tr><td class="mono">CNC Controls/NumberPad.xaml.cs</td><td class="num add">147</td><td class="num">0</td></tr>
+<tr><td class="mono">CNC Controls/NumericField.xaml</td><td class="num add">3</td><td class="num">0</td></tr>
+<tr><td class="mono">CNC Controls/OverrideControl.xaml</td><td class="num add">1</td><td class="num del">1</td></tr>
+<tr><td class="mono">CNC Controls/RunStripPanel.xaml.cs</td><td class="num add">7</td><td class="num">0</td></tr>
+<tr><td class="mono">CNC Controls/StatusControl.xaml</td><td class="num add">10</td><td class="num del">10</td></tr>
+<tr><td class="mono">CNC Controls/StatusControl.xaml.cs</td><td class="num add">15</td><td class="num del">1</td></tr>
+<tr><td class="mono">CNC Controls/ToolView.xaml</td><td class="num add">1</td><td class="num del">1</td></tr>
+<tr><td class="mono">CNC Controls/TrinamicView.xaml</td><td class="num add">1</td><td class="num del">1</td></tr>
+<tr><td class="mono">ioSender XL/MainWindow.xaml.cs</td><td class="num add">21</td><td class="num">0</td></tr>
+<tr><td class="mono">Locale/*/csv (7 locales)</td><td class="num add">14</td><td class="num">0</td></tr>
+</table>
+<div class="desc"><p>On a tablet the Windows touch keyboard covers the whole run strip, so a value typed there could not be seen, and it also came up over boxes that cannot be edited.</p><ul><li><strong>Number pad.</strong> Touching X, Y or Z on either DRO, or the spindle speed on the run strip, opens a pad beside the box. Nothing is sent until <strong>Set</strong>; Cancel or a tap elsewhere closes it. The DRO pad does not open while a job is running. A mouse still edits in the box as before.</li><li><strong>The run strip DRO can be edited.</strong> Only the Job tab&rsquo;s DRO had ever been enabled for it; the strip&rsquo;s took the focus and stayed read-only.</li><li><strong>State opens its menu on a tap</strong> or left click as well as a right-click. The menu sits above the field, so a double tap cannot land on Reset. The tooltips on State and its menu are gone, because by touch they covered the menu; the console still gives the alarm text.</li><li><strong>Read-only number boxes</strong> (machine position, override percentages, tool number and others) no longer take the focus, so touching them does not raise the keyboard.</li><li><strong>Feed rate has no pad</strong>: it comes from the program and no command sets it directly.</li></ul><p class="foot">State and Set on the DRO pad were checked by hand on a tablet connected to a controller; the rest with simulated touch. Set on the spindle pad has not been tried yet.</p></div>
 </div>
 </section>
 
