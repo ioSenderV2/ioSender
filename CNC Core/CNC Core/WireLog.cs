@@ -53,16 +53,16 @@ namespace CNC.Core
         // every ~5 hours and keep only one previous file, so a long session would lose its own beginning -
         // and the beginning is where a fault's first occurrence lives. 64 MB holds a full day.
         private const long MaxBytes = 64 * 1024 * 1024;
-        private const int RetentionCount = 5;
+        private const int RetentionCount = 10;
 
         private static readonly BlockingCollection<string> _queue = new BlockingCollection<string>();
-        private static LogFile _log;
+        private static SessionLog _log;
         private static Thread _writer;
 
         /// <summary>True when tracing is on. Callers test this to skip building a line.</summary>
         public static bool Enabled { get; private set; }
 
-        /// <summary>Full path of the active log file, or empty when disabled.</summary>
+        /// <summary>Full path of the active log file, or empty when disabled or nothing has been written yet.</summary>
         public static string LogPath { get { return _log?.Path ?? string.Empty; } }
 
         /// <summary>
@@ -81,22 +81,14 @@ namespace CNC.Core
             if (!enabled)
                 return;
 
-            _log = LogFile.Open("wire", maxBytes: MaxBytes, retentionCount: RetentionCount,
-                                latestLinkName: "latest_wire.log");
-            if (_log == null)
-            {
-                Enabled = false;
-                return;
-            }
+            // Not opened here: the file is created by the first line written, so a launch that never connects,
+            // or only ever talks to a simulator, does not use up one of the machine's retained files.
+            _log = new SessionLog("wire", "latest_wire.log",
+                "wire log ('<' = received, '>' = sent; UNFILTERED on the RX side, see WireLog.cs for TX gaps)",
+                MaxBytes, RetentionCount);
 
             _writer = new Thread(WriterLoop) { IsBackground = true, Name = "WireLogWriter" };
             _writer.Start();
-
-            Enqueue(string.Format(CultureInfo.InvariantCulture,
-                "{0}\r\n===== ioSender wire log - run started {1} =====\r\n" +
-                "===== '<' = received, '>' = sent. UNFILTERED on the RX side; see WireLog.cs for TX gaps. =====",
-                new string('=', 72),
-                DateTime.Now.ToString("yyyy-MM-dd HH:mm:ss", CultureInfo.InvariantCulture)));
         }
 
         /// <summary>A reply came off the link. Called on the read thread - keep it cheap.</summary>
@@ -160,6 +152,13 @@ namespace CNC.Core
                 text.TrimEnd('\r', '\n')));
         }
 
+        /// <summary>Write to the simulator folder, or back to the machine's file - see <see cref="LogRouting"/>.</summary>
+        public static void Route(bool simulator)
+        {
+            if (Enabled)
+                Enqueue(simulator ? LogRouting.ToSimulator : LogRouting.ToMachine);
+        }
+
         // Enqueue only - the file write happens on the writer thread below, so neither the comms read
         // thread nor the UI thread ever waits on disk. Same shape as ConsoleLog, and the reason the volume
         // this produces is affordable at all.
@@ -171,7 +170,12 @@ namespace CNC.Core
         private static void WriterLoop()
         {
             foreach (var line in _queue.GetConsumingEnumerable())
-                _log.Write(line + "\r\n");
+            {
+                if (line == LogRouting.ToSimulator || line == LogRouting.ToMachine)
+                    _log.Route(line == LogRouting.ToSimulator);
+                else
+                    _log.Write(line + "\r\n");
+            }
         }
     }
 }

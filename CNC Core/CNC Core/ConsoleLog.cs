@@ -29,7 +29,7 @@ namespace CNC.Core
     public static class ConsoleLog
     {
         private static readonly BlockingCollection<string> _queue = new BlockingCollection<string>();
-        private static LogFile _log;
+        private static SessionLog _log;
         private static Thread _writer;
 
         // Best-effort retention: run-timestamped files never get overwritten (unlike the old single
@@ -43,17 +43,13 @@ namespace CNC.Core
         /// <summary>Start the background writer. Safe to call once at startup; never throws.</summary>
         public static void Init()
         {
-            _log = LogFile.Open("console", retentionCount: RetentionCount, latestLinkName: "latest_console.log");
-            if (_log == null)
+            var log = new SessionLog("console", "latest_console.log", "console log", retentionCount: RetentionCount);
+            if (!log.Open())
                 return;
+            _log = log;
 
             _writer = new Thread(WriterLoop) { IsBackground = true, Name = "ConsoleLogWriter" };
             _writer.Start();
-
-            Enqueue(string.Format(CultureInfo.InvariantCulture,
-                "{0}\r\n===== ioSender console log - run started {1} =====",
-                new string('=', 72),
-                DateTime.Now.ToString("yyyy-MM-dd HH:mm:ss", CultureInfo.InvariantCulture)));
         }
 
         /// <summary>Mirror one console line to the log. No-op if Init wasn't called or failed.</summary>
@@ -65,6 +61,13 @@ namespace CNC.Core
                 DateTime.Now.ToString("HH:mm:ss.fff", CultureInfo.InvariantCulture), line));
         }
 
+        /// <summary>Write to the simulator folder, or back to the machine's file - see <see cref="LogRouting"/>.</summary>
+        public static void Route(bool simulator)
+        {
+            if (_log != null)
+                Enqueue(simulator ? LogRouting.ToSimulator : LogRouting.ToMachine);
+        }
+
         private static void Enqueue(string line)
         {
             try { _queue.Add(line); } catch { /* completed/disposed - never on the happy path */ }
@@ -73,7 +76,12 @@ namespace CNC.Core
         private static void WriterLoop()
         {
             foreach (var line in _queue.GetConsumingEnumerable())
-                _log.Write(line + "\r\n");
+            {
+                if (line == LogRouting.ToSimulator || line == LogRouting.ToMachine)
+                    _log.Route(line == LogRouting.ToSimulator);
+                else
+                    _log.Write(line + "\r\n");
+            }
         }
     }
 }

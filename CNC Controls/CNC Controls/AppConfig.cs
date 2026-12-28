@@ -2739,6 +2739,9 @@ namespace CNC.Controls
             var syncContext = new System.Windows.Threading.DispatcherSynchronizationContext(
                 dispatcher, System.Windows.Threading.DispatcherPriority.Input);
 
+            // Before the stream exists, so the first byte is already in the right file.
+            LogRouting.Route(Base.StartSimulator || LogRouting.IsLocalTarget(Base.PortParams));
+
             EnsureSimulatorRunning();   // launch the bundled simulator first if the saved target is it
 #if USEWEBSOCKET
             if (Base.PortParams.ToLower().StartsWith("ws://"))

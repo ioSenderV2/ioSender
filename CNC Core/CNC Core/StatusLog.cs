@@ -33,7 +33,7 @@ namespace CNC.Core
     public static class StatusLog
     {
         private static readonly BlockingCollection<string> _queue = new BlockingCollection<string>();
-        private static LogFile _log;
+        private static SessionLog _log;
         private static Thread _writer;
 
         // Matches ConsoleLog's: run-timestamped files never overwrite each other, so without
@@ -46,17 +46,13 @@ namespace CNC.Core
         /// <summary>Start the background writer. Safe to call once at startup; never throws.</summary>
         public static void Init()
         {
-            _log = LogFile.Open("status", retentionCount: RetentionCount, latestLinkName: "latest_status.log");
-            if (_log == null)
+            var log = new SessionLog("status", "latest_status.log", "status log", retentionCount: RetentionCount);
+            if (!log.Open())
                 return;
+            _log = log;
 
             _writer = new Thread(WriterLoop) { IsBackground = true, Name = "StatusLogWriter" };
             _writer.Start();
-
-            Enqueue(string.Format(CultureInfo.InvariantCulture,
-                "{0}\r\n===== ioSender status log - run started {1} =====",
-                new string('=', 72),
-                DateTime.Now.ToString("yyyy-MM-dd HH:mm:ss", CultureInfo.InvariantCulture)));
         }
 
         /// <summary>
@@ -78,6 +74,13 @@ namespace CNC.Core
                 text));
         }
 
+        /// <summary>Write to the simulator folder, or back to the machine's file - see <see cref="LogRouting"/>.</summary>
+        public static void Route(bool simulator)
+        {
+            if (_log != null)
+                Enqueue(simulator ? LogRouting.ToSimulator : LogRouting.ToMachine);
+        }
+
         private static void Enqueue(string line)
         {
             try { _queue.Add(line); } catch { /* completed/disposed - never on the happy path */ }
@@ -86,7 +89,12 @@ namespace CNC.Core
         private static void WriterLoop()
         {
             foreach (var line in _queue.GetConsumingEnumerable())
-                _log.Write(line + "\r\n");
+            {
+                if (line == LogRouting.ToSimulator || line == LogRouting.ToMachine)
+                    _log.Route(line == LogRouting.ToSimulator);
+                else
+                    _log.Write(line + "\r\n");
+            }
         }
     }
 }

@@ -1,0 +1,22 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!--
+    Proves simulator sessions stay out of the machine's logs: drives the real log classes against a temporary
+    config folder and reads the files back. No controller, no simulator, no UI.
+
+    dotnet run (project tools/log-routing-probe)
+  -->
+
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net8.0</TargetFramework>
+    <Nullable>disable</Nullable>
+    <AssemblyName>logroutingprobe</AssemblyName>
+    <RootNamespace>LogRoutingProbe</RootNamespace>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\..\CNC Core\CNC Core\CNC.Core.net8.csproj" />
+  </ItemGroup>
+
+</Project>

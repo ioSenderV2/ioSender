@@ -29,7 +29,7 @@ namespace CNC.Core
     public static class DebugLog
     {
         private static readonly object _sync = new object();
-        private static LogFile _log;
+        private static SessionLog _log;
         private static System.Collections.Generic.HashSet<string> _categories; // null = all categories
 
         /// <summary>True when tracing is on. Callers may test this to skip building an expensive message.</summary>
@@ -92,13 +92,6 @@ namespace CNC.Core
                         _categories.Add(c.Trim());
                 }
 
-                _log = LogFile.Open("ioSender.debug", latestLinkName: "latest_debug.log");
-                if (_log == null)
-                {
-                    Enabled = false;
-                    return;
-                }
-
                 // The link gate lives in CNC.Common, which cannot reference this - hand it a sink. It only
                 // reports contention, i.e. the case that used to corrupt a reply silently.
                 WaitFor.Log = message => Write("link", message);
@@ -108,12 +101,22 @@ namespace CNC.Core
                 try { ver = System.Reflection.Assembly.GetEntryAssembly()?.GetName().Version?.ToString() ?? "?"; }
                 catch { }
 
-                WriteRaw(string.Format(CultureInfo.InvariantCulture,
-                    "{0}\r\n===== ioSender debug log - run started {1} (v{2}){3} =====\r\n",
-                    new string('=', 72),
-                    DateTime.Now.ToString("yyyy-MM-dd HH:mm:ss", CultureInfo.InvariantCulture),
-                    ver,
-                    _categories == null ? "" : "  categories=[" + string.Join(",", _categories) + "]"));
+                var log = new SessionLog("ioSender.debug", "latest_debug.log", string.Format("debug log (v{0}){1}", ver,
+                    _categories == null ? "" : " categories=[" + string.Join(",", _categories) + "]"));
+                if (log.Open())
+                    _log = log;
+                else
+                    Enabled = false;
+            }
+        }
+
+        /// <summary>Write to the simulator folder, or back to the machine's file - see <see cref="LogRouting"/>.</summary>
+        public static void Route(bool simulator)
+        {
+            lock (_sync)
+            {
+                if (Enabled)
+                    _log?.Route(simulator);
             }
         }
 

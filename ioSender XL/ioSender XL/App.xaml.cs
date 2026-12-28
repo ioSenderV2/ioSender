@@ -200,8 +200,6 @@ namespace GCode_Sender
             CNC.Core.ConsoleLog.Init();
             CNC.Core.StatusLog.Init();
             CNC.Core.WireLog.Init(wireLog);
-            if (CNC.Core.WireLog.Enabled)
-                CNC.Core.DebugLog.Write("app", "wire log: " + CNC.Core.WireLog.LogPath);
             // CNC.Core marshals to the UI thread and pumps messages through this instead of
             // Application.Current.Dispatcher. Installs both, at Normal dispatcher priority.
             CNC.Controls.UiPump.Register();

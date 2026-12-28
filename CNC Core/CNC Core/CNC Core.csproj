@@ -100,6 +100,7 @@
     <Compile Include="StreamCommsBase.cs" />
     <Compile Include="DemoMarker.cs" />
     <Compile Include="LogFile.cs" />
+    <Compile Include="SessionLog.cs" />
     <Compile Include="RotatingFileStore.cs" />
     <Compile Include="SecretStore.cs" />
     <Compile Include="EltimaStream.cs" />

@@ -39,11 +39,13 @@ namespace CNC.Core
         /// <param name="retentionCount">Max files for this baseName kept per day-of-week folder. 0 = don't prune.</param>
         /// <param name="latestLinkName">If set, this name is (hard-)linked - in the top-level logs folder, not the
         /// day subfolder - to the fresh file, so it always resolves to the current run's log.</param>
-        public static LogFile Open(string baseName, long maxBytes = 8 * 1024 * 1024, int retentionCount = 10, string latestLinkName = null)
+        /// <param name="logsRoot">Folder holding the day folders and latest links; null = the usual logs folder.</param>
+        public static LogFile Open(string baseName, long maxBytes = 8 * 1024 * 1024, int retentionCount = 10, string latestLinkName = null, string logsRoot = null)
         {
             try
             {
-                string logsRoot = Resources.ResolveLogsDirectory();
+                if (logsRoot == null)
+                    logsRoot = Resources.ResolveLogsDirectory();
                 string dayDir = RotatingFileStore.PrepareDayDirectory(logsRoot, baseName, retentionCount);
 
                 string path = System.IO.Path.Combine(dayDir, baseName + "_" + RotatingFileStore.Stamp() + ".log");
