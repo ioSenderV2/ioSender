@@ -161,7 +161,7 @@ at runtime; the <a href="#features-and-fixes">full changelog</a> follows below &
 
 <section id="features-and-fixes">
 <h1>Features &amp; Fixes</h1>
-<div class="sub">Fork <code>stevenrwood/ioSender</code> &nbsp;·&nbsp; base branch <code>master</code> &nbsp;·&nbsp; <strong>436 improvements in the <code>integration</code> build.</strong> The fork ships as one all-in-one build &mdash; every change below is already in the <code>integration</code> branch and consumed wholesale. &nbsp;·&nbsp; all LF-normalized (<code>.gitattributes</code> <code>* text=auto eol=lf</code>).</div>
+<div class="sub">Fork <code>stevenrwood/ioSender</code> &nbsp;·&nbsp; base branch <code>master</code> &nbsp;·&nbsp; <strong>437 improvements in the <code>integration</code> build.</strong> The fork ships as one all-in-one build &mdash; every change below is already in the <code>integration</code> branch and consumed wholesale. &nbsp;·&nbsp; all LF-normalized (<code>.gitattributes</code> <code>* text=auto eol=lf</code>).</div>
 
 <div class="feat">
 <div class="foot" style="margin:0 0 8px"><strong>Features at a glance</strong> &mdash; grouped by area. <span class="t-new">NEW</span> new capability, <span class="t-chg">CHG</span> changes existing behaviour, <span class="t-fix">FIX</span> bug fix. Numbers link to the detail below.</div>
@@ -222,6 +222,7 @@ at runtime; the <a href="#features-and-fixes">full changelog</a> follows below &
 <tr><td>Signals can be put left or right of the 3D view again, a set lamp is an outlined box rather than a filled disc, and the T lamp stops meaning two different things.</td><td class="tag"><span class="t-chg">CHG</span></td><td class="prs"><a href="#pr417">417</a></td></tr>
 <tr><td>Jogging into a soft limit announces itself - a console/status line naming the axis and boundary, plus the system ding - instead of motion silently stopping (covers the sender's own clamping and grblHAL's silent $40 jog clamping alike)</td><td class="tag"><span class="t-new">NEW</span></td><td class="prs"><a href="#pr434">434</a></td></tr>
 <tr><td>Xbox controller: a battery reading Low/Empty posts a warning (the mid-jog dropouts were the pack powering off), every connect/disconnect is logged with its XInput error code, and all XInput calls are serialized</td><td class="tag"><span class="t-new">NEW</span></td><td class="prs"><a href="#pr436">436</a></td></tr>
+<tr><td>On a narrow window (a tablet at 200% scaling) the bottom run strip scales itself down to fit, instead of the DRO covering the MDI and Status buttons and the State field</td><td class="tag"><span class="t-fix">FIX</span></td><td class="prs"><a href="#pr437">437</a></td></tr>
 </table>
 
 <h3>Machine setup &amp; settings</h3>
@@ -1110,7 +1111,8 @@ at runtime; the <a href="#features-and-fixes">full changelog</a> follows below &
 <tr><td class="n">434</td><td><a href="#pr434">Jog soft-limit feedback: console line, status message, ding</a></td><td class="sz"><span class="k">Files:</span> <span class="chg">3</span> <span class="del">0</span> <span class="add">+1</span><br><span class="k">Lines:</span> <span class="add">+280</span> <span class="del">-4</span></td></tr>
 <tr><td class="n">435</td><td><a href="#pr435">User-initiated reset: no error pop-up for its own fallout</a></td><td class="sz"><span class="k">Files:</span> <span class="chg">5</span> <span class="del">0</span> <span class="add">0</span><br><span class="k">Lines:</span> <span class="add">+37</span> <span class="del">-1</span></td></tr>
 <tr><td class="n">436</td><td><a href="#pr436">Xbox controller: dropout diagnosis + battery warning</a></td><td class="sz"><span class="k">Files:</span> <span class="chg">3</span> <span class="del">0</span> <span class="add">0</span><br><span class="k">Lines:</span> <span class="add">+167</span> <span class="del">-14</span></td></tr>
-<tr class="tot"><td class="n"></td><td>Totals (436 changes)</td><td class="sz"><span class="k">Files:</span> <span class="chg">3479</span> <span class="del">32</span> <span class="add">+318</span><br><span class="k">Lines:</span> <span class="add">+143015</span> <span class="del">-30664</span></td></tr>
+<tr><td class="n">437</td><td><a href="#pr437">Run strip fits a narrow screen: MDI, Status and State no longer covered</a></td><td class="sz"><span class="k">Files:</span> <span class="chg">1</span> <span class="del">0</span> <span class="add">+1</span><br><span class="k">Lines:</span> <span class="add">+82</span> <span class="del">-4</span></td></tr>
+<tr class="tot"><td class="n"></td><td>Totals (437 changes)</td><td class="sz"><span class="k">Files:</span> <span class="chg">3480</span> <span class="del">32</span> <span class="add">+319</span><br><span class="k">Lines:</span> <span class="add">+143097</span> <span class="del">-30668</span></td></tr>
 </table>
 </div>
 
@@ -7661,6 +7663,16 @@ G92.1</pre><ul><li><strong>It is a rapid, not <code>G92 X#&lt;x_org&gt; Y#&lt;y_
 <tr><td class="mono">CNC Controls/ControllerService.cs</td><td class="num add">8</td><td class="num del">1</td></tr>
 </table>
 <div class="desc"><p>Analog jogging with the Bluetooth Xbox controller kept ending the same way: the axis moves, then the controller is suddenly &ldquo;disconnected&rdquo;. The wire log exonerated the machine link completely &mdash; clean jog segments, one jog-cancel, then silence &mdash; so the question was <em>why</em> XInput stopped answering, and nothing was recording that.</p><ul><li><strong>Instrumented first, fixed second.</strong> <code>GetState</code> now exposes the raw XInput result code; every controller connect/disconnect and every stop of a live analog jog is logged with its reason. The very next repro named the cause: <strong>error 0x48F, device not connected</strong> &mdash; the controller powering itself off mid-use, the classic Bluetooth low-battery signature.</li><li><strong>All XInput calls serialized</strong> behind one lock &mdash; the UI poll (60&nbsp;Hz) and the analog-jog background thread (15&nbsp;Hz) were calling <code>XInputGetState</code> concurrently with no documented thread-safety guarantee. That was the one app-side candidate; closed by construction (and the repro above proved it wasn't the cause).</li><li><strong>Battery warning, no Bluetooth API needed.</strong> <code>XInputGetBatteryInformation</code> reports the pack as Empty/Low/Medium/Full. Checked at connect and every 60s; an actual battery (alkaline/NiMH) reading Low or Empty posts a status-line + console message once per level per connection &mdash; <em>Controller battery is LOW - it may power off under load</em>. Wired, Unknown, or unavailable (the 9_1_0 fallback DLL has no battery call) stays silent: an unknown level is never rendered as a reading. Coarse and famously optimistic, so it's a heads-up, not a guarantee.</li></ul><p class="foot">Dropout diagnosis verified on hardware (the 0x48F line was captured on the first repro after instrumenting); the battery warning itself builds and launches, awaiting a connect with the suspect pack.</p></div>
+</div>
+<!-- ===== #437 ===== -->
+<div class="pr">
+<h2 id="pr437"><span class="badge">#437</span>Run strip fits a narrow screen: MDI, Status and State no longer covered</h2>
+<table class="files">
+<tr><th>File</th><th style="text-align:right">+</th><th style="text-align:right">&minus;</th></tr>
+<tr><td class="mono">CNC Controls/ShrinkToFitWidth.cs</td><td class="num add">74</td><td class="num">0</td></tr>
+<tr><td class="mono">ioSender XL/MainWindow.xaml</td><td class="num add">8</td><td class="num del">4</td></tr>
+</table>
+<div class="desc"><p>On a 2880&times;1920 tablet at 200% scaling the window is 1440 units wide, and the bottom run strip needs more than that. Its left column was squeezed to about 310 units when it needed about 434, so the DRO was drawn on top of the <strong>MDI</strong> and <strong>Status</strong> buttons and the <strong>State</strong> field &mdash; which also took away the right-click reset on State.</p><ul><li><strong>The strip now scales down as a whole</strong> when the window is too narrow for it, so nothing overlaps or drops off. On a window wide enough it is drawn at full size, as before.</li><li><strong>The classic run strip is unchanged</strong>; its message line already trims itself to fit.</li></ul><p class="foot">Checked on the tablet and at a simulated wide-screen width, with no controller connected. Not yet checked while a job is running.</p></div>
 </div>
 </section>
 
