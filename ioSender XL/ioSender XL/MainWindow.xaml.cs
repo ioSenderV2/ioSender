@@ -236,6 +236,11 @@ namespace GCode_Sender
             // to see whether "tiny UI" is a DPI/scale problem vs a display-resolution problem.
             Loaded += LogDpiDiagnostics;
 
+            // The strip's DRO is typed into like the Job tab's. Enabled once startup is idle, so the window's own
+            // initial focus cannot open an axis for editing.
+            Loaded += (s, e) => Dispatcher.BeginInvoke(new System.Action(() => stripDro.EnableFocus()), DispatcherPriority.ApplicationIdle);
+            stripDro.DROEnabledChanged += StripDro_DROEnabledChanged;
+
             // Silent startup update check - appends "(update available)" to the title bar (via
             // BaseWindowTitle, the canonical source other code derives Title from on file load/close)
             // rather than popping a dialog. Fire-and-forget: never blocks startup, and GetNewerVersionSilently
@@ -411,6 +416,22 @@ namespace GCode_Sender
 
         // ---- bottom-bar overlays: program view (toggle) and/or console log (on command-box focus) ----
         private bool _programOverlay = false, _consoleOverlay = false;
+
+        // Enter leaves the focus in the axis box, and position updates stay suspended until the box loses it - so
+        // hand the focus back. Deferred, and only from a box that is no longer editable: tapping from one axis to
+        // the next also ends an edit, and must not have the focus taken off the axis just tapped.
+        private void StripDro_DROEnabledChanged(bool enabled)
+        {
+            if (enabled)
+                return;
+
+            Dispatcher.BeginInvoke(DispatcherPriority.Input, new System.Action(() =>
+            {
+                if (Keyboard.FocusedElement is NumericTextBox box && box.IsReadOnly && stripDro.IsAncestorOf(box)
+                     && (UIViewModel.CurrentView as UIElement)?.Focus() != true)
+                    Focus();
+            }));
+        }
 
         private void WireBarOverlays()
         {

@@ -167,7 +167,7 @@
                         <StackPanel Margin="0,2,0,0">
                             <Label x:Name="lblDiameter" Content="{Binding Path=Thread.Side, Converter={StaticResource SideToStringConverter}}"/>
                             <StackPanel Orientation="Horizontal">
-                                <Controls:NumericTextBox x:Name="txtOutsideDia" Format="{Binding Path=Format, Mode=OneWay}" Margin="10,0,0,0" MinWidth="70" TextWrapping="NoWrap" VerticalAlignment="Center" IsReadOnly="True">
+                                <Controls:NumericTextBox x:Name="txtOutsideDia" Format="{Binding Path=Format, Mode=OneWay}" Margin="10,0,0,0" MinWidth="70" TextWrapping="NoWrap" VerticalAlignment="Center" IsReadOnly="True" Focusable="False">
                                     <Controls:NumericTextBox.Value>
                                         <MultiBinding Mode="OneWay" Converter="{StaticResource MeasureConverter}">
                                             <Binding Path="Thread.Diameter"/>
@@ -186,7 +186,7 @@
                             </StackPanel>
                             <Label x:Name="lblPitch" Content="Pitch diameter:" Margin="0,2,0,0"/>
                             <StackPanel Orientation="Horizontal">
-                                <Controls:NumericTextBox x:Name="txtPitchDia" Format="{Binding Path=Format, Mode=OneWay}" Margin="10,0,0,0" MinWidth="70" VerticalAlignment="Center" IsReadOnly="True">
+                                <Controls:NumericTextBox x:Name="txtPitchDia" Format="{Binding Path=Format, Mode=OneWay}" Margin="10,0,0,0" MinWidth="70" VerticalAlignment="Center" IsReadOnly="True" Focusable="False">
                                     <Controls:NumericTextBox.Value>
                                         <MultiBinding Mode="OneWay" Converter="{StaticResource MeasureConverter}">
                                             <Binding Path="Thread.PitchDiameter"/>

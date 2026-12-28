@@ -365,6 +365,9 @@
       <Generator>MSBuild:Compile</Generator>
     </Page>
     <Compile Include="ShrinkToFitWidth.cs" />
+    <Compile Include="NumberPad.xaml.cs">
+      <DependentUpon>NumberPad.xaml</DependentUpon>
+    </Compile>
     <Compile Include="RunStripPanel.xaml.cs">
       <DependentUpon>RunStripPanel.xaml</DependentUpon>
     </Compile>
@@ -645,6 +648,10 @@
       <Generator>MSBuild:Compile</Generator>
     </Page>
     <Page Include="SecretPromptDialog.xaml">
+      <SubType>Designer</SubType>
+      <Generator>MSBuild:Compile</Generator>
+    </Page>
+    <Page Include="NumberPad.xaml">
       <SubType>Designer</SubType>
       <Generator>MSBuild:Compile</Generator>
     </Page>

@@ -188,7 +188,21 @@ namespace CNC.Controls
             }
         }
 
-        // Right-click the State field -> adaptive recovery. Each item is a goal that runs only the steps the
+        // Swallowed so the TextBox does not start a text selection and hold the mouse capture.
+        void txtState_PreviewMouseLeftButtonDown(object sender, System.Windows.Input.MouseButtonEventArgs e)
+        {
+            e.Handled = true;
+        }
+
+        void txtState_PreviewMouseLeftButtonUp(object sender, System.Windows.Input.MouseButtonEventArgs e)
+        {
+            e.Handled = true;
+            txtState.ContextMenu.PlacementTarget = txtState;
+            txtState.ContextMenu.Placement = System.Windows.Controls.Primitives.PlacementMode.Top;  // ContextMenuService.Placement only covers right-click
+            txtState.ContextMenu.IsOpen = true;
+        }
+
+        // Tap, click or right-click the State field -> adaptive recovery. Each item is a goal that runs only the steps the
         // current alarm needs. "Reset and Unlock" lights up in Alarm; Reset/Home are valid when connected.
         void stateMenu_Opened(object sender, RoutedEventArgs e)
         {

@@ -9,6 +9,7 @@
              x:Name="numericField">
     <UserControl.Resources>
         <BooleanToVisibilityConverter x:Key="BoolToVisibilityConverter"/>
+        <local:LogicalNotConverter x:Key="NotConverter"/>
     </UserControl.Resources>
     <Grid x:Name="grid">
         <Grid.ColumnDefinitions>
@@ -77,8 +78,10 @@
                 </Style>
             </Border.Style>
             <StackPanel Orientation="Horizontal" Margin="8,3">
+                <!-- Focusable follows IsReadOnly: a read-only box that takes focus still raises the touch keyboard. -->
                 <local:NumericTextBox x:Name="data" HorizontalAlignment="Left" TextWrapping="NoWrap" VerticalAlignment="Center" UndoLimit="9" MinWidth="52"
                     IsReadOnly="{Binding Path=IsReadOnly, RelativeSource={RelativeSource AncestorType=UserControl}}"
+                    Focusable="{Binding Path=IsReadOnly, RelativeSource={RelativeSource AncestorType=UserControl}, Converter={StaticResource NotConverter}}"
                     Value="{Binding Path=Value, RelativeSource={RelativeSource AncestorType=UserControl}, Mode=TwoWay}"
                     Format="{Binding Path=Format, RelativeSource={RelativeSource AncestorType=UserControl}, Mode=OneWay}"
                     Unit="{Binding Path=EffectiveUnit, RelativeSource={RelativeSource AncestorType=UserControl}, Mode=OneWay}"

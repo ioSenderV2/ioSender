@@ -41,7 +41,7 @@
                     <StackPanel>
                         <StackPanel Orientation="Horizontal" Margin="0,5">
                             <Slider Value="{Binding SGValue, RelativeSource={RelativeSource AncestorType={x:Type UserControl}}}" MinWidth="169" Minimum="{Binding Path=SGValueMin, RelativeSource={RelativeSource AncestorType=UserControl}}" Maximum="{Binding Path=SGValueMax, RelativeSource={RelativeSource AncestorType=UserControl}}" TickPlacement="BottomRight" IsSnapToTickEnabled="False" LostMouseCapture="Slider_LostMouseCapture"/>
-                            <TextBox Text="{Binding Path=SGValue, RelativeSource={RelativeSource AncestorType=UserControl}, StringFormat='##0'}" HorizontalContentAlignment="Right" IsReadOnly="True" MinWidth="30" Margin="5,0,0,0" />
+                            <TextBox Text="{Binding Path=SGValue, RelativeSource={RelativeSource AncestorType=UserControl}, StringFormat='##0'}" HorizontalContentAlignment="Right" IsReadOnly="True" Focusable="False" MinWidth="30" Margin="5,0,0,0" />
                             <Button x:Uid="lbl_configure" Content="Configure" MinWidth="60" VerticalAlignment="Center" Margin="5,0" Padding="6,0" Click="btnConfigureSGVal_Click" ToolTip="Store the slider's stallGuard threshold to the selected axis' driver."/>
                             <CheckBox x:Uid="lbl_stallGuardEnable" IsChecked="{Binding Path=SFiltEnabled, RelativeSource={RelativeSource AncestorType=UserControl}, Mode=TwoWay}" Content="Enable filter (SFILT)" HorizontalAlignment="Left" Margin="10,0,0,0" VerticalAlignment="Center" ToolTip="Filter the SG_RESULT reading for a steadier load signal at the cost of slower response."/>
                         </StackPanel>
