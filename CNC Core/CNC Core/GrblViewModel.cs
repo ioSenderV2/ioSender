@@ -637,6 +637,9 @@ namespace CNC.Core
         /// are distinguishable from one.
         /// </remarks>
         public int JobFinishedSeq { get { return _jobFinishedSeq; } }
+
+        /// <summary>For a job that finished with the machine already idle: StreamingState goes straight to Idle.</summary>
+        internal void CountJobFinished() { _jobFinishedSeq++; }
         public string WorkCoordinateSystem { get { return State.WorkCoordinateSystem; } private set { State.WorkCoordinateSystem = value; OnPropertyChanged(); } }
         // The machine's own state, owned separately from this view model's display concerns - step 5 of
         // the client/server split. These properties forward to it and return the SAME instances they always

@@ -444,6 +444,12 @@ namespace CNC.Core
         private StreamPump pump;
         private volatile bool pumpActive = false;
 
+        // True from the moment Run enters Send until the pump has taken over. Run waits 250 ms in between with
+        // the event queue running, and the ok to one of its own checks ($#) can be delivered in that gap. The
+        // streaming handler is already counting by then, so that one ok made ResponseReceived stream the
+        // program itself: a short one went out whole, and then the pump sent it again from the top.
+        private bool pumpStarting = false;
+
         private StreamingHandlerFn[] streamingHandlers = new StreamingHandlerFn[(int)StreamingHandler.Max];
         private StreamingHandlerFn streamingHandler;
 
@@ -1303,6 +1309,7 @@ namespace CNC.Core
                         model.GrblState.State == GrblStates.Check ? "  [CHECK MODE - nothing moves]"
                                                                   : dryRunActive ? "  [DRY RUN - not cutting]" : string.Empty));
 
+                    pumpStarting = true;
                     streamingHandler.Call(StreamingState.Send, false);
                     if ((job.IsChecking = model.GrblState.State == GrblStates.Check))
                         model.Message = Localize("Checking");
@@ -1323,6 +1330,12 @@ namespace CNC.Core
                        250);
                     });
 
+                    if (!pumpStarting)
+                    {
+                        DebugLog.Write("run", "JobRunner.Run: stopped before the first line - nothing sent");
+                        return;
+                    }
+
                     // The send/ack flow control always runs on the dedicated background thread (StreamPump) so
                     // UI load can never stall motion - including Check mode ($C), which used to fall back to
                     // the legacy UI-thread streamer because it reports EVERY line's error and keeps going,
@@ -1337,6 +1350,7 @@ namespace CNC.Core
                         // compete with the streaming itself or with operator input.
                         pump = new StreamPump(model, ControlMarshal, DisplayMarshal);
                     pumpActive = true;
+                    pumpStarting = false;
                     pump.Start(Source, job.CurrBlock, job.PgmEndLine, serialSize, useBuffering,
                                SendComments, StartSimulator,
                                OnPumpJobFinished, OnPumpError,
@@ -1753,6 +1767,7 @@ namespace CNC.Core
         // Stop the background pump (Stop/Reset/Alarm/connection-lost). Idempotent.
         private void AbortPump()
         {
+            pumpStarting = false;   // Run looks at this after its wait: stopped before it began means do not begin
             if (pumpActive)
             {
                 pumpActive = false;
@@ -2049,7 +2064,14 @@ namespace CNC.Core
 
                     case StreamingState.JobFinished:
                         if (grblState.State == GrblStates.Idle || grblState.State == GrblStates.Check)
+                        {
+                            // The machine reported Idle before the last line was acknowledged, so there is no
+                            // motion left to wait for and JobFinished itself is never published. Count it, or
+                            // whoever waits for this run is told that a program which completed did not.
                             newState = StreamingState.Idle;
+                            model.CountJobFinished();
+                            DebugLog.Write("run", "JobFinished with the machine already " + grblState.State + " - counted, going straight to Idle");
+                        }
                         job.Complete = job.Transferred = true;
                         job.ACKPending = job.CurrBlock = 0;
                         job.CurrentRow = job.NextRow = null;
@@ -2468,7 +2490,7 @@ namespace CNC.Core
             // below this point are consequently unreachable for the checking case (kept rather than
             // pruned: they're still live for job.IsSDFile, which shares the same conditionals, and this
             // is real-time streaming code where a conservative diff beats a clever one).
-            if (pumpActive)
+            if (pumpActive || pumpStarting)
             {
             }
             else if (streamingHandler.Count)
