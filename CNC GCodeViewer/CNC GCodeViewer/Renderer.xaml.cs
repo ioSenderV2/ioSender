@@ -525,6 +525,12 @@ namespace CNC.Controls.Viewer
             if (hit == null)
                 return false;
 
+            if (model.IsLinkDown)
+            {
+                model.Message = "Click to jog: the connection to the controller is lost.";
+                return false;
+            }
+
             // Prerequisites: homed (so machine coordinates are valid), idle, and max travel ($130-$132)
             // configured so the absolute (G53) jog has soft-limit extents to clamp against.
             if (model.HomedState != HomedState.Homed)

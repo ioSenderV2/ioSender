@@ -296,6 +296,15 @@ namespace CNC.Core
             bool ok;
             string ucmd = command.ToUpper();
 
+            // Single characters are realtime bytes - written directly, never queued.
+            if (command.Length > 1 && IsLinkDown)
+            {
+                Message = string.Format("Connection lost - not sent: {0}", command);
+                if (DebugLog.Enabled)
+                    DebugLog.Write("jobrunner", string.Format("ApplyCommand REFUSED \"{0}\" - link is down", command));
+                return false;
+            }
+
             if ((ok = !(GrblState.State == GrblStates.Tool && !(ucmd.StartsWith("$J=") || ucmd == "$TPW" || ucmd.Contains("G10L20")))))
             {
                 // A jog that has been SENT but not yet answered locks g-code out the instant it starts,
@@ -425,6 +434,17 @@ namespace CNC.Core
             get { return _isConnectionLost; }
             private set { if (_isConnectionLost != value) { _isConnectionLost = value; OnPropertyChanged(); } }
         }
+
+        /// <summary>
+        /// The link has dropped and has not come back. Anything sent now must be REFUSED, never held: the
+        /// first command goes into the dead link, the next waits behind it, and on reconnect the first "ok"
+        /// to anything at all sends the second one alone. For the go-to buttons' retract-then-travel pair
+        /// that is an XY traverse with Z never lifted (reproduced by tools/linkdown-probe).
+        ///
+        /// Read from the transport rather than from IsConnectionLost: that flag is only cleared by a
+        /// reconnect, so connecting to a different target instead would leave every command refused.
+        /// </summary>
+        public bool IsLinkDown { get { return Comms.com != null && Comms.com.IsReconnecting; } }
 
         private string _connectionTarget = null;
         public string ConnectionTarget

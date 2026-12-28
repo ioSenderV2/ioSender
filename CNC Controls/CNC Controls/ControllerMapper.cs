@@ -274,7 +274,7 @@ namespace CNC.Controls
 
         private bool IsConnected
         {
-            get { return Comms.com != null && grbl.GrblState.State != GrblStates.Unknown; }
+            get { return Comms.com != null && !grbl.IsLinkDown && grbl.GrblState.State != GrblStates.Unknown; }
         }
 
         private bool CanJog

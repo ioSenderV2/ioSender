@@ -125,6 +125,12 @@ namespace CNC.Core
             if (jog == null || jog.Mode == JogMode.None || !jog.IsMoving)
                 return false;
 
+            if (grbl.IsLinkDown)
+            {
+                grbl.Message = "Connection lost - jog not sent.";
+                return false;
+            }
+
             SetJogMode(jog.Mode);
 
             var command = BuildCommand(jog);
@@ -258,6 +264,9 @@ namespace CNC.Core
             // repro's trace shows which path was actually used, not just that "a jog" was attempted.
             if (DebugLog.Enabled)
                 DebugLog.Write("jog", string.Format("JogController.Send \"{0}\" cancelFirst={1} IsJogging={2}", command, cancelFirst, IsJogging));
+
+            if (grbl.IsLinkDown)
+                return;
 
             if (IsJogging)
             {

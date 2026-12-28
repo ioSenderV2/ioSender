@@ -1,0 +1,23 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!--
+    What happens to a move asked for while the link is down. Drives the real TelnetStream, GrblViewModel
+    and MdiDispatcher against a loopback "controller" that records every line it receives, drops the
+    connection, and accepts the reconnect. No controller, no simulator, no UI.
+
+    dotnet run (project tools/linkdown-probe)
+  -->
+
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net8.0</TargetFramework>
+    <Nullable>disable</Nullable>
+    <AssemblyName>linkdownprobe</AssemblyName>
+    <RootNamespace>LinkdownProbe</RootNamespace>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\..\CNC Core\CNC Core\CNC.Core.net8.csproj" />
+  </ItemGroup>
+
+</Project>

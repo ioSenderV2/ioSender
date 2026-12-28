@@ -526,6 +526,13 @@ namespace CNC.Controls
             }
             else
             {
+                // Ahead of the gate and the accumulator, both of which a refused jog must leave alone.
+                if (model != null && model.IsLinkDown)
+                {
+                    model.Message = "Connection lost - jog not sent.";
+                    return;
+                }
+
                 // Claimed BEFORE the soft-limit accumulator below runs, not at the send site: `position` is a
                 // running total that += each jog's distance, so bailing out after mutating it would leave the
                 // next accepted jog aiming at a target that includes a move which never happened. Any early
@@ -732,6 +739,11 @@ namespace CNC.Controls
 
             if (model == null)
                 return;
+
+            if (model.IsLinkDown) {
+                model.SetErrorMessage("Go to centre: the connection to the controller is lost.");
+                return;
+            }
 
             if (model.HomedState != HomedState.Homed) {
                 model.SetErrorMessage("Go to centre: home the machine first.");
@@ -940,6 +952,11 @@ namespace CNC.Controls
             if (model == null)
                 return;
 
+            if (model.IsLinkDown) {
+                model.SetErrorMessage("Go to " + what + ": the connection to the controller is lost.");
+                return;
+            }
+
             if (model.HomedState != HomedState.Homed) {
                 model.SetErrorMessage("Go to " + what + ": home the machine first.");
                 return;
@@ -990,6 +1007,11 @@ namespace CNC.Controls
 
             if (model == null)
                 return;
+
+            if (model.IsLinkDown) {
+                model.SetErrorMessage("Go to corner: the connection to the controller is lost.");
+                return;
+            }
 
             if (model.HomedState != HomedState.Homed) {
                 model.SetErrorMessage("Go to corner: home the machine first.");

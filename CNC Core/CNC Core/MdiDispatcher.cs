@@ -62,6 +62,15 @@ namespace CNC.Core
             if (Comms.com == null)
                 return;             // no link to write to (mid teardown/reconnect); nothing to queue for
 
+            // Link lost: refuse, never queue. The queue would outlive the outage and be released by the
+            // first ack after the reconnect - see GrblViewModel.IsLinkDown.
+            if (Comms.com.IsReconnecting)
+            {
+                if (DebugLog.Enabled)
+                    DebugLog.Write("jobrunner", string.Format("MDI REFUSED \"{0}\" - link is down", command));
+                return;
+            }
+
             lock (sync)
             {
                 queue.Enqueue(command);

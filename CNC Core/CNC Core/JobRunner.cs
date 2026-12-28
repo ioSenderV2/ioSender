@@ -968,6 +968,16 @@ namespace CNC.Core
             DebugLog.Write("run", string.Format("JobRunner.Run: fromBlock={0} honorActive={1} macroRun={2} unattended={3} state={4} loaded='{5}'",
                 fromBlock, honorActiveProgram, macroRun, unattendedRun, grblState.State, model.FileName));
 
+            // Link lost: the start of the program would go into the dead link and the rest would follow
+            // from wherever the first ack after the reconnect left it. Ahead of the peek resume, which
+            // moves the machine too.
+            if (model.IsLinkDown)
+            {
+                DebugLog.Write("run", "JobRunner.Run: STOPPED - link is down");
+                model.SetErrorMessage("Cannot run: the connection to the controller is lost.");
+                return;
+            }
+
             // 🔴 FIRST, before anything else can look at the machine state. A parked peek leaves the
             // controller IDLE with a program still loaded, which every branch below reads as "start the
             // loaded job" - from block 0, with the tool sitting at G30. Cycle Start while parked means

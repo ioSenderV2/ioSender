@@ -886,6 +886,14 @@ namespace CNC.Controls
                 return false;
             }
 
+            if (model.IsLinkDown)
+            {
+                DebugLog.Write("run", "Run: REFUSED - link is down");
+                UserPrompt.Show(string.Format("Cannot run macro \"{0}\": the connection to the controller is lost.", name),
+                    "ioSender", PromptButtons.OK, PromptIcon.Warning);
+                return false;
+            }
+
             // Busy guard: a macro run means "load this as the job and press Cycle Start" - doing that
             // while a job is streaming would collide with it, and doing it while held/jogging/tool-
             // changing would make the programmatic Cycle Start a RESUME of that state instead of a

@@ -440,8 +440,13 @@ static class Probe
             int before = fake.WriteLineCount;
             Check(chan.Mdi("G92.1").Result.Success, "an MDI line is accepted when idle");
             bool mdiOut = false;
-            for (int i = before; i < fake.WriteLineCount; i++)
-                mdiOut |= fake.WriteAt(i) == "G92.1";
+            t0 = Environment.TickCount;             // written on the dispatcher's own thread, not by Mdi()
+            while (!mdiOut && Environment.TickCount - t0 < 2000)
+            {
+                for (int i = before; i < fake.WriteLineCount; i++)
+                    mdiOut |= fake.WriteAt(i) == "G92.1";
+                System.Threading.Thread.Sleep(1);
+            }
             Check(mdiOut, "the MDI line reached the wire");
             rcModel.DataReceived("ok");
             Check(!chan.Mdi("").Result.Success, "an empty MDI line is refused");
