@@ -404,6 +404,10 @@
                                     ToolTip="Runs the next step that has not been done yet. Safe to press again after an abort."/>
                             <TextBlock x:Name="txtGuidedStatus" VerticalAlignment="Center" Margin="14,0,0,0" TextWrapping="Wrap" MaxWidth="620"/>
                         </StackPanel>
+                        <!-- Only for a toolsetter: a plate is solid, so it always gets the slow search. -->
+                        <local:NumericField x:Uid="fld_tloApproach" x:Name="fldTloApproach" Label="Slow down above the tool setter:" Unit="mm" Format="##0.0" ColonAt="190"
+                                               HorizontalAlignment="Left" Margin="10,10,0,0"
+                                               ToolTip="When a tool is measured, the machine moves down quickly until it is this far above the point where the reference tool touched, then searches slowly. Make it larger than the amount your longest tool sticks out beyond the reference tool. A tool that touches sooner still stops. Enter 0 to go down slowly all the way."/>
                         <TextBlock x:Name="txtGuidedSummary" Margin="10,10,0,0" FontFamily="Consolas" FontSize="12" TextWrapping="Wrap" Foreground="#FF5A5A5A"/>
                         <!-- ===== Which probe measures tool length =====
                              Asked second, because it is a choice AMONG the definitions above. All eligible
@@ -534,8 +538,9 @@
                          it's just a fresh probe, not a one-time-ever setup step. -->
                     <Border Grid.Row="3" Grid.ColumnSpan="2" BorderBrush="#D0D7DE" BorderThickness="0,1,0,0" Margin="0,10,0,0" Padding="0,10,0,0">
                         <StackPanel>
+                            <TextBlock x:Name="txtTloRefValue" TextWrapping="Wrap" Margin="0,0,0,4" FontWeight="SemiBold" FontSize="15"/>
                             <TextBlock x:Uid="txt_tloRefDesc" TextWrapping="Wrap" Margin="0,0,0,6"
-                                       Text="Tool-length reference baseline - probed once against a fixed object at the G59.3 position, and reused by every job so 'work Z0' means the same real height no matter which tool is mounted. That object is the toolsetter puck if you have one; with no toolsetter it is a touch plate, which must then live in that same spot. Whatever's in the spindle now touches it; check the box first if that's the 3D probe itself."/>
+                                       Text="Guided setup above sets this for you, so you don't need to do it separately. Use this button only if the height of the tool setter or touch plate has changed. If it has moved, run Guided setup again instead. Whatever is in the spindle will touch it, so tick the box first if that is the 3D probe."/>
                             <StackPanel Orientation="Horizontal">
                                 <!-- Only asks a question a PUCK poses: rigid tool on the toolsetter input, or a
                                      self-triggering 3D probe on the main one. A plate is always the main input,
@@ -543,7 +548,6 @@
                                      (see ReferenceTlo_Click / UpdateTloRefControls). -->
                                 <CheckBox x:Uid="chk_tloRef3d" x:Name="chkTloRef3dProbe" Content="3D probe is in the spindle now" VerticalAlignment="Center"/>
                                 <Button x:Uid="btn_tloRef" x:Name="btnReferenceTlo" Content="Reference TLO" Click="ReferenceTlo_Click" Margin="20,0,0,0" Padding="10,2" MinHeight="26"/>
-                                <TextBlock x:Name="txtTloRefValue" VerticalAlignment="Center" Margin="14,0,0,0" FontWeight="SemiBold"/>
                             </StackPanel>
                         </StackPanel>
                     </Border>

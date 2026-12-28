@@ -174,6 +174,10 @@ namespace CNC.Controls
 
             UpdateTloRefValueDisplay();
 
+            fldTloApproach.Value = AppConfig.Settings.Base.TloApproachClearance;
+            DependencyPropertyDescriptor.FromProperty(NumericField.ValueProperty, typeof(NumericField))
+                                        .AddValueChanged(fldTloApproach, TloApproach_ValueChanged);
+
             // Colour the step tabs from the start - incomplete steps show red immediately, before any load.
             RefreshStepColors();
         }
@@ -722,6 +726,8 @@ namespace CNC.Controls
                     GrblWorkParameters.CoordinateSystems.CollectionChanged -= OnCoordinateSystemsChanged;
                     _positionsHookAttached = false;
                 }
+
+                fldTloApproach.CommitEdit();
 
                 // Staged and never applied: put the object back, or numbers nobody committed go on being
                 // live for the rest of the session while App.config says something else.
@@ -2081,6 +2087,10 @@ namespace CNC.Controls
                 if (el != null)
                     el.Visibility = Visibility.Collapsed;
 
+            fldTloApproach.Visibility = ProbeDefinitions.TloTargetIsTouchPlate ? Visibility.Collapsed : Visibility.Visible;
+            if (!fldTloApproach.IsKeyboardFocusWithin)
+                fldTloApproach.Value = AppConfig.Settings.Base.TloApproachClearance;
+
             var st = ProbeStepStatus();
             btnGuidedSetup.Foreground = st == StepState.Complete ? StepGreen : StepRed;
 
@@ -2100,10 +2110,12 @@ namespace CNC.Controls
             {
                 string tlo = AppConfig.Settings?.Base?.TloProbeName;
                 txtGuidedSummary.Text = string.Format(CultureInfo.InvariantCulture,
-                    "tool-length probe : {0}\r\nG59.3             : {1}\r\nG30               : {2}",
+                    "tool-length probe : {0}\r\nG59.3             : {1}\r\nTLO reference     : {3}\r\nG30               : {2}",
                     string.IsNullOrEmpty(tlo) ? "not chosen" : tlo,
                     PositionTaught("G59.3") ? DescribeStoredPosition("G59.3") : "not taught",
-                    PositionTaught("G30") ? DescribeStoredPosition("G30") : "not taught");
+                    PositionTaught("G30") ? DescribeStoredPosition("G30") : "not taught",
+                    AppConfig.Settings.Base.TloRefBaseline < 0d
+                        ? "set, Z" + AppConfig.Settings.Base.TloRefBaseline.ToString("0.0##", CultureInfo.InvariantCulture) : "not set");
             }
         }
 
@@ -2643,6 +2655,16 @@ namespace CNC.Controls
             UpdateTloTargetAdvice();
         }
 
+        private void TloApproach_ValueChanged(object sender, EventArgs e)
+        {
+            double value = Math.Max(0d, Math.Min(fldTloApproach.Value, 200d));
+            if (value == AppConfig.Settings.Base.TloApproachClearance)
+                return;
+
+            AppConfig.Settings.Base.TloApproachClearance = value;
+            AppConfig.Settings.Save();
+        }
+
         private void TloProbe_SelectionChanged(object sender, SelectionChangedEventArgs e)
         {
             if (_loading)
@@ -3033,9 +3055,14 @@ namespace CNC.Controls
             // That refusal is correct and completely invisible, which is the part worth fixing here:
             // "Baseline: 65.471 mm" reads like a measurement that works. An unusable stored value has to
             // survive to the screen as unusable.
-            txtTloRefValue.Text = v == 0d ? "Never referenced"
-                                : v > 0d  ? string.Format("Baseline: {0:0.0##} mm - NOT USABLE (work Z, not machine Z) - re-reference", v)
-                                          : string.Format("Baseline: {0:0.0##} mm", v);
+            //
+            // A good one says it is DONE, not just what it is. Guided setup stores it with the same touch
+            // that teaches G59.3, and a bare number beside a "Reference TLO" button reads as a step still to do.
+            txtTloRefValue.Text = v == 0d ? "Tool length reference not set yet. Guided setup above sets it."
+                                : v > 0d  ? string.Format("Tool length reference {0:0.0##} mm can't be used (work Z, not machine Z). Run Guided setup again.", v)
+                                          : string.Format("\u2713 Tool length reference is set: {0:0.0##} mm", v);
+            txtTloRefValue.Foreground = v < 0d ? StepGreen : StepRed;
+            btnReferenceTlo.Content = v < 0d ? "Reference TLO again" : "Reference TLO";
             UpdateTloRefControls();
         }
 

@@ -137,7 +137,7 @@
                      probe routing was actually the tool length reference. Reported 2026-10-28. -->
                 <!-- Width set locally because the implicit SignalControl style above pins every lamp to 22,
                      and a style setter would otherwise clip the wider box back to one letter's worth. -->
-                <local:SignalControl x:Uid="lbl_signalTloRef" Label="TLO" BoxWidth="30" Width="34" ToolTip="{Binding Path=TloReferenceTooltip, Mode=OneWay}" IsSet="{Binding Path=IsTloReferenceSet, Mode=OneWay}" SetColor="Green"/>
+                <local:SignalControl x:Uid="lbl_signalTloRef" Label="TLO" BoxWidth="30" Width="34" ToolTip="{Binding Path=TloReferenceTooltip, Mode=OneWay}" IsSet="{Binding Path=HasTloReference, Mode=OneWay}" SetColor="Green"/>
             </StackPanel>
         </DockPanel>
     </GroupBox>

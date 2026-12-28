@@ -421,7 +421,7 @@ namespace CNC.Core
                     return model.HomedState == HomedState.Homed ? null : "the machine is not homed";
                 case "tlo":
                 case "tloref":
-                    return model.IsTloReferenceSet ? null : "the tool length offset reference is not set";
+                    return model.HasTloReference ? null : "the tool length offset reference is not set";
                 case "idle":
                     return model.GrblState.State == GrblStates.Idle ? null : "the machine is not idle";
                 case "noalarm":

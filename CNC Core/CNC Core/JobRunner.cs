@@ -290,6 +290,23 @@ namespace CNC.Core
         public System.Func<bool> GetSendComments, GetStartSimulator;
 
         private bool SendComments { get { return GetSendComments != null && GetSendComments(); } }
+
+        /// <summary>
+        /// Lines the controller's tool change macro needs before an M6, from the app's settings. They are
+        /// parameters that a controller reset clears, so they are sent ahead of every use.
+        /// </summary>
+        public static System.Func<System.Collections.Generic.IEnumerable<string>> GetToolChangeSetup;
+
+        private static System.Collections.Generic.IEnumerable<string> ToolChangeSetup()
+        {
+            return GetToolChangeSetup != null && GrblInfo.HasATC && GrblInfo.ExpressionsSupported
+                    ? GetToolChangeSetup()
+                    : Enumerable.Empty<string>();
+        }
+
+        private static readonly System.Text.RegularExpressions.Regex toolChange =
+            new System.Text.RegularExpressions.Regex(@"^[^$(;]*M0*6(?![\d.])", System.Text.RegularExpressions.RegexOptions.IgnoreCase);
+
         private bool StartSimulator { get { return GetStartSimulator != null && GetStartSimulator(); } }
 
         /// <summary>
@@ -827,7 +844,7 @@ namespace CNC.Core
                     // ToolReferenceSetupWarranted. HasToolSetter alone here, not the IsTloReferenceSet arm:
                     // this warning's whole subject is a reference that has NOT been set, so reading "a
                     // reference was set" as evidence the machine needs one would make it self-cancelling.
-                    if (Source.ToolChanges > 0 && GrblInfo.HasToolSetter && !model.IsTloReferenceSet)
+                    if (Source.ToolChanges > 0 && GrblInfo.HasToolSetter && !model.HasTloReference)
                         LoadedJobWarning?.Invoke(JobLoadWarning.ToolReferenceNotSet);
                     if (Source.HasGoPredefinedPosition && model.IsGrblHAL && model.HomedState != HomedState.Homed)
                         LoadedJobWarning?.Invoke(JobLoadWarning.NotHomedForPredefinedPosition);
@@ -1217,7 +1234,11 @@ namespace CNC.Core
                         }
                     }
 
-                    WarnOnForeignOffset();
+                    WarnOnForeignOffset();      // also refreshes $#, which the lines below are worked out from
+
+                    if (!model.IsDryRunMode && model.GrblState.State != GrblStates.Check && Source.Data.Any(b => b.HasToolChange || ((string)b.Data).IndexOf("#<_tlo_ref>", StringComparison.OrdinalIgnoreCase) >= 0))
+                        foreach (string line in ToolChangeSetup())
+                            Source.Commands.Enqueue(line);
 
                     job.ToolChangeLine = -1;
                     model.BlockExecuting = fromBlock;
@@ -1857,6 +1878,9 @@ namespace CNC.Core
                 {
                     string c = command;
                     Source.Parser.ParseBlock(ref c, true);   // keep the source's modal state in step (UI thread)
+                    if (toolChange.IsMatch(command))
+                        foreach (string line in ToolChangeSetup())
+                            mdi.Send(line);
                     mdi.Send(command);
                 }
                 catch (Exception ex)

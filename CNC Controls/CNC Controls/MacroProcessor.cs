@@ -1302,7 +1302,56 @@ namespace CNC.Controls
         {
             L(tloAlreadyReferenced ? "#<_tlo_saved> = #<_tlo_ref>" : "#<_tlo_saved> = 0");
             L(string.Format("#<_tlo_ref> = {0}", N(baseline)));
+            EmitTloSearch(L, baseline);
+        }
+
+        /// <summary>
+        /// Both of the numbers tlo.macro descends by: how deep it may go, and how much of that it may cover
+        /// quickly (<see cref="TloApproach"/>).
+        /// </summary>
+        public static void EmitTloSearch(System.Action<string> L, double baseline)
+        {
             EmitTloSeekDepth(L, baseline);
+
+            // Always sent, 0 included: these parameters stay on the controller until it is reset, so a
+            // fast approach that no longer applies has to be taken back rather than left out.
+            double approach = !GrblInfo.HasToolSetter || ProbeDefinitions.TloTargetIsTouchPlate
+                                ? 0d
+                                : TloApproach(TloSeekDepth(baseline) > 0d ? GrblWorkParameters.GetCoordinateSystem("G59.3").Values[2] - baseline : 0d,
+                                              AppConfig.Settings.Base.TloApproachClearance);
+            L(string.Format("#<_tlo_approach> = {0}", N(approach)));
+        }
+
+        /// <summary>
+        /// How far tlo.macro may descend quickly before its slow search starts: down to
+        /// <paramref name="clearance"/> above where the reference tool touched. 0 = slow all the way.
+        /// </summary>
+        /// <param name="distance">From G59.3 down to that point.</param>
+        public static double TloApproach(double distance, double clearance)
+        {
+            if (double.IsNaN(distance) || double.IsNaN(clearance) || clearance <= 0d)
+                return 0d;
+
+            double approach = distance - Math.Max(clearance, MinTloApproachClearance);
+            return approach > MinTloApproachClearance ? approach : 0d;      // too short to be worth a move
+        }
+
+        /// <summary>The slow search never starts closer to the toolsetter than this, in mm.</summary>
+        public const double MinTloApproachClearance = 5d;
+
+        /// <summary>
+        /// The lines a tool change needs first, for programs that do not reference the tool themselves: a
+        /// job from CAM, or a typed M6. Without them a tool change searches tlo.macro's own fixed 90 mm,
+        /// and the first tool after a controller reset silently becomes the reference itself.
+        /// </summary>
+        public static IEnumerable<string> ToolChangeSetup()
+        {
+            var lines = new List<string>();
+            double reference = AppConfig.SavedTloReference;
+            if (!double.IsNaN(reference))
+                lines.Add(string.Format("#<_tlo_ref> = {0}", N(reference)));
+            EmitTloSearch(lines.Add, AppConfig.Settings.Base.TloRefBaseline);
+            return lines;
         }
 
         /// <summary>
@@ -1353,19 +1402,27 @@ namespace CNC.Controls
 
         public static void EmitTloSeekDepth(System.Action<string> L, double baseline)
         {
+            double depth = TloSeekDepth(baseline);
+            if (depth > 0d)
+                L(string.Format("#<_tlo_seekdepth> = {0}", N(depth)));
+        }
+
+        // 0 = cannot be worked out.
+        private static double TloSeekDepth(double baseline)
+        {
             double shortToolAllowance = ShortToolAllowance;
             double envelopeMargin = EnvelopeMargin;
 
             if (baseline == 0d)
-                return;                            // never referenced - nothing to derive from
+                return 0d;                         // never referenced - nothing to derive from
 
             var g593 = GrblWorkParameters.GetCoordinateSystem("G59.3");
             if (g593 == null || double.IsNaN(g593.Values[2]))
-                return;                            // no fresh $# - the park's machine Z is unknown
+                return 0d;                         // no fresh $# - the park's machine Z is unknown
 
             double zTravel = GrblSettings.GetDouble(GrblSetting.MaxTravelBase + 2);
             if (double.IsNaN(zTravel) || zTravel <= 0d)
-                return;                            // no configured envelope to clamp against
+                return 0d;                         // no configured envelope to clamp against
 
             // The macro parks with "G0 Z0" in G59.3, so the seek STARTS at G59.3's own Z offset in the
             // machine frame - not at machine zero. That offset has been both 0.000 and -42.000 on this
@@ -1375,12 +1432,9 @@ namespace CNC.Controls
             double maxDepth = parkZ + zTravel - envelopeMargin;      // floor is machine -zTravel
 
             if (depth <= 0d)
-                return;                            // baseline above the park - nonsense, let the macro decide
+                return 0d;                         // baseline above the park - nonsense, let the macro decide
 
-            if (depth > maxDepth)
-                depth = maxDepth;
-
-            L(string.Format("#<_tlo_seekdepth> = {0}", N(depth)));
+            return Math.Min(depth, maxDepth);
         }
 
         /// <summary>

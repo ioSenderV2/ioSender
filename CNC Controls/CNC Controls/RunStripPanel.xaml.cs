@@ -195,7 +195,7 @@ namespace CNC.Controls
                 // on an idle machine never happens.
                 case nameof(GrblViewModel.GrblState):     UpdateSpindleDirection(); break;
                 case nameof(GrblViewModel.TloReference):
-                case nameof(GrblViewModel.IsTloReferenceSet): UpdateTlo(); break;
+                case nameof(GrblViewModel.HasTloReference): UpdateTlo(); break;
                 case nameof(GrblViewModel.JogStep):        UpdateJog(); break;
             }
         }
@@ -300,9 +300,8 @@ namespace CNC.Controls
         {
             // Blank, not 0.000, when no reference has been set: a confident zero is the one reading an
             // operator must not be shown when the truth is "unknown".
-            lblTloRef.Text = model != null && model.IsTloReferenceSet
-                ? model.TloReference.ToString(model.Format)
-                : "—";
+            double reference = model == null ? double.NaN : model.KnownTloReference;
+            lblTloRef.Text = double.IsNaN(reference) ? "—" : reference.ToString(model.Format);
         }
 
         private void UpdateJog()

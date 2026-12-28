@@ -33,6 +33,8 @@
 ;                      the o150 IF below read an UNDEFINED parameter on the first generated-program
 ;                      call after any reboot: grblHAL error 2. A tool change earlier in the same
 ;                      session leaves it set, which is why only the FIRST one ever failed.
+;   #<_tlo_seekdepth>  how far down the probe may go from G59.3 in all. Optional, see o130 below.
+;   #<_tlo_approach>   how much of that to cover quickly. Optional, 0 or unset = none, see o131 below.
 ;   #<_tlo_ref>        the machine-wide baseline. 0 (or unset) = this tool BECOMES the reference and
 ;                      no G43.1 is applied. Non-zero = apply G43.1 relative to it.
 ;
@@ -130,6 +132,36 @@ o130 ELSE
   #<_tlo_seekd> = 90
 o130 ENDIF
 (PRINT, TLO02b seek depth=#<_tlo_seekd> from park)
+
+; --- Fast approach ---
+; G59.3 sits at the top of Z so that every tool clears on the way in, which on a tall gantry leaves
+; 200 mm or more to cover at F500. #<_tlo_approach> is how much of the seek depth the sender says is
+; expected to be empty: down to a set height above where the reference tool touched.
+;
+; It is a PROBING move, not a rapid. A tool that sticks out further than expected stops on contact.
+; Nothing is measured here: on contact the tool backs off and the normal seek and latch below follow.
+; At F1500 the tool runs on about 1 mm after contact, which a toolsetter's spring takes up. A touch
+; plate is solid and a 3D probe stylus is delicate, so neither of them gets this move.
+#<_tlo_fast> = 0
+o131 IF [EXISTS[#<_tlo_approach>]]
+  #<_tlo_fast> = #<_tlo_approach>
+o131 ENDIF
+o132 IF [[#<_tlo_toolid> EQ 8] OR [#<_tc_touchplate> EQ 1] OR [#<_tlo_fast> GE #<_tlo_seekd>]]
+  #<_tlo_fast> = 0
+o132 ENDIF
+o133 IF [#<_tlo_fast> GT 0]
+  (PRINT, TLO02c fast approach=#<_tlo_fast>)
+  G38.3 Z-[#<_tlo_fast>] F1500
+  ; #5070 = 1 when the last probe made contact. No G4 P0 needed, see the note on #5063 below.
+  o134 IF [#5070 EQ 1]
+    (PRINT, TLO02d contact during the fast approach - backing off)
+    G0 Z5
+    #<_tlo_seekd> = 10
+  o134 ELSE
+    #<_tlo_seekd> = [#<_tlo_seekd> - #<_tlo_fast>]
+  o134 ENDIF
+o133 ENDIF
+
 G38.2 Z-[#<_tlo_seekd>] F500
 ; --- Seek/latch agreement check: is this probe result REAL? ---
 ; A probe cycle is two independent triggers - a fast seek, a 2 mm back-off, a slow latch. On a real

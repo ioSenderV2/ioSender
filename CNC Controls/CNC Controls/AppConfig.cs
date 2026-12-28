@@ -492,7 +492,12 @@ namespace CNC.Controls
         // who deliberately probe with whatever bit they're about to cut with (see the design conversation
         // this replaced - "No need for Zspoil" once TLO is referenced against a fixed physical object first).
         // 0 = never captured.
-        public double TloRefBaseline { get; set; } = 0d;
+        public double TloRefBaseline
+        {
+            get { return _tloRefBaseline; }
+            set { _tloRefBaseline = value; OnPropertyChanged(); Grbl.GrblViewModel?.NotifySavedTloReference(); }
+        }
+        private double _tloRefBaseline = 0d;
 
         /// <summary>
         /// Which defined probe measures tool length at the G59.3 position, asked in Machine Setup step 5
@@ -533,6 +538,20 @@ namespace CNC.Controls
         /// exactly what drove a rapid 134 mm below the real surface into a touch plate once already.
         /// </summary>
         public double TloSurfaceZ { get; set; } = 0d;
+
+        /// <summary>
+        /// How far above the point where the reference tool touched the toolsetter the slow search starts,
+        /// in mm. Everything above that is covered by a faster probing move (tlo.macro's fast approach).
+        /// It is what a tool may stick out beyond the reference tool and still only be met slowly.
+        /// 0 = slow all the way. Not used with a touch plate or the 3D probe. Machine Setup, step 5.
+        /// </summary>
+        public double TloApproachClearance { get; set; } = 30d;
+
+        /// <summary>
+        /// How far along X from G59.3 the machine parks to swap tools (G30), in mm: negative is towards -X.
+        /// What was last asked for, offered again by Guided setup. Where it really went is G30 itself.
+        /// </summary>
+        public double ParkDistance { get; set; } = -120d;
 
         // ProbeDefinitions.SetItems seeds ONE touch plate on a fresh install (see its own comment) so the
         // Machine Setup gate no longer has to force a stop for step 5 - but those are generic numbers, not
@@ -1259,6 +1278,21 @@ namespace CNC.Controls
         {
             RegisterSections();
             SpindleLock.IsConfigured = () => _base != null && _base.BlockSpindle;
+            JobRunner.GetToolChangeSetup = MacroProcessor.ToolChangeSetup;
+            GrblViewModel.GetSavedTloReference = () => SavedTloReference;
+        }
+
+        /// <summary>
+        /// The saved tool length reference if it can be used, else NaN. It is a machine Z, so a real one is
+        /// negative. Not used on a simulator: its toolsetter stands at a height of its own.
+        /// </summary>
+        internal static double SavedTloReference
+        {
+            get
+            {
+                var config = settings.IsValueCreated ? settings.Value._base : null;
+                return config != null && config.TloRefBaseline < 0d && !SpindleLock.OnSimulator ? config.TloRefBaseline : double.NaN;
+            }
         }
 
         // Was raised off Properties.Settings.Default.PropertyChanged. Kept a no-op until the singleton
@@ -2743,6 +2777,7 @@ namespace CNC.Controls
 
             // By address alone: StartSimulator can be left over from an earlier session.
             SpindleLock.OnSimulator = LogRouting.IsLocalTarget(Base.PortParams);
+            model.NotifySavedTloReference();
 
             if (Base.StartSimulator && !StartSimulatorFor(model, dispatcher))
                 return false;

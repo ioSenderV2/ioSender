@@ -557,10 +557,34 @@ namespace CNC.Core
                         TloReference = double.NaN;
                     State.IsTloReferenceSet = value;
                     OnPropertyChanged();
-                    OnPropertyChanged(nameof(TloReferenceTooltip));
+                    NotifySavedTloReference();
                 }
             }
         }
+        /// <summary>
+        /// The tool length reference ioSender has saved for this machine, NaN when there is none. The
+        /// controller forgets its own at every reset, so the saved one is sent to it before a tool change.
+        /// Read through a hook because the app's settings live in the client.
+        /// </summary>
+        public static Func<double> GetSavedTloReference { get; set; }
+        private static double SavedTloReference { get { return GetSavedTloReference == null ? double.NaN : GetSavedTloReference(); } }
+
+        /// <summary>The saved reference, or whether there is one, may have changed.</summary>
+        public void NotifySavedTloReference()
+        {
+            OnPropertyChanged(nameof(HasTloReference));
+            OnPropertyChanged(nameof(TloReferenceTooltip));
+        }
+
+        /// <summary>Is there a reference to measure a tool against: the controller's own, or a saved one?</summary>
+        public bool HasTloReference { get { return IsTloReferenceSet || !double.IsNaN(SavedTloReference); } }
+
+        /// <summary>That reference: the controller's own if it has one, else the saved one. NaN = none.</summary>
+        public double KnownTloReference
+        {
+            get { return IsTloReferenceSet && !double.IsNaN(TloReference) ? TloReference : SavedTloReference; }
+        }
+
         // Signal indicator tooltips only showed IsTloReferenceSet's bool ("Tool length reference set") with no
         // way to see WHAT it was set to short of digging into a console log - added so the value itself is
         // visible at a glance (SignalsControl's "T" LED).
@@ -568,8 +592,9 @@ namespace CNC.Core
         {
             get
             {
-                return IsTloReferenceSet && !double.IsNaN(TloReference)
-                    ? string.Format("Tool length reference set: {0:0.000}", TloReference)
+                double known = KnownTloReference;
+                return !double.IsNaN(known)
+                    ? string.Format("Tool length reference set: {0:0.000}", known)
                     : "Tool length reference not set";
             }
         }
