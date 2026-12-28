@@ -71,6 +71,14 @@ namespace CNC.Core
                 return;
             }
 
+            // Backstop: GrblViewModel refuses this first, with a message.
+            if (SpindleLock.Blocks(command, false))
+            {
+                if (DebugLog.Enabled)
+                    DebugLog.Write("jobrunner", string.Format("MDI REFUSED \"{0}\" - spindle lock", command));
+                return;
+            }
+
             last = this;
 
             lock (sync)

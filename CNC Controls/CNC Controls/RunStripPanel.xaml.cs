@@ -73,6 +73,8 @@ namespace CNC.Controls
         {
             InitializeComponent();
 
+            SpindleLock.Changed += () => Dispatcher.BeginInvoke(new System.Action(UpdateSpindleDirection));
+
             NumberPad.Attach(txtSpindleRpm, "RPM", false, () => model != null, SetSpindleRpm);
 
             // Limit row: the three real axes. (A 4th+ axis machine would want more here - driven off
@@ -476,6 +478,10 @@ namespace CNC.Controls
                 : AppConfig.Settings.Base.SpindleDirectionCapability;
             rbSpindleCCW.Visibility = cap == SpindleDirectionCapability.FixedCW ? Visibility.Collapsed : Visibility.Visible;
             rbSpindleCW.Visibility = cap == SpindleDirectionCapability.FixedCCW ? Visibility.Collapsed : Visibility.Visible;
+
+            // Greyed out while Settings blocks spindle starts. Off stays available, always.
+            rbSpindleCW.IsEnabled = rbSpindleCCW.IsEnabled = !SpindleLock.IsActive;
+            rbSpindleCW.ToolTip = rbSpindleCCW.ToolTip = SpindleLock.IsActive ? SpindleLock.Hint : null;
 
             SpindleState state = model.SpindleState.Value;
             syncing = true;

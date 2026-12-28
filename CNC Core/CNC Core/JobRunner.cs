@@ -955,6 +955,37 @@ namespace CNC.Core
             return true;
         }
 
+        // Refuse to start a program that would start the spindle while SpindleLock is on - the whole program,
+        // whichever block it is started from. Dry run already keeps the lines it knows about from being sent,
+        // and nothing turns in check mode. A file on the controller cannot be looked into, so it is refused.
+        private bool SpindleLockRefuses(bool onController, bool checking)
+        {
+            if (!SpindleLock.IsActive || (checking && !onController))
+                return false;
+
+            string why = null;
+
+            if (onController)
+                why = "This file is on the controller, so ioSender cannot check whether it starts the spindle.";
+            else if ((model.SpindleState.Value & (SpindleState.CW | SpindleState.CCW)) != 0)
+                why = "The spindle is switched on. Turn it off first.";
+            else
+            {
+                var row = Source.Data.FirstOrDefault(b => SpindleLock.Starts((string)b.Data) && !(model.IsDryRunMode && b.HasSpindleOrCoolantOn));
+                if (row != null)
+                    why = string.Format("This program starts the spindle (line {0}: {1}).", row.LineNum, row.Data);
+            }
+
+            if (why == null)
+                return false;
+
+            DebugLog.Write("run", "JobRunner: REFUSED - spindle lock: " + why);
+            model.LogDetail("Program refused - spindle starts are blocked. " + why, true);
+            UserPrompt.Show(string.Format("Cannot start this program:\r\n\r\n{0}\r\n\r\n{1}", why, SpindleLock.Hint),
+                "ioSender", PromptButtons.OK, PromptIcon.Warning);
+            return true;
+        }
+
         public void Run(int fromBlock, bool honorActiveProgram = true)
         {
             // One-shot macro-run intent (Step 7): consumed HERE, before any early return can strand it
@@ -1038,6 +1069,7 @@ namespace CNC.Core
             // Idle-gated same as the old immediate-send behavior (StartMode_Click used to require this too);
             // if not idle when Run() fires, silently skip for now (stays armed - a Hold/Tool resume etc. isn't
             // "starting a check run" anyway, and the next genuine fresh start will pick it up).
+            bool checking = CheckModeArmed || grblState.State == GrblStates.Check;
             if (CheckModeArmed && grblState.State == GrblStates.Idle)
             {
                 CheckModeArmed = false;
@@ -1047,6 +1079,8 @@ namespace CNC.Core
             if (grblState.State == GrblStates.Hold || (grblState.State == GrblStates.Run && grblState.Substate == 1) || (grblState.State == GrblStates.Door && (grblState.Substate == 0 || grblState.Substate == 5)))
                 Comms.com.WriteByte(GrblLegacy.ConvertRTCommand(GrblConstants.CMD_CYCLE_START));
             else if(grblState.State == GrblStates.Idle && model.SDRewind) {
+                if (SpindleLockRefuses(true, false))
+                    return;
                 streamingHandler.Call(StreamingState.Start, false);
                 Comms.com.WriteByte(GrblLegacy.ConvertRTCommand(GrblConstants.CMD_CYCLE_START));
             }
@@ -1088,6 +1122,8 @@ namespace CNC.Core
                         SendNextLine();
                     }
                 }
+                else if (SpindleLockRefuses(model.IsSDCardJob, checking))
+                    return;
                 else if (model.IsSDCardJob)
                 {
                     // Dry run cannot protect an SD-card job: the controller runs it directly off its own SD
@@ -1541,6 +1577,14 @@ namespace CNC.Core
         {
             if (peekState != PeekState.Parked)
                 return false;
+
+            // Resuming would start the spindle the peek stopped. Stay parked rather than cut without it.
+            if (peekSpindle != SpindleState.Off && SpindleLock.IsActive)
+            {
+                DebugLog.Write("run", "Peek: resume REFUSED - spindle lock");
+                model.SetErrorMessage("Cannot resume: the program needs the spindle. " + SpindleLock.Hint);
+                return false;
+            }
 
             peekState = PeekState.Returning;
             DebugLog.Write("run", "Peek: returning");

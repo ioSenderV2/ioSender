@@ -429,7 +429,7 @@ namespace CNC.Controls
         // value, so the two disagreeing would give old and new profiles different behaviour.
         private bool _preferNetwork = false;
         private double _uiScale = 1d;
-        private bool _autoSaveSettings = false, _promptOnSave = false, _safeGotoZ = true;
+        private bool _autoSaveSettings = false, _promptOnSave = false, _safeGotoZ = true, _blockSpindle = false;
         private bool _autoSaveGrblSettings = false, _promptOnGrblSave = false;
         private bool _autoSaveWorkOrderOnExit = false, _promptBeforeAutoSaveWorkOrder = false;
         private SpindleDirectionCapability _spindleDirectionCapability = SpindleDirectionCapability.Bidirectional;
@@ -455,6 +455,8 @@ namespace CNC.Controls
         // Go-To safety: lift Z to machine top, traverse X/Y, then descend Z - so a Go To (WCS origin, G28, G30)
         // clears any fixtures/stock standing up in Z instead of cutting a diagonal. Needs homing + soft limits;
         // falls back to a single move otherwise.
+        // Refuse everything that would start the spindle - see SpindleLock, which enforces it.
+        public bool BlockSpindle { get { return _blockSpindle; } set { _blockSpindle = value; OnPropertyChanged(); SpindleLock.NotifyChanged(); } }
         public bool SafeGotoZ { get { return _safeGotoZ; } set { _safeGotoZ = value; OnPropertyChanged(); } }
         public string PortParams { get; set; } = "COMn:115200,N,8,1";
         // Default host for the Connect dialog's network tab: the most recent IP successfully connected to.
@@ -1256,6 +1258,7 @@ namespace CNC.Controls
         private AppConfig()
         {
             RegisterSections();
+            SpindleLock.IsConfigured = () => _base != null && _base.BlockSpindle;
         }
 
         // Was raised off Properties.Settings.Default.PropertyChanged. Kept a no-op until the singleton
@@ -2737,6 +2740,9 @@ namespace CNC.Controls
 
             // Before the stream exists, so the first byte is already in the right file.
             LogRouting.Route(Base.StartSimulator || LogRouting.IsLocalTarget(Base.PortParams));
+
+            // By address alone: StartSimulator can be left over from an earlier session.
+            SpindleLock.OnSimulator = LogRouting.IsLocalTarget(Base.PortParams);
 
             if (Base.StartSimulator && !StartSimulatorFor(model, dispatcher))
                 return false;

@@ -305,6 +305,14 @@ namespace CNC.Core
                 return false;
             }
 
+            if (SpindleLock.Blocks(command, (SpindleState.Value & (GCode.SpindleState.CW | GCode.SpindleState.CCW)) != 0))
+            {
+                SetErrorMessage(string.Format("Not sent: {0} - {1}", command, SpindleLock.Hint));
+                if (DebugLog.Enabled)
+                    DebugLog.Write("jobrunner", string.Format("ApplyCommand REFUSED \"{0}\" - spindle lock", command));
+                return false;
+            }
+
             if ((ok = !(GrblState.State == GrblStates.Tool && !(ucmd.StartsWith("$J=") || ucmd == "$TPW" || ucmd.Contains("G10L20")))))
             {
                 // A jog that has been SENT but not yet answered locks g-code out the instant it starts,

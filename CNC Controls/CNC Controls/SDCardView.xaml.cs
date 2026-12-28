@@ -287,11 +287,26 @@ namespace CNC.Controls
         private void Load_Click(object sender, RoutedEventArgs e) { LoadFile(false); }
         private void LoadRun_Click(object sender, RoutedEventArgs e) { LoadFile(true); }
 
+        // A file run from the controller cannot be checked for spindle starts, so it is not run while they are
+        // blocked. Loading it into ioSender and running it from there is checked like any other program.
+        private static bool SpindleLockRefuses()
+        {
+            if (!SpindleLock.IsActive)
+                return false;
+
+            AppDialogs.Show("Not started: ioSender cannot check whether a file on the controller starts the spindle.\r\n\r\n" + SpindleLock.Hint,
+                             "ioSender", MessageBoxButton.OK, MessageBoxImage.Warning);
+            return true;
+        }
+
         // Download the selected file into ioSender's program view; when run, also start it on the controller
         // (after a confirm, since it moves the machine).
         private void LoadFile(bool run)
         {
             if (currentFile == null || (string)currentFile["Dir"] == GrblSDCard.EmptyMountMarker || (int)currentFile["Size"] <= 0)
+                return;
+
+            if (run && SpindleLockRefuses())
                 return;
 
             if (run && AppDialogs.Show(string.Format((string)FindResource("DownloandRun"), (string)currentFile["Name"]), "ioSender",
@@ -733,6 +748,8 @@ namespace CNC.Controls
                     AppDialogs.Show(string.Format(((string)FindResource("IllegalName")).Replace("\\n", "\r\r"), (string)currentFile["Name"]), "ioSender",
                                      MessageBoxButton.OK, MessageBoxImage.Error);
                 }
+                else if (SpindleLockRefuses())
+                    return;
                 else if((int)currentFile["Size"] == -1) {
                     if(Grbl.WaitForResponse(GrblConstants.CMD_SDCARD_RUN + TargetName(currentFile)))
                         ReloadFiles();

@@ -66,6 +66,14 @@ namespace CNC.Controls
             cvRPM.PreviewKeyUp += txtPos_KeyPress;
 
             ApplyDirectionCapability();
+            ApplySpindleLock();
+            SpindleLock.Changed += () => Dispatcher.BeginInvoke(new System.Action(ApplySpindleLock));
+        }
+
+        // Greyed out while Settings blocks spindle starts. Off stays available, always.
+        private void ApplySpindleLock()
+        {
+            rbSpindleCW.IsEnabled = rbSpindleCCW.IsEnabled = !SpindleLock.IsActive;
         }
 
         // Hides whichever of CW/CCW the machine's spindle/VFD can't actually run (Settings:App > Work Order >
