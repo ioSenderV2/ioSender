@@ -457,6 +457,15 @@ namespace GCode_Sender
         // a few millimetres instead of driving to a deep machine target. See the Rectangle branch in
         // BuildDynamicProbeProgram.
         private const double DynamicSearchDepthMm = 12d;
+
+        // How far in from a corner reference the stock top is probed. A 3D probe has to keep its body off the
+        // corner. A touch plate has no body, but the touch must land on the plate: 15 mm is the middle of a
+        // plate that covers 30 mm of stock, so a size estimate may be off by nearly that much either way.
+        private static double TopProbeInset(ProbeDefinition p, bool touchPlate)
+        {
+            return touchPlate ? 15d : p.MinStandoff + 9d;
+        }
+
         private void UpdateThicknessWarning()
         {
             if (txtThickWarn != null)
@@ -3152,7 +3161,7 @@ namespace GCode_Sender
             // reference (clear air below it, per the DISCOVER precondition); top-probe clearance keeps the
             // probe BODY off the corner while it seeks down. The edge (X/Y face) probes no longer need a
             // separate offset - pcorner.macro anchors them off the top-probe's own verified XY instead.
-            double topClearance = p.MinStandoff + 9d;
+            double topClearance = TopProbeInset(p, touchPlate);
             L(string.Format("#<_ls_topx> = {0}", N(topClearance)));
             L(string.Format("#<_ls_topy> = {0}", N(topClearance)));
             // _ls_spoilz (used only by pcorner.macro's DISCOVER-mode spoilboard probe) is not emitted. This
@@ -3561,7 +3570,7 @@ namespace GCode_Sender
             L(string.Format("#<_ls_facedepth> = {0}", N(MacroProcessor.FaceProbeDepth(thicknessMm, plateOffset))));
             L(string.Format("#<_ls_mode> = {0}", touchPlate ? 1 : 0));
             L(string.Format("#<_ls_plateoffset> = {0}", N(plateOffset)));
-            double topClearance = p.MinStandoff + 9d;
+            double topClearance = TopProbeInset(p, touchPlate);
             L(string.Format("#<_ls_topx> = {0}", N(topClearance)));
             L(string.Format("#<_ls_topy> = {0}", N(topClearance)));
             L(string.Format("#<_ls_searchf> = {0}", N(SearchFeed(p))));
