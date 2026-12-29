@@ -161,7 +161,7 @@ at runtime; the <a href="#features-and-fixes">full changelog</a> follows below &
 
 <section id="features-and-fixes">
 <h1>Features &amp; Fixes</h1>
-<div class="sub">Fork <code>stevenrwood/ioSender</code> &nbsp;·&nbsp; base branch <code>master</code> &nbsp;·&nbsp; <strong>447 improvements in the <code>integration</code> build.</strong> The fork ships as one all-in-one build &mdash; every change below is already in the <code>integration</code> branch and consumed wholesale. &nbsp;·&nbsp; all LF-normalized (<code>.gitattributes</code> <code>* text=auto eol=lf</code>).</div>
+<div class="sub">Fork <code>stevenrwood/ioSender</code> &nbsp;·&nbsp; base branch <code>master</code> &nbsp;·&nbsp; <strong>451 improvements in the <code>integration</code> build.</strong> The fork ships as one all-in-one build &mdash; every change below is already in the <code>integration</code> branch and consumed wholesale. &nbsp;·&nbsp; all LF-normalized (<code>.gitattributes</code> <code>* text=auto eol=lf</code>).</div>
 
 <div class="feat">
 <div class="foot" style="margin:0 0 8px"><strong>Features at a glance</strong> &mdash; grouped by area. <span class="t-new">NEW</span> new capability, <span class="t-chg">CHG</span> changes existing behaviour, <span class="t-fix">FIX</span> bug fix. Numbers link to the detail below.</div>
@@ -314,6 +314,10 @@ at runtime; the <a href="#features-and-fixes">full changelog</a> follows below &
 <tr><td>Choose Simulator in the Connect dialog and ioSender downloads the one that matches your machine and copies your settings to it. There is nothing to build, and Settings &gt; Simulator, the Machine Setup step and <em>Copy to simulator</em> are gone</td><td class="tag"><span class="t-chg">CHG</span></td><td class="prs"><a href="#pr441">441</a></td></tr>
 <tr><td>Measuring a tool moves down quickly and slows down 30 mm (adjustable) above the tool setter, and the saved tool length reference is used after the controller was reset instead of asking for a new one</td><td class="tag"><span class="t-chg">CHG</span></td><td class="prs"><a href="#pr446">446</a></td></tr>
 <tr><td>Guided setup asks how far from the tool setter to park as a number, for example -80 or 20, and goes as far as it can when there is less room, instead of offering only 120 mm either way</td><td class="tag"><span class="t-chg">CHG</span></td><td class="prs"><a href="#pr447">447</a></td></tr>
+<tr><td>After connecting, and before a program or command that uses them, ioSender checks the macros stored on the controller and offers to update old ones, instead of failing with error 81 part way through</td><td class="tag"><span class="t-new">NEW</span></td><td class="prs"><a href="#pr448">448</a></td></tr>
+<tr><td>Answering Yes to measuring the tool before a run no longer leaves the jog pad and run strip locked afterwards, and goes straight to a start point given in machine coordinates</td><td class="tag"><span class="t-fix">FIX</span></td><td class="prs"><a href="#pr449">449</a></td></tr>
+<tr><td>The tool setter probe finds the setter from any height above it, and no longer raises a soft limit alarm when the setter sits near the bottom of Z</td><td class="tag"><span class="t-fix">FIX</span></td><td class="prs"><a href="#pr450">450</a></td></tr>
+<tr><td>On a touch screen, switching to the Job tab no longer opens the Windows keyboard</td><td class="tag"><span class="t-fix">FIX</span></td><td class="prs"><a href="#pr451">451</a></td></tr>
 </table>
 
 <h3>Commissioning &amp; workflow tools</h3>
@@ -1132,7 +1136,11 @@ at runtime; the <a href="#features-and-fixes">full changelog</a> follows below &
 <tr><td class="n">445</td><td><a href="#pr445">Touch: a number pad for every numeric field</a></td><td class="sz"><span class="k">Files:</span> <span class="chg">4</span> <span class="del">0</span> <span class="add">0</span><br><span class="k">Lines:</span> <span class="add">+62</span> <span class="del">-7</span></td></tr>
 <tr><td class="n">446</td><td><a href="#pr446">Tool measuring: fast approach, and the saved reference is used after a reset</a></td><td class="sz"><span class="k">Files:</span> <span class="chg">18</span> <span class="del">0</span> <span class="add">0</span><br><span class="k">Lines:</span> <span class="add">+256</span> <span class="del">-35</span></td></tr>
 <tr><td class="n">447</td><td><a href="#pr447">Guided setup: type how far from the tool setter to park</a></td><td class="sz"><span class="k">Files:</span> <span class="chg">1</span> <span class="del">0</span> <span class="add">0</span><br><span class="k">Lines:</span> <span class="add">+123</span> <span class="del">-30</span></td></tr>
-<tr class="tot"><td class="n"></td><td>Totals (447 changes)</td><td class="sz"><span class="k">Files:</span> <span class="chg">3581</span> <span class="del">34</span> <span class="add">+329</span><br><span class="k">Lines:</span> <span class="add">+145438</span> <span class="del">-32702</span></td></tr>
+<tr><td class="n">448</td><td><a href="#pr448">Controller macros are checked before they are used</a></td><td class="sz"><span class="k">Files:</span> <span class="chg">5</span> <span class="del">0</span> <span class="add">0</span><br><span class="k">Lines:</span> <span class="add">+181</span> <span class="del">-3</span></td></tr>
+<tr><td class="n">449</td><td><a href="#pr449">Measure the tool, then run: controls no longer stay locked, and no detour</a></td><td class="sz"><span class="k">Files:</span> <span class="chg">3</span> <span class="del">0</span> <span class="add">0</span><br><span class="k">Lines:</span> <span class="add">+35</span> <span class="del">-3</span></td></tr>
+<tr><td class="n">450</td><td><a href="#pr450">Tool setter probe: start from any height, and no alarm over a low tool setter</a></td><td class="sz"><span class="k">Files:</span> <span class="chg">2</span> <span class="del">0</span> <span class="add">0</span><br><span class="k">Lines:</span> <span class="add">+29</span> <span class="del">-7</span></td></tr>
+<tr><td class="n">451</td><td><a href="#pr451">Touch: the Windows keyboard stays away when you open the Job tab</a></td><td class="sz"><span class="k">Files:</span> <span class="chg">1</span> <span class="del">0</span> <span class="add">0</span><br><span class="k">Lines:</span> <span class="add">+4</span> <span class="del">-1</span></td></tr>
+<tr class="tot"><td class="n"></td><td>Totals (451 changes)</td><td class="sz"><span class="k">Files:</span> <span class="chg">3592</span> <span class="del">34</span> <span class="add">+329</span><br><span class="k">Lines:</span> <span class="add">+145687</span> <span class="del">-32716</span></td></tr>
 </table>
 </div>
 
@@ -7857,6 +7865,49 @@ G92.1</pre><ul><li><strong>It is a rapid, not <code>G92 X#&lt;x_org&gt; Y#&lt;y_
 <tr><td class="mono">CNC Controls/MachineSetupWizard.xaml.cs</td><td class="num add">123</td><td class="num del">30</td></tr>
 </table>
 <div class="desc"><p>The park position for tool changes (G30) was always 120&nbsp;mm to one side of the tool setter, and was refused when the machine did not have that much room.</p><ul><li><strong>Type the distance.</strong> -80 parks 80&nbsp;mm towards &minus;X, 20 parks 20&nbsp;mm towards +X. The window shows how much room there is each way.</li><li><strong>Too large a number</strong> goes as far as the travel allows.</li><li><strong>The number is remembered</strong> and offered next time.</li><li><strong>A step that was refused</strong> no longer counts as done.</li></ul></div>
+</div>
+<!-- ===== #448 ===== -->
+<div class="pr">
+<h2 id="pr448"><span class="badge">#448</span>Controller macros are checked before they are used</h2>
+<table class="files">
+<tr><th>File</th><th style="text-align:right">+</th><th style="text-align:right">&minus;</th></tr>
+<tr><td class="mono">CNC Core/AtcMacros.cs</td><td class="num add">96</td><td class="num">0</td></tr>
+<tr><td class="mono">CNC Core/JobRunner.cs</td><td class="num add">25</td><td class="num">0</td></tr>
+<tr><td class="mono">ioSender XL/MainWindow.xaml.cs</td><td class="num add">46</td><td class="num">0</td></tr>
+<tr><td class="mono">ioSender XL/StartJobView.xaml.cs</td><td class="num add">6</td><td class="num del">2</td></tr>
+<tr><td class="mono">macros/tlo.macro</td><td class="num add">8</td><td class="num del">1</td></tr>
+</table>
+<div class="desc"><p>Tool changes, tool measuring and corner probing use macros stored on the controller. When ioSender was newer than those macros, nothing said so until one of them failed.</p><ul><li><strong>After connecting</strong>, ioSender says which macros are missing or out of date and offers to open the update page. It asks once per connection.</li><li><strong>Before a run</strong>, or a typed command, that uses such a macro, it refuses to start and says why. Nothing moves. Programs that use no macros are not affected.</li><li><strong>Error 81.</strong> Current grblHAL versions need a SUB / ENDSUB pair in a macro file, and tlo.macro did not have one. It does now.</li></ul></div>
+</div>
+<!-- ===== #449 ===== -->
+<div class="pr">
+<h2 id="pr449"><span class="badge">#449</span>Measure the tool, then run: controls no longer stay locked, and no detour</h2>
+<table class="files">
+<tr><th>File</th><th style="text-align:right">+</th><th style="text-align:right">&minus;</th></tr>
+<tr><td class="mono">CNC Controls/JobControl.xaml.cs</td><td class="num add">9</td><td class="num del">2</td></tr>
+<tr><td class="mono">CNC Core/GCodeParser.cs</td><td class="num add">21</td><td class="num">0</td></tr>
+<tr><td class="mono">CNC Core/JobRunner.cs</td><td class="num add">5</td><td class="num del">1</td></tr>
+</table>
+<div class="desc"><p>Two faults when the tool is measured before a program starts.</p><ul><li><strong>Locked controls.</strong> If the program started while the machine was still moving to its start point, ioSender did not notice the end of the run. The jog pad and run strip stayed locked, and ioSender could not be closed.</li><li><strong>Start point.</strong> A program whose first move uses machine coordinates (G53) sent the machine to the work origin first. It now goes straight to that first position.</li></ul></div>
+</div>
+<!-- ===== #450 ===== -->
+<div class="pr">
+<h2 id="pr450"><span class="badge">#450</span>Tool setter probe: start from any height, and no alarm over a low tool setter</h2>
+<table class="files">
+<tr><th>File</th><th style="text-align:right">+</th><th style="text-align:right">&minus;</th></tr>
+<tr><td class="mono">CNC Controls/FixtureEditDialog.xaml.cs</td><td class="num add">2</td><td class="num del">1</td></tr>
+<tr><td class="mono">CNC Controls/MachineSetupWizard.xaml.cs</td><td class="num add">27</td><td class="num del">6</td></tr>
+</table>
+<div class="desc"><p>Guided setup probes down from wherever you stop jogging.</p><ul><li><strong>Any height.</strong> The search used to stop after the probe's own Max search distance. It now goes to 10&nbsp;mm below where the setter was last touched if that is further, and still stops short of the Z limit.</li><li><strong>Second touch.</strong> It asked for 5&nbsp;mm down after a 2&nbsp;mm lift, which could pass the Z limit and raise Alarm 2. It now asks for 3&nbsp;mm.</li></ul></div>
+</div>
+<!-- ===== #451 ===== -->
+<div class="pr">
+<h2 id="pr451"><span class="badge">#451</span>Touch: the Windows keyboard stays away when you open the Job tab</h2>
+<table class="files">
+<tr><th>File</th><th style="text-align:right">+</th><th style="text-align:right">&minus;</th></tr>
+<tr><td class="mono">CNC Controls/ConsoleControl.xaml.cs</td><td class="num add">4</td><td class="num del">1</td></tr>
+</table>
+<div class="desc"><p>The console on the Job tab put the cursor in its command box every time it came into view, and Windows opened the keyboard for it. On a touch screen it no longer does. Tap the box, or use the MDI Console button, to type a command.</p></div>
 </div>
 </section>
 
