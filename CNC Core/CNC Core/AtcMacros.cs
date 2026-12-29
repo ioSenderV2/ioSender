@@ -209,6 +209,102 @@ namespace CNC.Core
             return rows;
         }
 
+        /// <summary>Set by the client: open the page where the controller macros are installed.</summary>
+        public static System.Action OpenInstallPage { get; set; }
+
+        /// <summary>The problems the operator has already said No to (see Describe), so they are not asked twice.</summary>
+        public static string Declined { get; set; } = string.Empty;
+
+        /// <summary>
+        /// The macros that are missing or out of date. Reads the controller a second time before saying so: a
+        /// listing taken just after a reset can come back short. Empty when all is well AND when the
+        /// controller could not be asked. Pumps the UI, so state may have changed when it returns.
+        /// </summary>
+        public static List<MacroStatusRow> Problems(GrblViewModel model)
+        {
+            var none = new List<MacroStatusRow>();
+
+            // A simulator carries its own copies, and an install there does not last.
+            if (model == null || !GrblInfo.HasFS || SpindleLock.OnSimulator || Comms.com == null || !Comms.com.IsOpen)
+                return none;
+
+            if (GetStatus(model).All(r => r.State == MacroState.Installed))
+                return none;
+
+            var settle = System.Diagnostics.Stopwatch.StartNew();
+            while (settle.ElapsedMilliseconds < 1200)
+            {
+                EventUtils.DoEvents();
+                System.Threading.Thread.Sleep(10);
+            }
+
+            if (Comms.com == null || !Comms.com.IsOpen)
+                return none;
+
+            return GetStatus(model).Where(r => r.State != MacroState.Installed).ToList();
+        }
+
+        public static string Describe(IEnumerable<MacroStatusRow> problems)
+        {
+            return string.Join("\r\n", problems.Select(r => string.Format("\u2022 {0} - {1}", r.Name,
+                r.State == MacroState.Missing ? "missing" : "out of date")));
+        }
+
+        private static readonly System.Text.RegularExpressions.Regex macroCall =
+            new System.Text.RegularExpressions.Regex(@"^[^$(;]*O<(\w+)>\s*CALL", System.Text.RegularExpressions.RegexOptions.IgnoreCase);
+
+        private static bool _refusing;
+
+        /// <summary>
+        /// Must these lines not be run because a controller macro they use is missing or out of date? Tells
+        /// the operator and offers the install page. A tool change uses tc.macro, which calls tlo.macro.
+        /// </summary>
+        public static bool Refuses(GrblViewModel model, IEnumerable<string> lines, bool changesTool)
+        {
+            var used = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+            foreach (string line in lines)
+            {
+                var m = line == null || line.IndexOf("O<", StringComparison.OrdinalIgnoreCase) < 0 ? null : macroCall.Match(line);
+                if (m != null && m.Success)
+                    used.Add(m.Groups[1].Value + ".macro");
+            }
+            if (changesTool && (GrblInfo.HasATC || GrblInfo.AtcMacrosRequired))
+            {
+                used.Add("tc.macro");
+                used.Add("tlo.macro");
+            }
+            if (!Required.Any(used.Contains))
+                return false;
+
+            if (_refusing)      // a second press while the first is still being answered
+                return true;
+            if (_provisioning)  // asking for the file list now would break into the upload
+            {
+                model.Message = "The controller macros are being updated - try again when that is done.";
+                return true;
+            }
+
+            _refusing = true;
+            try
+            {
+                var bad = Problems(model).Where(r => used.Contains(r.Name)).ToList();
+                DebugLog.Write("run", string.Format("AtcMacros: uses {0} - {1}", string.Join(",", used),
+                    bad.Count == 0 ? "ok" : "REFUSED: " + string.Join(",", bad.Select(r => r.Name + " " + r.State))));
+                if (bad.Count == 0)
+                    return false;
+
+                model.LogDetail("Not started - controller macros missing or out of date: " + string.Join(", ", bad.Select(r => r.Name)), true);
+                if (UserPrompt.Show(string.Format("Not started. This uses macros on the controller that need updating first:\r\n\r\n{0}\r\n\r\nUpdate now?", Describe(bad)),
+                     "Controller macros", PromptButtons.YesNo, PromptIcon.Warning) == PromptResult.Yes)
+                    OpenInstallPage?.Invoke();
+                return true;
+            }
+            finally
+            {
+                _refusing = false;
+            }
+        }
+
         // Reconcile the controller's ATC macros with this install's embedded copies. Lists the filesystem and
         // compares an embedded checksum against the sidecar written on the previous upload; if a macro is
         // missing or the checksum differs, confirmUpload(reason) is asked and - if approved - all macros plus a

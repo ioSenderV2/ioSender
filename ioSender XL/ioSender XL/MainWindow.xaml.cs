@@ -336,6 +336,7 @@ namespace GCode_Sender
             // Step 7 (unified streaming engine): MacroProcessor.Run loads the macro as the job and starts
             // it here - the run bar's JobControl instance lives in this assembly, hence the seam.
             CNC.Controls.MacroProcessor.StartLoadedJob = unattended => RunControl.RunMacro(unattended);
+            AtcMacros.OpenInstallPage = () => GoToMachineSetupStep(7);
             CNC.Controls.MacroProcessor.RegisterPrompts();   // point the engine's (PROMPT)/(MBOX) seams at this assembly's dialogs
 
             // Matches App.xaml.cs's skip of the single-instance CHECK for a -testserver launch: this
@@ -1314,6 +1315,8 @@ namespace GCode_Sender
                 if (step == 0 || sim)
                 {
                     RevealMainWindow();   // setup complete (or simulator): straight to the normal UI
+                    if (step == 0)
+                        CheckControllerMacros();
                     return;
                 }
                 // TEMP DIAGNOSTIC (2026-07-19) - ATC macro gate false-positive investigation.
@@ -1343,6 +1346,49 @@ namespace GCode_Sender
                 confirm.Start();
             };
             timer.Start();
+        }
+
+        private DispatcherTimer macroCheck;
+
+        // Once per connection: say so if the macros on the controller are missing or out of date, before the
+        // operator finds out in the middle of a tool change. Waits for the machine to be idle (it may need
+        // homing first). A program started meanwhile ends the wait - JobRunner checks what a program uses.
+        private void CheckControllerMacros()
+        {
+            macroCheck?.Stop();
+
+            if (!GrblInfo.HasFS || !(GrblInfo.AtcMacrosRequired || GrblInfo.HasATC) || SpindleLock.OnSimulator)
+                return;
+
+            var model = (GrblViewModel)DataContext;
+            var link = Comms.com;
+            int idle = 0;
+            macroCheck = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(1000) };
+            macroCheck.Tick += (s, e) =>
+            {
+                var timer = (DispatcherTimer)s;
+                if (link != Comms.com || link == null || !link.IsOpen || model.IsJobRunning)
+                {
+                    timer.Stop();
+                    return;
+                }
+                idle = model.GrblState.State == GrblStates.Idle && !System.Windows.Interop.ComponentDispatcher.IsThreadModal ? idle + 1 : 0;
+                if (idle < 2)
+                    return;
+                timer.Stop();
+
+                var bad = AtcMacros.Problems(model);
+                string what = AtcMacros.Describe(bad);
+                if (bad.Count == 0 || what == AtcMacros.Declined || model.IsJobRunning)
+                    return;
+
+                if (AppDialogs.Show(this, string.Format("Macros on the controller need updating:\n\n{0}\n\nTool changes and tool measuring will not run until they are. Update now?", what),
+                     "Controller macros", MessageBoxButton.YesNo, MessageBoxImage.Warning, MessageBoxResult.Yes) == MessageBoxResult.Yes)
+                    GoToMachineSetupStep(7);
+                else
+                    AtcMacros.Declined = what;
+            };
+            macroCheck.Start();
         }
 
         /// <summary>

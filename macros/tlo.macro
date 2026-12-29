@@ -57,6 +57,11 @@
 ; every caller by construction - read its remarks before changing anything here.
 ; ---------------------------------------------------------------------------------------------
 
+; The SUB / ENDSUB pair is REQUIRED. Since November 2026 grblHAL skips every line of a named macro
+; file until it has found them: without it the whole file was read, nothing ran, and the call ended
+; in "error:81 Unknown or invalid flow statement" (2026-12-28). Older cores accepted both.
+O<tlo> SUB
+
 (PRINT, TLO01 ENTER tool=#<_tlo_toolid> ref=#<_tlo_ref> touchplate=#<_tc_touchplate>)
 
 ; Save the CALLER's active WCS before selecting G59.3 below - restored (never hardcoded to G54) at the
@@ -204,7 +209,8 @@ G38.2 Z-[#<_tlo_seekd>] F500
 ; straight against MPos and against the stored baseline.
 #<_tlo_seek_z> = [#5063 + #5383]
 G0 Z2
-G38.2 Z-5 F25
+; 3 = the 2 mm lift plus 1. Longer runs a low toolsetter past the Z soft limit: Alarm:2, 2026-12-28.
+G38.2 Z-3 F25
 #<_probe_z> = [#5063 + #5383]
 ; 0.3 mm: above the worst healthy gap measured (0.143) by 2x, below the best false one (0.411) by 1.4x.
 o160 IF [ABS[[#<_probe_z> - #<_tlo_seek_z>]] GT 0.3]
@@ -276,3 +282,4 @@ o200 ENDIF
 ; FIRST swap and never come back - confirmed on real hardware 2026-07-27.
 $TLR
 (PRINT, TLO07 EXIT)
+O<tlo> ENDSUB

@@ -1963,8 +1963,12 @@ namespace GCode_Sender
                 return;
 
             bool macrosBad = false;
-            if (GrblInfo.HasFS && (GrblInfo.AtcMacrosRequired || GrblInfo.HasATC))
-                macrosBad = AtcMacros.GetStatus(model).Any(r => r.State != AtcMacros.MacroState.Installed);
+            if (GrblInfo.AtcMacrosRequired || GrblInfo.HasATC)
+            {
+                var bad = AtcMacros.Problems(model);
+                macrosBad = bad.Count > 0;
+                AtcMacros.Declined = AtcMacros.Describe(bad);      // told here; no need to be told after connecting too
+            }
             bool probesUnreviewed = !AppConfig.Settings.Base.ProbeDefinitionsReviewed;
             bool noFixtures = Fixtures.Items.Count == 0;
             bool noTloRef = AppConfig.Settings.Base.TloRefBaseline == 0d;

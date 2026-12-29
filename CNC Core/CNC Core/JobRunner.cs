@@ -1195,6 +1195,27 @@ namespace CNC.Core
                     else
                         DebugLog.Write("run", "JobRunner: no PREREQ rows in this program");
 
+                    // An out of date macro on the controller fails part way through, after the machine has moved.
+                    // Not in check mode, where the controller will not list its files.
+                    if (!checking)
+                    {
+                        var source = Source;
+                        var stateBefore = model.GrblState.State;
+                        if (AtcMacros.Refuses(model, source.Data.Select(b => (string)b.Data), source.Data.Any(b => b.HasToolChange)))
+                            return;
+                        // The check lets the UI run while it waits for the controller. Compare the live state
+                        // with itself: the grblState copy here can still say Run from the program before, which
+                        // refused every other guided setup's park step (2026-12-28).
+                        var stateNow = model.GrblState.State;
+                        if (model.IsLinkDown || source != Source || !Source.IsLoaded || JobTimer.IsRunning ||
+                             (stateNow != stateBefore && stateNow != GrblStates.Idle && stateNow != GrblStates.Alarm && stateNow != GrblStates.Unknown))
+                        {
+                            DebugLog.Write("run", string.Format("JobRunner: STOPPED - something else started while the controller macros were checked, state {0} -> {1}", stateBefore, stateNow));
+                            model.LogDetail("Not started - something else started first. Try again.", true);
+                            return;
+                        }
+                    }
+
                     // (PROMPT ...) field collection for a loaded program (Step 4b) - one combined dialog
                     // before any motion, exactly as MacroRunner.Run does for macros, through the same
                     // collector and FieldPrompt seam. Cancel = a silent refusal (the operator changed
@@ -1877,6 +1898,10 @@ namespace CNC.Core
                 try
                 {
                     string c = command;
+                    // In the middle of a program's own tool change the files cannot be listed; the run was checked.
+                    if (streamingState != StreamingState.ToolChange && model.GrblState.State != GrblStates.Check &&
+                         AtcMacros.Refuses(model, new[] { command }, toolChange.IsMatch(command)))
+                        return;
                     Source.Parser.ParseBlock(ref c, true);   // keep the source's modal state in step (UI thread)
                     if (toolChange.IsMatch(command))
                         foreach (string line in ToolChangeSetup())
