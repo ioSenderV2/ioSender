@@ -1494,8 +1494,12 @@ namespace CNC.Controls
         /// LEAVES THE MACHINE PARKED AT G30, IN <paramref name="returnWcs"/>. That is a guarantee, not a
         /// convenience: tlo.macro itself ends standing on the puck in G59.3, and a caller that continues
         /// from there in a work frame drives into the toolsetter. Do not "optimise away" either line.
+        ///
+        /// <paramref name="parkAtG30"/> false ends at machine top over the puck instead. ONLY for a caller
+        /// whose next move is a machine-coordinate traverse at that height, which is Setup. It still leaves
+        /// the puck: what must never come back is ending ON it.
         /// </remarks>
-        public static void EmitTloReference(System.Action<string> L, int toolId, string returnWcs)
+        public static void EmitTloReference(System.Action<string> L, int toolId, string returnWcs, bool parkAtG30 = true)
         {
             L("(--- reference the loaded tool at the puck - see tlo.macro ---)");
             L(string.Format("#<_tlo_toolid> = {0}", toolId));
@@ -1549,6 +1553,11 @@ namespace CNC.Controls
             // weighing against that, and no caller should have to know it is standing on the puck.
             if (!string.IsNullOrEmpty(returnWcs))
                 L(returnWcs);
+            if (!parkAtG30)
+            {
+                L("G53 G0 Z0");
+                return;
+            }
             EmitGotoG30(L);
             L("(WAITIDLE)");
         }

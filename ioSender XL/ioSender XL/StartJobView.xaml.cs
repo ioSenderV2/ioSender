@@ -3196,11 +3196,10 @@ namespace GCode_Sender
             // needed - see EmitTloReference's own comment.
             if (setTloRef)
             {
+                // Ends at machine top over the puck, and corner 1 crosses from there at that height (appz = 0
+                // below) - the puck and corner 1's saved Coords are unrelated locations, so there is no
+                // "trusted previous height" to reuse yet the way corners 2-4 reuse #<c1_maxz>.
                 EmitTloReference(L, p, touchPlate, wcsP);
-                // Full retract before crossing to corner 1's own reference - the puck (G59.3) and corner 1's
-                // saved Coords are unrelated locations, so there is no "trusted previous height" to reuse yet
-                // the way corners 2-4 reuse corner 1's own #<c1_maxz> below.
-                L("G53 G0 Z0");
             }
 
             // Corner 1 = the selected origin corner.
@@ -3219,8 +3218,8 @@ namespace GCode_Sender
                 L(string.Format("#<_bottom> = [#5163 - {0}]", N(DynamicSearchDepthMm)));
                 L(string.Format("#<_ls_topx> = {0}", N(topClearance)));
                 L(string.Format("#<_ls_topy> = {0}", N(topClearance)));
-                // appz = 0: corner 1 is ALWAYS reached from the G30 probe-install park, which is an unrelated
-                // point with nothing verified clear between it and G28's own stored XY - so the crossing has
+                // appz = 0: corner 1 is reached from the G30 probe-install park or the tool setter, unrelated
+                // points with nothing verified clear between it and G28's own stored XY - so the crossing has
                 // to happen at machine top. See the same override on corner 1's REUSE call below.
                 EmitCall(id1, "#5161", "#5162", "0", "[#5163+2]", "0");
             }
@@ -3864,9 +3863,7 @@ namespace GCode_Sender
             // cached spoilboard value), but the ordering stays uniform across both program types.
             if (setTloRef)
             {
-                // No lift here: EmitTloReference already ends parked at G30, and the stock-top block below
-                // opens with its own "G53 G0 Z0". Lifting in both places meant descending to G30 Z and
-                // immediately climbing back to machine top, twice over.
+                // Ends at machine top over the puck; the stock-top block below crosses at that height.
                 EmitTloReference(L, p, touchPlate, wcsP);
             }
 
@@ -4295,12 +4292,12 @@ namespace GCode_Sender
         // T8 is the 3D probe stylus; a touch plate means a rigid, non-self-triggering tool is in the
         // spindle, which is what every non-8 id means to tlo.macro. The probe INPUT choice is the macro's
         // to make - passing the tool is passing the fact, not the decision.
-        // The G30 park is the shared emitter's own guarantee now, not this file's to add - see its remarks
-        // for why that moved back. wcsP is this program's WCS (1..6 => G54..G59); handing it over is what
+        // No G30 park: both programs here go straight on with a crossing at machine top, so the shared emitter
+        // ends there instead (its remarks say why every other caller gets the park). wcsP is this program's WCS (1..6 => G54..G59); handing it over is what
         // stops the run continuing in the puck's G59.3 if tlo.macro's own restore does not take.
         private static void EmitTloReference(System.Action<string> L, ProbeDefinition p, bool touchPlate, int wcsP)
         {
-            MacroProcessor.EmitTloReference(L, touchPlate ? 1 : 8, WcsWord(wcsP));
+            MacroProcessor.EmitTloReference(L, touchPlate ? 1 : 8, WcsWord(wcsP), parkAtG30: false);
         }
 
         // "G54".."G59" from the 1-based selector the rest of this file already carries.
