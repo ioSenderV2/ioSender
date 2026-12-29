@@ -63,6 +63,11 @@ O<pvisecorner> SUB
   o10 IF [#<_start_z> LT #<_lv_zfloor>]
     #<_start_z> = #<_lv_zfloor>
   o10 ENDIF
+  ; Less than half of that depth left: the tip would skim over the jaw and report a false edge.
+  o11 IF [[#<_top_z> - #<_start_z>] LT 2]
+    (PRINT, PV TOO LOW top=#<_top_z> lowest=#<_lv_zfloor>)
+    (ABORT, The tool is too short to probe the sides - Z runs out of travel before the tip is far enough below the top. Let the tool stick out further, then set the position again.)
+  o11 ENDIF
   (PRINT, PV start_z=#<_start_z>)
 
   ; ================= X face (jaw's left end) =================

@@ -400,7 +400,7 @@ namespace CNC.Controls
             model.Message = "Probing the fixed jaw's corner...";
 
             var started = new RunStarted();
-            var handler = WatchAsyncCompletion(() => OnViseCornerProbeDone(fx), started);
+            var handler = WatchAsyncCompletion(() => OnViseCornerProbeDone(fx, started.Failed), started);
 
             // confirm:false - clicking "Set position" IS the explicit confirmation. A "Run macro?" Yes/No gate
             // here would block between the jogged position being captured (above) and the probe actually
@@ -423,7 +423,13 @@ namespace CNC.Controls
         // Mutable "has the run genuinely started" flag, set by the CALLER right after MacroProcessor.Run
         // returns true - see WatchAsyncCompletion below for why this replaced watching for a Send/SendMDI
         // PropertyChanged transition.
-        private class RunStarted { public bool Value; }
+        private class RunStarted
+        {
+            public bool Value;
+            // The run stopped on an error. An (ABORT, ...) in a macro raises no alarm, so without this the Idle
+            // after the operator's reset reads as a pass and wherever the tool stands is saved as the corner.
+            public bool Failed;
+        }
 
         // Watches a just-started macro run (MacroProcessor.Run, called by the caller right after this) to its
         // TRUE completion and invokes onDone then - necessary because Run() is asynchronous (the unified
@@ -458,6 +464,8 @@ namespace CNC.Controls
                 if (e.PropertyName != nameof(GrblViewModel.StreamingState))
                     return;
                 var st = model.StreamingState;
+                if (st == StreamingState.Error || st == StreamingState.Halted)
+                    started.Failed = true;
                 // Idle/NoFile is normal completion; Stop is JobControl's Alarm-abort route (GrblStateChanged's
                 // GrblStates.Alarm case calls streamingHandler.Call(StreamingState.Stop, false) - see
                 // JobControl.xaml.cs) - an Alarm mid-probe (e.g. Test position's G38.2 search coming up empty)
@@ -478,10 +486,10 @@ namespace CNC.Controls
         // Runs once the async streamed probe (RunViseCornerProbe) has genuinely finished (StreamingState back
         // to Idle/NoFile) - the final G53 move in that program parked the machine at the resolved corner, so
         // the current machine position now IS the value to save.
-        private void OnViseCornerProbeDone(Fixture fx)
+        private void OnViseCornerProbeDone(Fixture fx, bool failed)
         {
             string coords = Fixtures.CurrentCoordsCsv(model);
-            bool ok = coords != null && model.GrblState.State != GrblStates.Alarm;
+            bool ok = !failed && coords != null && model.GrblState.State != GrblStates.Alarm;
             if (ok)
                 fx.Coords = coords;   // setter resets PositionValidated - set true right after
             fx.PositionValidated = ok;
@@ -739,7 +747,7 @@ namespace CNC.Controls
             SetBusy(true);
 
             var started = new RunStarted();
-            var handler = WatchAsyncCompletion(() => OnTestPositionDone(fx), started);
+            var handler = WatchAsyncCompletion(() => OnTestPositionDone(fx, started.Failed), started);
             bool ran = MacroProcessor.Run(model, "Test fixture position", b.ToString(), true);
             if (ran)
                 started.Value = true;
@@ -757,11 +765,11 @@ namespace CNC.Controls
         private const int AlarmSubstateProbeFailContact = 5;
 
         // Runs once Test position's async streamed probe has genuinely finished.
-        private void OnTestPositionDone(Fixture fx)
+        private void OnTestPositionDone(Fixture fx, bool failed)
         {
             string cornerDelta = null;
             bool alarmed = model.GrblState.State == GrblStates.Alarm;
-            fx.PositionValidated = !alarmed;
+            fx.PositionValidated = !alarmed && !failed;
             // Edge-probing kinds: the macro above parked the machine at the tight corner anchor as its very
             // last move, so the CURRENT machine position now IS that anchor - same "read back after the macro
             // parks there" idiom OnViseCornerProbeDone uses for Set position. Store it relative to Coords (the
