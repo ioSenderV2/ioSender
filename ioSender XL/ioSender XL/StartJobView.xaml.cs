@@ -3135,9 +3135,9 @@ namespace GCode_Sender
             // Sacrificial spacer/backer thickness under the stock (0 = none). pcorner's effective floor becomes
             // spoilboard + spacer, so a thin sheet on a backer is probed on the metal, not down in the backer.
             L(string.Format("#<_ls_spacer> = {0}", N(spacer)));
-            // Estimated stock thickness - the face probe searches at the material's MIDPOINT (top -
-            // thickness/2), safely inside the material for any thickness, rather than a fixed offset below top.
+            // Estimated stock thickness - sizes the approach height, and how deep the face probes go.
             L(string.Format("#<_ls_thickness> = {0}", N(thickness)));
+            L(string.Format("#<_ls_facedepth> = {0}", N(MacroProcessor.FaceProbeDepth(thickness, plateOffset))));
             // 0 = 3D probe (spoilboard-discovery DISCOVER/REUSE, unchanged). 1 = touch plate: continuity never
             // triggers on non-conductive spoilboard, so pcorner skips the spoilboard probe and anchors its
             // safety floor to the DISCOVER corner's own measured stock-top instead.
@@ -3558,6 +3558,7 @@ namespace GCode_Sender
             L(string.Format("#<_ls_rad> = {0}", N(r)));
             L(string.Format("#<_ls_spacer> = {0}", N(0d)));
             L(string.Format("#<_ls_thickness> = {0}", N(thicknessMm)));
+            L(string.Format("#<_ls_facedepth> = {0}", N(MacroProcessor.FaceProbeDepth(thicknessMm, plateOffset))));
             L(string.Format("#<_ls_mode> = {0}", touchPlate ? 1 : 0));
             L(string.Format("#<_ls_plateoffset> = {0}", N(plateOffset)));
             double topClearance = p.MinStandoff + 9d;
@@ -3920,7 +3921,8 @@ namespace GCode_Sender
                 L(string.Format("#<_ls_lipoffset> = {0}", N(lipOffset)));
                 L("#<_ls_edgemargin> = 10");   // see pcorner.macro's own comment - slop against an unconfirmed edge
                 L(string.Format("#<_ls_spacer> = {0}", N(0d)));
-                L(string.Format("#<_ls_thickness> = {0}", N(thickness)));   // face probe depth = top - thickness/2 (see pcorner.macro)
+                L(string.Format("#<_ls_thickness> = {0}", N(thickness)));
+                L(string.Format("#<_ls_facedepth> = {0}", N(MacroProcessor.FaceProbeDepth(thickness, plateOffset))));
                 // Entered stock sizes are EXACT for the vise (precision machinist stock, not an estimate to
                 // buffer against) - refMarginMm/topClearance below exist purely so the vertical descent
                 // points don't catch the physical corner/edge, sized off the ACTUAL tip radius of whatever's

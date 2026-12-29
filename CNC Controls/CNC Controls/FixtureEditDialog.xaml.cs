@@ -688,6 +688,7 @@ namespace CNC.Controls
                 b.AppendLine(string.Format("#<_ls_rad> = {0}", (probe.ProbeDiameter / 2d).ToInvariantString("0.0##")));
                 b.AppendLine("#<_ls_spacer> = 0");
                 b.AppendLine(string.Format("#<_ls_thickness> = {0}", thicknessAssumedMm.ToInvariantString("0.0##")));
+                b.AppendLine(string.Format("#<_ls_facedepth> = {0}", MacroProcessor.FaceProbeDepth(double.NaN).ToInvariantString("0.0##")));   // thickness unknown
                 // Threaded from the ACTUALLY selected probe now, not hardcoded to the 3D probe - a fence's
                 // own corner-locate needs the same touch-plate offsets Start Job's real run applies
                 // (StartJobView.BuildProgram), or a fence validated with a touch plate reports a corner

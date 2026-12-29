@@ -1306,6 +1306,26 @@ namespace CNC.Controls
         }
 
         /// <summary>
+        /// How far below the probed top pcorner.macro searches for the side faces: 5 mm, or half of stock
+        /// thinner than 10 mm, so the tip stays inside the stock's own thickness instead of coming down on
+        /// the table or the fence beside it.
+        /// </summary>
+        /// <remarks>
+        /// The top a touch plate reports is the plate's own, so its depth does not depend on the stock. A bare
+        /// rod on metal stock is a touch plate of no thickness: there it does.
+        /// Every caller of pcorner.macro must send this: the controller keeps the last value until it is
+        /// reset, so a program that leaves it out probes at whatever depth the previous one asked for.
+        /// </remarks>
+        public static double FaceProbeDepth(double stockThickness, double plateThickness = 0d)
+        {
+            const double depth = 5d, least = 0.8d;      // least: a mistyped thickness must not ask for the top edge itself
+
+            return plateThickness > 0d || double.IsNaN(stockThickness) || stockThickness <= 0d
+                    ? depth
+                    : Math.Max(least, Math.Min(depth, stockThickness / 2d));
+        }
+
+        /// <summary>
         /// Both of the numbers tlo.macro descends by: how deep it may go, and how much of that it may cover
         /// quickly (<see cref="TloApproach"/>).
         /// </summary>

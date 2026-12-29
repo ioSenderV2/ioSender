@@ -24,7 +24,7 @@
  *
  * Thin material: a framing square is ~4.8 mm of steel, and pcorner's face probes searched at a FIXED 5 mm
  * below the probed top until 2026-09-16 - 0.2 mm below the square's underside, seeking through open air.
- * That is what #<_ls_facedepth> was added for; this is its first and so far only caller.
+ * That is what #<_ls_facedepth> was added for; this was its first caller.
  *
  * Tool length: the run touches the puck after the probe is fitted, through Setup's own baseline/reference/
  * restore trio. Not for the measurement's sake - it is XY, and a tool length cannot tilt an angle - but
@@ -879,7 +879,7 @@ namespace CNC.Controls
         /// </remarks>
         private double FaceDepth()
         {
-            return Math.Max(0.8d, Math.Min(5d, SquareThickness / 2d));
+            return MacroProcessor.FaceProbeDepth(SquareThickness);
         }
 
         /// <summary>

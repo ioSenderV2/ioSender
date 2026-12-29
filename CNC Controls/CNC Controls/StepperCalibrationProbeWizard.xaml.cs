@@ -856,6 +856,7 @@ namespace CNC.Controls
             // conservative (matching the approach height's own worst-case "assume <=1in" fallback) rather
             // than 0, which would under-size the clearance now that the global is actually used again.
             b.AppendLine("#<_ls_thickness> = 25.4");
+            b.AppendLine(string.Format("#<_ls_facedepth> = {0}", MacroProcessor.FaceProbeDepth(double.NaN).ToInvariantString("0.0##")));   // thickness unknown
             // 2026-09-13: these were hardcoded to 0 with "always the 3D probe here". A touch plate works
             // perfectly well against a reference block - demonstrated on hardware through Setup's own Measure
             // option - it is just handheld rather than spindle-mounted. Same three variables, same meanings,
