@@ -35,6 +35,13 @@ namespace CNC.Controls
                 return;
 
             box.PreviewMouseRightButtonDown += (s, e) => OnPreviewRightButtonDown(box, e);
+
+            // Press and hold does the same on the header. This menu is not a ContextMenu property, so
+            // TouchHoldMenu cannot see it by itself. Not for the panel body, which this menu leaves alone.
+            Stylus.SetIsPressAndHoldEnabled(box, false);
+            var body = box.Content as DependencyObject;
+            if (body != null && body.ReadLocalValue(Stylus.IsPressAndHoldEnabledProperty) == DependencyProperty.UnsetValue)
+                Stylus.SetIsPressAndHoldEnabled(body, true);
         }
 
         private static void OnPreviewRightButtonDown(GroupBox box, MouseButtonEventArgs e)

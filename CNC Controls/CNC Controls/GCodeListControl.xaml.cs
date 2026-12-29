@@ -80,16 +80,16 @@ namespace CNC.Controls
             {
                 _selectedBeforeTouch = grdGCode.SelectedItems.Count < 1000 ? grdGCode.SelectedItems.Cast<object>().ToList() : null;
             };
-            _touchMenu = new TouchHoldMenu(grdGCode, held => { SelectHeldLine(held); PrepareMenu(); });
 
-            // The same for the mouse. A right-click does not select by itself, and the menu is about the
-            // selected line - so without this it would act on some other line, or not offer the line items.
+            // Mouse and touch both come through here (see TouchHoldMenu). A right-click does not select by itself,
+            // and the menu is about the selected line - so without this it would act on some other line, or not
+            // offer the line items.
             grdGCode.ContextMenuOpening += (s, e) =>
             {
                 var source = e.OriginalSource as DependencyObject;
-                var row = source as DataGridRow ?? UIUtils.TryFindParent<DataGridRow>(source);
-                if (row != null && !row.IsSelected)
-                    grdGCode.SelectedItem = row.Item;
+                if (!TouchHoldMenu.IsFingerDown)
+                    _selectedBeforeTouch = null;
+                SelectHeldLine(source);
                 if (!PrepareMenu() && UIUtils.TryFindParent<Expander>(source) == null)
                     e.Handled = true;       // nothing applies: no menu (a section heading has a menu of its own)
             };
@@ -145,7 +145,6 @@ namespace CNC.Controls
                     Show(item, CanLoadProgram);
         }
 
-        private readonly TouchHoldMenu _touchMenu;
         private List<object> _selectedBeforeTouch = null;
 
         private void SelectHeldLine(DependencyObject held)

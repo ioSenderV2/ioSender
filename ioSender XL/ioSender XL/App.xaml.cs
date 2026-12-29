@@ -80,6 +80,8 @@ namespace GCode_Sender
 
             AppDomain.CurrentDomain.UnhandledException += CurrentDomainOnUnhandledException;
             Application.Current.DispatcherUnhandledException += DispatcherOnUnhandledException;
+
+            CNC.Controls.TouchHoldMenu.Enable();    // before anything is given a right-click menu
             TaskScheduler.UnobservedTaskException += TaskSchedulerOnUnobservedTaskException;
         }
 

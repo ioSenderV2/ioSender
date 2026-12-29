@@ -400,7 +400,7 @@ namespace CNC.Controls
         private void Output_RightDown(object sender, MouseButtonEventArgs e)
         {
             var tb = sender as TextBox;
-            int ci = tb.GetCharacterIndexFromPoint(e.GetPosition(tb), true);
+            int ci = tb.GetCharacterIndexFromPoint(TouchHoldMenu.HeldPoint(tb) ?? e.GetPosition(tb), true);
             _rightClickLine = ci >= 0 ? tb.GetLineIndexFromCharacterIndex(ci) : -1;
         }
 
