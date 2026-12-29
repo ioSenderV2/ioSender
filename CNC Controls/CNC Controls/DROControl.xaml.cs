@@ -98,8 +98,8 @@ namespace CNC.Controls
         private void DroWcs_Click(object sender, MouseButtonEventArgs e)
         {
             var panel = sender as FrameworkElement;
-            var menu = panel?.ContextMenu;
-            if (menu == null)
+            var menu = grpDRO.ContextMenu;
+            if (panel == null || menu == null)
                 return;
 
             BuildWcsMenu(menu);

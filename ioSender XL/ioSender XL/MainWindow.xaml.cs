@@ -354,6 +354,7 @@ namespace GCode_Sender
                 PipeServer.ActivateRequested += BringToForeground;
                 PipeServer.ShutdownRequested += Pipe_ShutdownRequested;
             }
+            CNC.Controls.KeyboardLog.Start();
             AttachBasePropertyChangedHandler();
             WireBarOverlays();
         }

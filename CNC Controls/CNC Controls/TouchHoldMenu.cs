@@ -32,6 +32,7 @@ namespace CNC.Controls
 
         private static DispatcherTimer hold, release;
         private static UIElement pressed;
+        private static DateTime pressedTime;
         private static Window window;
         private static Point pressedAt, heldAt;     // in the window; on the screen, in pixels
 
@@ -39,6 +40,8 @@ namespace CNC.Controls
         private static bool enabled = false, fingerDown = false, holding = false;
 
         public static bool IsFingerDown { get { return fingerDown; } }
+        public static UIElement LastTouched { get { return pressed; } }
+        public static TimeSpan SinceLastTouch { get { return DateTime.UtcNow - pressedTime; } }
 
         /// <summary>The place being held, relative to an element. Null when the menu was not opened by a hold.</summary>
         public static Point? HeldPoint(UIElement relativeTo)
@@ -73,8 +76,11 @@ namespace CNC.Controls
                 window = (Window)s;
                 pressed = ElementOf(e.OriginalSource as DependencyObject);
                 pressedAt = e.GetPosition(window);
+                pressedTime = DateTime.UtcNow;
                 if (CanHold(pressed))
                     hold.Start();
+                else if (DebugLog.Enabled)
+                    DebugLog.Write("touch", string.Format("touch on {0}: no menu there, a hold is left to Windows", pressed?.GetType().Name));
             }), true);
             EventManager.RegisterClassHandler(typeof(Window), Stylus.PreviewStylusMoveEvent, new StylusEventHandler((s, e) =>
             {
@@ -181,7 +187,10 @@ namespace CNC.Controls
             // arguments; .NET Framework is frozen, so the constructor is not going to move.
             var args = (ContextMenuEventArgs)Activator.CreateInstance(typeof(ContextMenuEventArgs),
                             BindingFlags.Instance | BindingFlags.NonPublic, null, new object[] { pressed, true }, null);
-            pressed.RaiseEvent(args);
+            // Raised at the element held - unless a text box is in between, which would put up its own cut and
+            // paste menu instead of the one around it.
+            var box = FindParent<TextBoxBase>(pressed);
+            (box != null && box != owner && box.IsDescendantOf(owner) ? owner : pressed).RaiseEvent(args);
             if (args.Handled)
                 return false;
 
@@ -224,7 +233,8 @@ namespace CNC.Controls
 
         // Where the menu goes, in screen pixels from the target's top left corner. Above the finger if it fits.
         // If not, beside it and as high as the screen allows - below is where the hand is. The side is the one
-        // Windows' handedness setting gives: menus drop to the left for a right-handed user.
+        // Windows' handedness setting gives, menus drop to the left for a right-handed user, unless the finger
+        // is near that edge of the screen: the open side is easier to read.
         private static Point ClearOf(Point finger, UIElement target, Size popup)
         {
             var source = PresentationSource.FromVisual(target);
@@ -235,6 +245,8 @@ namespace CNC.Controls
             double gap = FingerClearance * source.CompositionTarget.TransformToDevice.M22;
             var screen = System.Windows.Forms.Screen.FromPoint(new System.Drawing.Point((int)finger.X, (int)finger.Y)).WorkingArea;
             bool left = SystemParameters.MenuDropAlignment;
+            if (left ? finger.X - screen.Left < screen.Width / 4d : screen.Right - finger.X < screen.Width / 4d)
+                left = !left;
             double x, y = finger.Y - gap - popup.Height;
 
             if (y >= screen.Top)

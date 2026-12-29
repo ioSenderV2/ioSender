@@ -376,6 +376,7 @@
       <Generator>MSBuild:Compile</Generator>
     </Page>
     <Compile Include="ShrinkToFitWidth.cs" />
+    <Compile Include="KeyboardLog.cs" />
     <Compile Include="TouchHoldMenu.cs" />
     <Compile Include="NumberPad.xaml.cs">
       <DependentUpon>NumberPad.xaml</DependentUpon>

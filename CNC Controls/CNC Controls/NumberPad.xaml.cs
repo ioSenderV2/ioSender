@@ -119,6 +119,8 @@ namespace CNC.Controls
                 StaysOpen = false,
                 IsOpen = true
             };
+            popup.Closed += (s, e) => KeyboardLog.Write("number pad closed");
+            KeyboardLog.Write("number pad opened for " + KeyboardLog.Describe(target));
         }
 
         private static void Close()
