@@ -291,6 +291,9 @@
       <DependentUpon>JobControl.xaml</DependentUpon>
     </Compile>
     <Compile Include="GCode.cs" />
+    <Compile Include="ControllerBatteryIcon.xaml.cs">
+      <DependentUpon>ControllerBatteryIcon.xaml</DependentUpon>
+    </Compile>
     <Compile Include="JogBaseControl.xaml.cs">
       <DependentUpon>JogBaseControl.xaml</DependentUpon>
     </Compile>
@@ -553,6 +556,10 @@
       <Generator>MSBuild:Compile</Generator>
     </Page>
     <Page Include="GrblErrorList.xaml">
+      <SubType>Designer</SubType>
+      <Generator>MSBuild:Compile</Generator>
+    </Page>
+    <Page Include="ControllerBatteryIcon.xaml">
       <SubType>Designer</SubType>
       <Generator>MSBuild:Compile</Generator>
     </Page>

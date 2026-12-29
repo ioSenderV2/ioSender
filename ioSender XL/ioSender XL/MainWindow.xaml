@@ -378,6 +378,13 @@
                          setting, next to the distance and speed it belongs with. -->
                 </StackPanel>
 
+                <!-- Xbox controller battery, drawn in the pad's own 14 wide left margin so it takes no room.
+                     Shown only while a controller on batteries is connected. -->
+                <Grid Grid.Column="2" HorizontalAlignment="Left" VerticalAlignment="Top" Margin="2,2,0,0"
+                      Visibility="{Binding Source={x:Static cnccontrols:AppConfig.Settings}, Path=Base.ClassicRunStrip, Converter={StaticResource IsNotVisibleConverter}}">
+                    <cnccontrols:ControllerBatteryIcon DataContext="{x:Static cnccontrols:GamepadInput.Battery}"/>
+                </Grid>
+
                 <!-- The right half, built to docs/RunStrip-Layout-Spec.md: three headed columns
                      (Jogging | Signals | Feeds and Speeds). Replaces the separate JogPresetSelector,
                      KbdDefaultSpeedControl, SignalsControl and FeedControl that used to occupy these

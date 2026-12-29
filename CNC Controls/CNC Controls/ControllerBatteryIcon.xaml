@@ -1,0 +1,54 @@
+<UserControl x:Class="CNC.Controls.ControllerBatteryIcon"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:local="clr-namespace:CNC.Controls"
+             Focusable="False">
+    <!-- Battery of the Xbox controller, for the run strip. DataContext is a GamepadBattery. Upright and 10 wide,
+         because it sits in the 14 wide gap beside the jog pad and must not make the strip any bigger.
+         The bar shows the four steps XInput gives: Full, Medium, Low (red), Empty (red outline, no bar). -->
+    <UserControl.Resources>
+        <local:BoolToVisibleConverter x:Key="IsVisibleConverter"/>
+    </UserControl.Resources>
+    <Grid Width="10" Height="20" Background="Transparent"
+          Visibility="{Binding Path=IsKnown, Converter={StaticResource IsVisibleConverter}}">
+        <Grid.ToolTip>
+            <ToolTip>
+                <StackPanel Orientation="Horizontal">
+                    <TextBlock x:Uid="txt_controllerBatteryTip" Text="Controller battery:" Margin="0,0,5,0"/>
+                    <TextBlock Text="{Binding Path=Level}"/>
+                </StackPanel>
+            </ToolTip>
+        </Grid.ToolTip>
+        <Rectangle Width="4" Height="2" HorizontalAlignment="Center" VerticalAlignment="Top" Fill="{Binding ElementName=outline, Path=BorderBrush}"/>
+        <Border x:Name="outline" Margin="0,2,0,0" BorderThickness="1.5" CornerRadius="2" Padding="1">
+            <Border.Style>
+                <Style TargetType="Border">
+                    <Setter Property="BorderBrush" Value="#FF6E6E73"/>
+                    <Style.Triggers>
+                        <DataTrigger Binding="{Binding Path=IsLow}" Value="True">
+                            <Setter Property="BorderBrush" Value="#FFD32F2F"/>
+                        </DataTrigger>
+                    </Style.Triggers>
+                </Style>
+            </Border.Style>
+            <Rectangle VerticalAlignment="Bottom" Fill="{Binding ElementName=outline, Path=BorderBrush}">
+                <Rectangle.Style>
+                    <Style TargetType="Rectangle">
+                        <Setter Property="Height" Value="0"/>
+                        <Style.Triggers>
+                            <DataTrigger Binding="{Binding Path=Level}" Value="Full">
+                                <Setter Property="Height" Value="13"/>
+                            </DataTrigger>
+                            <DataTrigger Binding="{Binding Path=Level}" Value="Medium">
+                                <Setter Property="Height" Value="8"/>
+                            </DataTrigger>
+                            <DataTrigger Binding="{Binding Path=Level}" Value="Low">
+                                <Setter Property="Height" Value="4"/>
+                            </DataTrigger>
+                        </Style.Triggers>
+                    </Style>
+                </Rectangle.Style>
+            </Rectangle>
+        </Border>
+    </Grid>
+</UserControl>

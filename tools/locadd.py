@@ -79,6 +79,7 @@ TARGETS = [
     # silently skipped - the run reports "Added 0 row(s)" and looks like a no-op rather than a gap.
     ('CNC Controls/CNC Controls/JogUiConfigControl.xaml', 'CNC.Controls.WPF'),
     ('CNC Controls/CNC Controls/JogBaseControl.xaml', 'CNC.Controls.WPF'),
+    ('CNC Controls/CNC Controls/ControllerBatteryIcon.xaml', 'CNC.Controls.WPF'),
     ('CNC Controls/CNC Controls/ConsoleControl.xaml', 'CNC.Controls.WPF'),
     ('CNC Controls/CNC Controls/FileActionControl.xaml', 'CNC.Controls.WPF'),
     ('CNC Controls/CNC Controls/GCodeListControl.xaml', 'CNC.Controls.WPF'),

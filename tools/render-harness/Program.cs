@@ -104,6 +104,18 @@ namespace RenderHarness
             // sentence that has to stay readable - it is the one that says the machine will move - and as a
             // plain string Content it measured on one line and ran off the edge where nobody could see it.
             // Reads the real Backups folder, so what renders is the real list.
+            // Every battery level side by side: Full, Medium, Low, Empty, then unknown (nothing drawn).
+            ["ControllerBatteryIcon"] = () =>
+            {
+                var row = new System.Windows.Controls.StackPanel { Orientation = System.Windows.Controls.Orientation.Horizontal, Margin = new Thickness(10) };
+                foreach (var level in new XInputBatteryLevel?[] { XInputBatteryLevel.Full, XInputBatteryLevel.Medium, XInputBatteryLevel.Low, XInputBatteryLevel.Empty, null })
+                {
+                    var battery = new GamepadBattery();
+                    battery.Set(level);
+                    row.Children.Add(new ControllerBatteryIcon { DataContext = battery, Margin = new Thickness(6, 0, 6, 0) });
+                }
+                return new Window { Content = row, Background = System.Windows.Media.Brushes.WhiteSmoke, SizeToContent = SizeToContent.WidthAndHeight };
+            },
             ["RestorePointDialog"] = () => new CNC.Controls.RestorePointDialog(),
 
             // The offset review table with BOTH position rows ticked - the tallest the footer ever gets,

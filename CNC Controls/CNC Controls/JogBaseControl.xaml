@@ -49,8 +49,10 @@
         </ResourceDictionary>
     </UserControl.Resources>
     <DockPanel>
-        <!-- Outside the grid below, which is disabled while a job runs: the reading stays legible then. -->
-        <StackPanel DockPanel.Dock="Bottom" Orientation="Horizontal" HorizontalAlignment="Center" Margin="0,4,0,0"
+        <!-- Outside the grid below, which is disabled while a job runs: the reading stays legible then.
+             Not on the run strip's copy (ArrowsOnly), which has no room: it gets ControllerBatteryIcon. -->
+        <Border DockPanel.Dock="Bottom" Visibility="{Binding Path=ArrowsOnly, RelativeSource={RelativeSource AncestorType=UserControl}, Converter={StaticResource IsNotVisibleConverter}}">
+        <StackPanel Orientation="Horizontal" HorizontalAlignment="Center" Margin="0,4,0,0"
                     DataContext="{x:Static local:GamepadInput.Battery}"
                     Visibility="{Binding Path=IsKnown, Converter={StaticResource IsVisibleConverter}}">
             <TextBlock x:Uid="txt_controllerBattery" Text="Controller battery:" Margin="0,0,5,0"/>
@@ -67,6 +69,7 @@
                 </TextBlock.Style>
             </TextBlock>
         </StackPanel>
+        </Border>
     <Grid>
         <Grid.IsEnabled>
             <MultiBinding Converter="{StaticResource LogicalOrConverter}">
