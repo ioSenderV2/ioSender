@@ -311,30 +311,31 @@ namespace CNC.Controls
             // it right. Assigning the same frozen brush again is a no-op, so this is safe to run per batch.
             grdGCode.ItemContainerGenerator.ItemsChanged += (s, ea) => { RefreshDataColumnWidth(); RefreshSourceHighlight(); };
 
-            // While the grid is empty the Data column carries an explicit pixel width (see
-            // RefreshDataColumnWidth), and a pixel width does not follow a resize the way Star would - so
-            // recompute it when the list changes size. Once rows exist the column is back on Star and this
-            // costs one no-op dispatcher hop per resize.
+            // The Data column has a worked-out pixel width, so it must follow anything that changes the room
+            // available: the list being resized, and a section being opened or closed (which can bring the
+            // vertical scrollbar in or out, and realizes the first rows and with them the row header).
             grdGCode.SizeChanged += (s, ea) => RefreshDataColumnWidth();
+            grdGCode.AddHandler(ScrollViewer.ScrollChangedEvent, new ScrollChangedEventHandler((s, ea) =>
+            {
+                if (ea.ViewportWidthChange != 0d || ea.ExtentHeightChange != 0d)
+                    RefreshDataColumnWidth();
+            }));
 
             RefreshDataColumnWidth();
         }
 
         private bool _widthRefreshPending = false;
 
-        // Known WPF DataGrid quirk: a Width="*" column (the Data column here) can compute far narrower than
-        // its actual share on a layout pass with no/few realized rows - especially combined with row
-        // virtualization - and only corrects itself once something forces a star-width recalculation (e.g.
-        // the user dragging a column splitter). Toggling the width off Star and back forces that
-        // recalculation.
+        // Give the Data column all the width the other columns leave.
         //
-        // Deferred to Loaded priority because WHEN it runs is the whole point: run it inline and it measures
-        // the same not-yet-realized grid that caused the problem in the first place, which is exactly why the
-        // UserControl_Loaded call never fixed the collapsed-at-startup case. Posting it behind the layout
-        // pass means there are real rows and a real viewport width to measure against.
+        // This is arithmetic rather than Width="*" because WPF shares star widths out across realized ROWS.
+        // With none on screen the columns keep their minimums, and nothing revisits them when rows do turn up.
+        // That happened with no program loaded (2026-08-04) and again with a sectioned program, whose sections
+        // all start closed: 90 px of Data beside 335 px of nothing, and opening a section did not fix it
+        // (2026-12-28). Toggling the column off Star and back only re-ran the same sharing over no rows.
         //
-        // The pending flag collapses a burst (ItemsChanged can fire repeatedly for one logical change) into a
-        // single recalculation instead of queueing one dispatcher operation per notification.
+        // Deferred to Loaded priority so it measures after the layout pass. The pending flag collapses a burst
+        // (ItemsChanged can fire repeatedly for one logical change) into a single recalculation.
         private void RefreshDataColumnWidth()
         {
             if (_widthRefreshPending)
@@ -344,35 +345,25 @@ namespace CNC.Controls
             Dispatcher.BeginInvoke(new System.Action(() =>
             {
                 _widthRefreshPending = false;
+
+                // The viewport already excludes the vertical scrollbar.
+                var viewer = UIUtils.GetScrollViewer(grdGCode);
+                double avail = viewer == null ? 0d : viewer.ViewportWidth;
+                if (avail <= 0d)
+                    return;     // not on screen yet - SizeChanged brings us back
+
                 var dataColumn = grdGCode.Columns[2];
+                double target = System.Math.Floor(avail - grdGCode.RowHeaderActualWidth
+                                                        - grdGCode.Columns[0].ActualWidth - grdGCode.Columns[1].ActualWidth);
+                bool fits = target >= dataColumn.MinWidth;
+                target = System.Math.Max(target, dataColumn.MinWidth);
 
-                // Star width is distributed across the CELLS panel, so with no rows there is nothing to
-                // distribute over and the columns keep whatever they resolved to on the very first pass -
-                // which is the pass where the grid's own ActualWidth is still 0, i.e. their MinWidths.
-                // Measured 2026-08-04: grid 1092.9 wide, ScrollViewer Extent 0.0, columns stuck at
-                // 60/30/20. Re-toggling Star could never fix that; it re-runs the same distribution over
-                // the same nothing. So when the grid is empty, do the arithmetic here - the viewport width
-                // really is known by this point - and hand the column back to Star as soon as rows exist.
-                double avail = grdGCode.ActualWidth;
-                bool empty = grdGCode.Items.Count == 0;
+                if (System.Math.Abs(dataColumn.ActualWidth - target) >= 1d)
+                    dataColumn.Width = new DataGridLength(target);
 
-                if (empty && avail > 0)
-                {
-                    double used = 0;
-                    for (int i = 0; i < grdGCode.Columns.Count - 1; i++)
-                        used += grdGCode.Columns[i].ActualWidth;
-
-                    // Leave room for the vertical scrollbar / grid lines so the last column never forces a
-                    // horizontal scrollbar into existence.
-                    double target = avail - used - 4;
-                    if (target > dataColumn.MinWidth)
-                        dataColumn.Width = new DataGridLength(target);
-                }
-                else
-                {
-                    dataColumn.Width = new DataGridLength(0);
-                    dataColumn.Width = new DataGridLength(1, DataGridLengthUnitType.Star);
-                }
+                // Sized to fit, there is nothing to scroll sideways to. Left on Auto, opening a section showed
+                // the horizontal scrollbar for the one pass before the column shrank, and it then stayed.
+                grdGCode.HorizontalScrollBarVisibility = fits ? ScrollBarVisibility.Hidden : ScrollBarVisibility.Auto;
             }), System.Windows.Threading.DispatcherPriority.Loaded);
         }
 
