@@ -482,8 +482,8 @@ namespace GCode_Sender
                 return;
 
             bool isVise = SelectedFixture != null && SelectedFixture.Kind == FixtureKind.MachinistVise;
-            // "Stock size is exact" (chkExactSize) is only enabled/meaningful while Measure is also checked
-            // (see its XAML IsEnabled binding) - same "the entered numbers ARE the true size, not a
+            // "Stock size is exact" (chkExactSize) only means anything, and is only shown, while Measure is also checked
+            // (see its XAML Visibility binding) - same "the entered numbers ARE the true size, not a
             // conservative buffer" case the vise is always in, just opt-in per run instead of per fixture kind.
             bool isExact = !isVise && chkMeasure.IsChecked == true && chkExactSize.IsChecked == true;
 
@@ -503,9 +503,11 @@ namespace GCode_Sender
             }
             else
             {
-                fldWidth.Label = "Est. width (X):";
-                fldHeight.Label = "Est. height (Y):";
-                fldThickness.Label = "Est. thickness (Z):";
+                // Without Measure nothing is estimated: these numbers are the stock.
+                bool estimate = chkMeasure.IsChecked == true;
+                fldWidth.Label = estimate ? "Est. width (X):" : "Width (X):";
+                fldHeight.Label = estimate ? "Est. height (Y):" : "Height (Y):";
+                fldThickness.Label = estimate ? "Est. thickness (Z):" : "Thickness (Z):";
                 txtSizeHint.Text = chkMeasure.IsChecked == true
                     ? "Estimate only - make it a few mm larger than actual so the far-corner probes land just outside the stock. Probing measures the true size."
                     : "Actual stock size.";

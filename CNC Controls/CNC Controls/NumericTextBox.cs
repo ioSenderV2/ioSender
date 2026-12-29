@@ -79,9 +79,12 @@ namespace CNC.Controls
         }
 
         // The box never had the focus, so nothing that waits for it to leave would hear about the new number.
+        // The event alone is not enough: WPF calls OnLostFocus when the focus really moves, not when the event
+        // is raised by hand, so a length box showed the new number while everything behind it kept the old one.
         private void CommitFromPad(double value)
         {
             Text = Math.Round(value, np.Precision).ToString(np.DisplayFormat, CultureInfo.InvariantCulture);
+            CommitEdit();
             RaiseEvent(new RoutedEventArgs(LostFocusEvent, this));
         }
 

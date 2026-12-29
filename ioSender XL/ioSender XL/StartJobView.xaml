@@ -353,7 +353,7 @@
                         <StackPanel x:Name="pnlStock" Margin="6" Grid.IsSharedSizeScope="True">
                             <StackPanel Orientation="Horizontal" Margin="0,0,0,2">
                                 <CheckBox x:Uid="ls_exactsize" x:Name="chkExactSize" Content="Stock size is exact" IsChecked="False" VerticalAlignment="Center"
-                                          IsEnabled="{Binding ElementName=chkMeasure, Path=IsChecked}"
+                                          Visibility="{Binding ElementName=chkMeasure, Path=IsChecked, Converter={StaticResource ToVisibleConverter}}"
                                           ToolTip="Off (default): width/height above are a conservative ESTIMATE - a few mm larger than actual - so far-corner references land safely outside the stock. On: they are treated as exact, and corners 2-4 probe close to their computed true position instead (corner 2 assumes near-zero skew; corners 3/4 use the skew measured from corners 1-2). Faster and tighter, but a wrong entered size can miss the stock - only enable if you trust the numbers."/>
                             </StackPanel>
                             <StackPanel x:Name="pnlMaterial" Orientation="Horizontal" Margin="0,4,0,4">
