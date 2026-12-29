@@ -20,10 +20,37 @@ using CNC.Core;
 
 namespace CNC.Controls
 {
+    /// <summary>
+    /// Battery level of the connected Xbox controller, as shown under the jog pad. XInput only gives four
+    /// steps, so it is shown as a word and not as a percentage. No pad, a wired pad, or a pad that does not
+    /// report its battery all read as not known, and nothing is shown.
+    /// </summary>
+    public class GamepadBattery : ViewModelBase
+    {
+        private XInputBatteryLevel? level;
+
+        public bool IsKnown { get { return level != null; } }
+        public bool IsLow { get { return level != null && level <= XInputBatteryLevel.Low; } }
+        public string Level { get { return level == null ? string.Empty : level.ToString(); } }
+
+        public void Set(XInputBatteryLevel? value)
+        {
+            if (level == value)
+                return;
+            level = value;
+            OnPropertyChanged(nameof(IsKnown));
+            OnPropertyChanged(nameof(IsLow));
+            OnPropertyChanged(nameof(Level));
+        }
+    }
+
     public static class GamepadInput
     {
         /// <summary>Polling/button-edge service. Null until Attach has run (or if XInput is unavailable).</summary>
         public static ControllerService Service { get; private set; }
+
+        /// <summary>The pad's battery, for display. Never null; IsKnown is false until there is a real reading.</summary>
+        public static GamepadBattery Battery { get; } = new GamepadBattery();
 
         /// <summary>Button -> action mapping driving jog and realtime commands.</summary>
         public static ControllerMapper Mapper { get; private set; }

@@ -48,6 +48,25 @@
             </ResourceDictionary.MergedDictionaries>
         </ResourceDictionary>
     </UserControl.Resources>
+    <DockPanel>
+        <!-- Outside the grid below, which is disabled while a job runs: the reading stays legible then. -->
+        <StackPanel DockPanel.Dock="Bottom" Orientation="Horizontal" HorizontalAlignment="Center" Margin="0,4,0,0"
+                    DataContext="{x:Static local:GamepadInput.Battery}"
+                    Visibility="{Binding Path=IsKnown, Converter={StaticResource IsVisibleConverter}}">
+            <TextBlock x:Uid="txt_controllerBattery" Text="Controller battery:" Margin="0,0,5,0"/>
+            <TextBlock Text="{Binding Path=Level}">
+                <TextBlock.Style>
+                    <Style TargetType="TextBlock">
+                        <Style.Triggers>
+                            <DataTrigger Binding="{Binding Path=IsLow}" Value="True">
+                                <Setter Property="Foreground" Value="#FFD32F2F"/>
+                                <Setter Property="FontWeight" Value="Bold"/>
+                            </DataTrigger>
+                        </Style.Triggers>
+                    </Style>
+                </TextBlock.Style>
+            </TextBlock>
+        </StackPanel>
     <Grid>
         <Grid.IsEnabled>
             <MultiBinding Converter="{StaticResource LogicalOrConverter}">
@@ -245,4 +264,5 @@
             </StackPanel>
         </StackPanel>
     </Grid>
+    </DockPanel>
 </UserControl>

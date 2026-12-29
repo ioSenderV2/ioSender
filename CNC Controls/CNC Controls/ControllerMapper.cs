@@ -92,7 +92,7 @@ namespace CNC.Controls
                 lastBatteryLevel = -1;
                 nextBatteryCheck = DateTime.MinValue;   // check on the next poll tick
             };
-            service.Disconnected += (s, e) => { lastBatteryType = null; lastBatteryLevel = -1; };
+            service.Disconnected += (s, e) => { lastBatteryType = null; lastBatteryLevel = -1; GamepadInput.Battery.Set(null); };
             service.Polled += (s, e) => CheckBattery();
 
             // Analog stick/trigger jogging runs on its own background thread rather than off the UI-thread
@@ -464,12 +464,16 @@ namespace CNC.Controls
             XInputBatteryType type;
             XInputBatteryLevel level;
             if (!XInput.GetBatteryInfo(service.ControllerIndex, out type, out level))
+            {
+                GamepadInput.Battery.Set(null);
                 return;
+            }
 
             if ((lastBatteryType != type || lastBatteryLevel != (int)level) && CNC.Core.DebugLog.Enabled)
                 CNC.Core.DebugLog.Write("controller", string.Format("battery: type={0} level={1}", type, level));
 
             bool onBattery = type == XInputBatteryType.Alkaline || type == XInputBatteryType.NiMH;
+            GamepadInput.Battery.Set(onBattery ? level : (XInputBatteryLevel?)null);
             if (onBattery && level <= XInputBatteryLevel.Low && lastBatteryLevel != (int)level)
             {
                 string msg = level == XInputBatteryLevel.Empty
