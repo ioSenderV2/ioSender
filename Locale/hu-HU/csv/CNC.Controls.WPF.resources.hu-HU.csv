@@ -2085,3 +2085,11 @@ CNC.Controls.WPF.g.en-US.resources:firmwarerollbackdialog.baml,btn_fwRollbackOk:
 CNC.Controls.WPF.g.en-US.resources:firmwarerollbackdialog.baml,btn_fwRollbackCancel:System.Windows.Controls.ContentControl.Content,Button,True,True,,Cancel
 CNC.Controls.WPF.g.en-US.resources:machinesetupwizard.baml,btn_rollBackFw:System.Windows.Controls.ContentControl.Content,Button,True,True,,Roll Back...
 CNC.Controls.WPF.g.en-US.resources:machinesetupwizard.baml,btn_rollBackFw:System.Windows.FrameworkElement.ToolTip,ToolTip,True,True,,"Put back an earlier build: one of the last five this ioSender installed, or one published on GitHub."
+CNC.Controls.WPF.g.en-US.resources:gcodelistcontrol.baml,mnu_expandSections:System.Windows.Controls.HeaderedItemsControl.Header,Menu,True,True,,Expand all
+CNC.Controls.WPF.g.en-US.resources:gcodelistcontrol.baml,mnu_expandSections:System.Windows.FrameworkElement.ToolTip,ToolTip,True,True,,Open every section of the program.
+CNC.Controls.WPF.g.en-US.resources:gcodelistcontrol.baml,mnu_collapseSections:System.Windows.Controls.HeaderedItemsControl.Header,Menu,True,True,,Collapse all
+CNC.Controls.WPF.g.en-US.resources:gcodelistcontrol.baml,mnu_collapseSections:System.Windows.FrameworkElement.ToolTip,ToolTip,True,True,,Close every section of the program.
+CNC.Controls.WPF.g.en-US.resources:gcodelistcontrol.baml,mnu_expandSectionsGrp:System.Windows.Controls.HeaderedItemsControl.Header,Menu,True,True,,Expand all
+CNC.Controls.WPF.g.en-US.resources:gcodelistcontrol.baml,mnu_expandSectionsGrp:System.Windows.FrameworkElement.ToolTip,ToolTip,True,True,,Open every section of the program.
+CNC.Controls.WPF.g.en-US.resources:gcodelistcontrol.baml,mnu_collapseSectionsGrp:System.Windows.Controls.HeaderedItemsControl.Header,Menu,True,True,,Collapse all
+CNC.Controls.WPF.g.en-US.resources:gcodelistcontrol.baml,mnu_collapseSectionsGrp:System.Windows.FrameworkElement.ToolTip,ToolTip,True,True,,Close every section of the program.

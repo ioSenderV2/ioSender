@@ -51,6 +51,9 @@
                 <MenuItem x:Uid="mnu_startFromHere" Header="Start from here" IsEnabled="{Binding Path=SingleSelected}" Click="StartHere_Click" ToolTip="Run the program starting at the selected line."/>
                 <MenuItem x:Uid="mnu_copyToMDI" Header="Copy to MDI" IsEnabled="{Binding Path=SingleSelected}" Click="CopyMDI_Click" ToolTip="Copy the selected line's g-code to the MDI input."/>
 				<MenuItem x:Uid="mnu_ToggleBreak" Header="Toggle Break" IsEnabled="{Binding Path=SingleSelected}" Click="ToggleBreak_Click" ToolTip="Toggle a breakpoint on the selected line to pause the job when it is reached."/>
+                <Separator x:Name="sepSections"/>
+                <MenuItem x:Uid="mnu_expandSections" x:Name="mnuExpandSections" Header="Expand all" Click="ExpandSections_Click" ToolTip="Open every section of the program."/>
+                <MenuItem x:Uid="mnu_collapseSections" x:Name="mnuCollapseSections" Header="Collapse all" Click="CollapseSections_Click" ToolTip="Close every section of the program."/>
                 <Separator/>
                 <MenuItem x:Uid="mnu_saveProgram" x:Name="mnuSaveProgram" Header="Save program..." Click="SaveProgram_Click" ToolTip="Save the currently loaded program to a file."/>
                 <MenuItem x:Uid="mnu_transformCtx" x:Name="mnuTransform" Header="Transform" />
@@ -67,8 +70,12 @@
                             <Setter.Value>
                                 <ControlTemplate TargetType="{x:Type GroupItem}">
                                     <!-- Groups default collapsed so the whole toolpath outline is visible after
-                                         loading; expand individually via the chevron. -->
-                                    <Expander IsExpanded="False" Background="#FFEFEFEF" BorderBrush="#FFCCCCCC" BorderThickness="0,0,0,1">
+                                         loading; expand individually via the chevron, or all of them from
+                                         either right-click menu. The open/closed state is kept in code-behind
+                                         (see IsSectionOpen): a section scrolled out of view has no Expander. -->
+                                    <Expander IsExpanded="False" Loaded="Section_Loaded" DataContextChanged="Section_DataContextChanged"
+                                              Expanded="Section_Toggled" Collapsed="Section_Toggled" ToggleButton.Click="Section_Click"
+                                              Background="#FFEFEFEF" BorderBrush="#FFCCCCCC" BorderThickness="0,0,0,1">
                                         <Expander.Header>
                                             <!-- Context menu lives on the header only (not the Expander) so gcode-line
                                                  right-clicks fall through to the DataGrid's line menu. -->
@@ -77,6 +84,9 @@
                                                     <ContextMenu>
                                                         <MenuItem x:Uid="mnu_startFromToolpath" Header="Start from this toolpath" Click="StartSection_Click" ToolTip="Run the program starting at the first line of this toolpath."/>
                                                         <MenuItem x:Uid="mnu_runOneToolpath" Header="Run just this toolpath" Click="RunSection_Click" ToolTip="Run only the lines belonging to this toolpath, then stop."/>
+                                                        <Separator/>
+                                                        <MenuItem x:Uid="mnu_expandSectionsGrp" Header="Expand all" Click="ExpandSections_Click" ToolTip="Open every section of the program."/>
+                                                        <MenuItem x:Uid="mnu_collapseSectionsGrp" Header="Collapse all" Click="CollapseSections_Click" ToolTip="Close every section of the program."/>
                                                         <Separator/>
                                                         <MenuItem x:Uid="mnu_saveProgramGrp" Header="Save program..." Click="SaveProgram_Click" ToolTip="Save the currently loaded program to a file."/>
                                                     </ContextMenu>

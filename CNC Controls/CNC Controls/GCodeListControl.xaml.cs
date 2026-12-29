@@ -746,6 +746,9 @@ namespace CNC.Controls
         // to the loaded job - a wizard's generated program has no transformer pipeline.
         private void ctxMenu_Opened(object sender, RoutedEventArgs e)
         {
+            sepSections.Visibility = mnuExpandSections.Visibility = mnuCollapseSections.Visibility =
+                grdGCode.Items.GroupDescriptions.Count > 0 ? Visibility.Visible : Visibility.Collapsed;
+
             mnuSaveProgram.IsEnabled = _program != null ? _program.Count > 0 : GCode.File.IsLoaded;
 
             mnuTransform.Items.Clear();
@@ -757,6 +760,93 @@ namespace CNC.Controls
                 mnuTransform.Items.Add(item);
             }
             mnuTransform.IsEnabled = GCode.File.IsLoaded && names.Count > 0;
+        }
+
+        // --- Which sections are open -------------------------------------------------------------------
+        // Kept here rather than in the Expanders, because the list is virtualized: a section scrolled out of
+        // view has no Expander, and a recycled one still carries the state of the section it showed before.
+        // Each Expander takes its state from here when it comes into view (Loaded / DataContextChanged), and a
+        // click on its header is what changes it.
+        private bool _sectionsOpen = false;     // what every section is, except those listed below
+        private readonly HashSet<string> _sectionExceptions = new HashSet<string>();
+        private object _sectionsProgram = null; // first block of the program the state above belongs to
+
+        // A different program starts with every section closed. Recognized by its first block, as programs
+        // arrive by several routes (file load, Work Order, SetProgram) with no common notification.
+        private void ForgetSectionsOfOldProgram()
+        {
+            var list = grdGCode.DataContext as System.Collections.IList;
+            if (list == null || list.Count == 0 || ReferenceEquals(list[0], _sectionsProgram))
+                return;
+
+            _sectionsProgram = list[0];
+            _sectionsOpen = false;
+            _sectionExceptions.Clear();
+        }
+
+        private bool IsSectionOpen(CollectionViewGroup section)
+        {
+            ForgetSectionsOfOldProgram();
+            return _sectionsOpen != _sectionExceptions.Contains(section.Name as string ?? string.Empty);
+        }
+
+        private void ShowSectionState(object sender)
+        {
+            var expander = sender as Expander;
+            var section = expander?.DataContext as CollectionViewGroup;
+            if (section != null)
+                expander.IsExpanded = IsSectionOpen(section);
+        }
+
+        private void Section_Loaded(object sender, RoutedEventArgs e)
+        {
+            ShowSectionState(sender);
+        }
+
+        private void Section_DataContextChanged(object sender, DependencyPropertyChangedEventArgs e)
+        {
+            ShowSectionState(sender);
+        }
+
+        // Not every change is the operator's: WPF keeps its own record of a virtualized section's state and
+        // puts it back when the section returns to view, which undid Collapse all for the sections off screen.
+        // So put ours back - deferred, because a real click changes the state first and reports it second.
+        private void Section_Toggled(object sender, RoutedEventArgs e)
+        {
+            Dispatcher.BeginInvoke(new System.Action(() => ShowSectionState(sender)),
+                                   System.Windows.Threading.DispatcherPriority.Loaded);
+        }
+
+        private void Section_Click(object sender, RoutedEventArgs e)
+        {
+            var expander = sender as Expander;
+            var section = expander?.DataContext as CollectionViewGroup;
+            if (section == null || expander.IsExpanded == IsSectionOpen(section))
+                return;
+
+            string name = section.Name as string ?? string.Empty;
+            if (!_sectionExceptions.Remove(name))
+                _sectionExceptions.Add(name);
+        }
+
+        private void ExpandSections_Click(object sender, RoutedEventArgs e)
+        {
+            SetAllSections(true);
+        }
+
+        private void CollapseSections_Click(object sender, RoutedEventArgs e)
+        {
+            SetAllSections(false);
+        }
+
+        private void SetAllSections(bool open)
+        {
+            ForgetSectionsOfOldProgram();
+            _sectionsOpen = open;
+            _sectionExceptions.Clear();
+
+            foreach (var expander in KeyMapEditor.FindVisualChildren<Expander>(grdGCode).ToList())
+                ShowSectionState(expander);
         }
 
         private void Transform_Click(object sender, RoutedEventArgs e)

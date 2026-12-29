@@ -883,7 +883,7 @@ namespace CNC.Controls
             UpdateJogPresetRadios();
         }
 
-        private static IEnumerable<T> FindVisualChildren<T>(DependencyObject parent) where T : DependencyObject
+        internal static IEnumerable<T> FindVisualChildren<T>(DependencyObject parent) where T : DependencyObject
         {
             if (parent == null)
                 yield break;
