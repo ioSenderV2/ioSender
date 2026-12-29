@@ -116,6 +116,19 @@ namespace RenderHarness
                 }
                 return new Window { Content = row, Background = System.Windows.Media.Brushes.WhiteSmoke, SizeToContent = SizeToContent.WidthAndHeight };
             },
+            // A flash in progress, and the longest thing it ends on.
+            ["FirmwareFlashDialog"] = () => new FirmwareFlashDialog(status =>
+            {
+                status("Flashing build 6b5ecbe. Leave the USB cable connected and the power on.");
+                System.Threading.Thread.Sleep(System.Threading.Timeout.Infinite);
+                return null;
+            }),
+            ["FirmwareFlashDialogDone"] = () => new FirmwareFlashDialog(status => new FirmwareFlashDialog.Outcome
+            {
+                Text = "Flash failed: no UF2 bootloader drive appeared within 60 seconds - is the board's USB cable connected to this PC?" +
+                       "\n\nThe board is not answering on 192.168.1.177:23. Turn its power off and on, then press Reconnect.",
+                Disconnected = true
+            }),
             ["RestorePointDialog"] = () => new CNC.Controls.RestorePointDialog(),
 
             // The offset review table with BOTH position rows ticked - the tallest the footer ever gets,

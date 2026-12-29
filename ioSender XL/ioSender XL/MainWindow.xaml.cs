@@ -168,6 +168,8 @@ namespace GCode_Sender
             // same pattern as CameraConfig.DeviceEnumerator below.
             SimulatorManager.SwitchToSimulatorForRun = SwitchToSimulatorForRun;
             SimulatorManager.RestoreConnectionAfterSimulate = RestoreConnectionAfterSimulate;
+            FirmwareUpdateManager.DisconnectForFlash = DisconnectForFlash;
+            FirmwareUpdateManager.Reconnect = ReconnectAfterFlash;
 
             // Firmware update check: a dev-build ioSender (BuildInfo.Version == "dev", the same
             // predicate CheckForUpdatesDevBuild keys on) prefers the LOCAL firmware repo's fresh
@@ -2853,6 +2855,8 @@ namespace GCode_Sender
             // Reconnect: drop the current connection first so the dialog can switch targets/simulators.
             if (Comms.com != null && Comms.com.IsOpen)
                 Disconnect("reconnecting");
+            else    // closed by something else: still make the handshake run, or $I keeps the old controller's answers
+                (jobView() as JobView)?.PrepareForReconnect();
 
             int res = AppConfig.Settings.Connect(Title, (GrblViewModel)DataContext, App.Current.Dispatcher);
             if (res == 0 && Comms.com != null && Comms.com.IsOpen)
@@ -2933,6 +2937,50 @@ namespace GCode_Sender
             (jobView() as JobView)?.PrepareForReconnect();
 
             UpdateSimulatorTint();
+        }
+
+        // Drop the connection for a firmware flash, first sending the command (if any) that puts the board in
+        // its bootloader. Polling stops before that goes out: a poll into a rebooting board would start the
+        // auto-reconnect while the flash is running.
+        private void DisconnectForFlash(string command)
+        {
+            if (Comms.com == null || !Comms.com.IsOpen)
+                return;
+
+            var model = (GrblViewModel)DataContext;
+
+            LogDisconnect("firmware update");
+            SimulatorManager.RememberMachine();
+            MachineOffsets.CaptureFromMachine(model);
+
+            model.Poller.SetState(0);
+            model.IsReady = false;
+            (jobView() as JobView)?.PrepareForReconnect();
+
+            if (command != null)
+            {
+                Comms.com.WriteCommand(command);
+                EventUtils.RunPumped(() => Thread.Sleep(1000));   // let it leave before the close
+            }
+
+            Comms.com.Close();
+            model.ConnectionTarget = null;
+            UpdateSimulatorTint();
+        }
+
+        // Back to the same controller after a flash, handshake included, so $I reports the new build.
+        private bool ReconnectAfterFlash(string target)
+        {
+            int res = AppConfig.Settings.ConnectTo(Title, (GrblViewModel)DataContext, App.Current.Dispatcher, target);
+            bool ok = res == 0 && Comms.com != null && Comms.com.IsOpen;
+            if (ok)
+            {
+                Comms.com.PurgeQueue();
+                jobView()?.Activate(true, ViewType.Startup);
+                ForceMachineSetupIfNeeded();
+            }
+            UpdateSimulatorTint();
+            return ok;
         }
 
         // Job tab Run dropdown "Simulate" support (registered onto SimulatorManager's hooks - see the
@@ -3116,7 +3164,7 @@ namespace GCode_Sender
 
             new Thread(() =>
             {
-                bool reachable = ProbeGrblTelnet(ip, 23, 1500);
+                bool reachable = FirmwareUpdateManager.ProbeGrblTelnet(ip, 23, 1500);
                 Dispatcher.BeginInvoke(new System.Action(() =>
                 {
                     try
@@ -3151,71 +3199,6 @@ namespace GCode_Sender
                     }
                 }), DispatcherPriority.ApplicationIdle);
             }) { IsBackground = true }.Start();
-        }
-
-        /// <summary>
-        /// Is there a grblHAL on host:port that actually TALKS - not merely something that accepts a socket?
-        /// </summary>
-        /// <remarks>
-        /// This used to be a TCP reachability check: connect, and if the handshake completed call it good.
-        /// That is not the question being asked. The caller is about to THROW AWAY A WORKING SERIAL LINK on
-        /// the strength of this answer, so the bar has to be "the controller responds", not "a port is open".
-        ///
-        /// 2026-09-15: during a network fault the controller had an IP and something completed the TCP
-        /// handshake on 23, but nothing answered g-code. The migration duly dropped serial, connected to a
-        /// mute socket, and the connect handshake's $I went unanswered five times - which raises the
-        /// "could not read capabilities" prompt, whose "stay connected" option sends $C. That is how the
-        /// machine ended up in CHECK MODE after a network outage.
-        ///
-        /// So: send '?' and require a status report back. '?' is a realtime command answered from the
-        /// controller's own input handler rather than the g-code queue, so it replies even on a machine
-        /// that is running, held or alarmed - there is no state in which a live grblHAL stays silent to it.
-        /// A report is anything between '&lt;' and '&gt;', which is cheap to recognise and impossible to
-        /// fake by a port merely being open.
-        /// </remarks>
-        private static bool ProbeGrblTelnet(string host, int port, int timeoutMs)
-        {
-            try
-            {
-                using (var client = new System.Net.Sockets.TcpClient())
-                {
-                    var ar = client.BeginConnect(host, port, null, null);
-                    if (!ar.AsyncWaitHandle.WaitOne(timeoutMs))
-                        return false;
-                    client.EndConnect(ar);
-                    if (!client.Connected)
-                        return false;
-
-                    var stream = client.GetStream();
-                    stream.WriteByte(0x3F);   // '?' - realtime status request
-                    stream.Flush();
-
-                    var buf = new byte[256];
-                    var sb = new System.Text.StringBuilder();
-                    var sw = System.Diagnostics.Stopwatch.StartNew();
-                    while (sw.ElapsedMilliseconds < timeoutMs)
-                    {
-                        if (!stream.DataAvailable)
-                        {
-                            System.Threading.Thread.Sleep(20);
-                            continue;
-                        }
-                        int n = stream.Read(buf, 0, buf.Length);
-                        if (n <= 0)
-                            break;
-                        sb.Append(System.Text.Encoding.ASCII.GetString(buf, 0, n));
-                        string seen = sb.ToString();
-                        int lt = seen.IndexOf('<');
-                        if (lt >= 0 && seen.IndexOf('>', lt) > lt)
-                            return true;   // a real status report - this is a grblHAL and it is listening
-                    }
-                    return false;   // accepted the socket and said nothing: NOT worth losing serial for
-                }
-            }
-            catch
-            {
-                return false;
-            }
         }
 
         // Tint the bottom run-control bar pale yellow while connected to the simulator (Base.StartSimulator is

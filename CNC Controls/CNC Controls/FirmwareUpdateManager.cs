@@ -351,6 +351,118 @@ namespace CNC.Controls
             }
         }
 
+        // MainWindow's side of a flash, registered at startup (CNC Controls cannot reference it). The first
+        // sends the given command, or none for null, and closes the connection; the second connects to the
+        // target again and returns true once it is up. Both on the UI thread.
+        public static Action<string> DisconnectForFlash { get; set; }
+        public static Func<string, bool> Reconnect { get; set; }
+
+        /// <summary>Wait for the board to come back on a connection target (COMx:..., host:port, ws://...).</summary>
+        public static bool WaitForController(string target, int timeoutMs)
+        {
+            bool ws = target.StartsWith("ws://", StringComparison.OrdinalIgnoreCase);
+            string[] part = (ws ? target.Substring(5) : target).Split(':');
+            bool serial = !ws && target.StartsWith("com", StringComparison.OrdinalIgnoreCase);
+            int port;
+            if (part.Length < 2 || !int.TryParse(part[1].TrimEnd('/'), out port))
+                port = ws ? 80 : 23;
+
+            var clock = System.Diagnostics.Stopwatch.StartNew();
+            while (clock.ElapsedMilliseconds < timeoutMs)
+            {
+                if (serial)
+                {
+                    if (Array.Exists(System.IO.Ports.SerialPort.GetPortNames(), n => n.Equals(part[0], StringComparison.OrdinalIgnoreCase)))
+                    {
+                        System.Threading.Thread.Sleep(2000);   // the port shows up before the firmware is ready
+                        return true;
+                    }
+                }
+                else if (ws ? ProbeTcp(part[0], port, 1500) : ProbeGrblTelnet(part[0], port, 1500))
+                {
+                    System.Threading.Thread.Sleep(500);        // let the board drop the probe's session
+                    return true;
+                }
+                System.Threading.Thread.Sleep(500);
+            }
+            return false;
+        }
+
+        private static bool ProbeTcp(string host, int port, int timeoutMs)
+        {
+            try
+            {
+                using (var client = new System.Net.Sockets.TcpClient())
+                    return client.ConnectAsync(host, port).Wait(timeoutMs) && client.Connected;
+            }
+            catch { return false; }
+        }
+
+        /// <summary>
+        /// Is there a grblHAL on host:port that actually TALKS - not merely something that accepts a socket?
+        /// </summary>
+        /// <remarks>
+        /// This used to be a TCP reachability check: connect, and if the handshake completed call it good.
+        /// That is not the question being asked. The caller is about to THROW AWAY A WORKING SERIAL LINK on
+        /// the strength of this answer, so the bar has to be "the controller responds", not "a port is open".
+        ///
+        /// 2026-09-15: during a network fault the controller had an IP and something completed the TCP
+        /// handshake on 23, but nothing answered g-code. The migration duly dropped serial, connected to a
+        /// mute socket, and the connect handshake's $I went unanswered five times - which raises the
+        /// "could not read capabilities" prompt, whose "stay connected" option sends $C. That is how the
+        /// machine ended up in CHECK MODE after a network outage.
+        ///
+        /// So: send '?' and require a status report back. '?' is a realtime command answered from the
+        /// controller's own input handler rather than the g-code queue, so it replies even on a machine
+        /// that is running, held or alarmed - there is no state in which a live grblHAL stays silent to it.
+        /// A report is anything between '&lt;' and '&gt;', which is cheap to recognise and impossible to
+        /// fake by a port merely being open.
+        /// </remarks>
+        public static bool ProbeGrblTelnet(string host, int port, int timeoutMs)
+        {
+            try
+            {
+                using (var client = new System.Net.Sockets.TcpClient())
+                {
+                    var ar = client.BeginConnect(host, port, null, null);
+                    if (!ar.AsyncWaitHandle.WaitOne(timeoutMs))
+                        return false;
+                    client.EndConnect(ar);
+                    if (!client.Connected)
+                        return false;
+
+                    var stream = client.GetStream();
+                    stream.WriteByte(0x3F);   // '?' - realtime status request
+                    stream.Flush();
+
+                    var buf = new byte[256];
+                    var sb = new System.Text.StringBuilder();
+                    var sw = System.Diagnostics.Stopwatch.StartNew();
+                    while (sw.ElapsedMilliseconds < timeoutMs)
+                    {
+                        if (!stream.DataAvailable)
+                        {
+                            System.Threading.Thread.Sleep(20);
+                            continue;
+                        }
+                        int n = stream.Read(buf, 0, buf.Length);
+                        if (n <= 0)
+                            break;
+                        sb.Append(System.Text.Encoding.ASCII.GetString(buf, 0, n));
+                        string seen = sb.ToString();
+                        int lt = seen.IndexOf('<');
+                        if (lt >= 0 && seen.IndexOf('>', lt) > lt)
+                            return true;   // a real status report - this is a grblHAL and it is listening
+                    }
+                    return false;   // accepted the socket and said nothing: NOT worth losing serial for
+                }
+            }
+            catch
+            {
+                return false;
+            }
+        }
+
         // The RP2350 ROM bootloader's mass-storage drive: a ready removable drive with INFO_UF2.TXT in
         // its root. Checked per call (no caching) - enumeration state is exactly what's being polled.
         private static string FindUf2Drive()

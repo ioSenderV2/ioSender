@@ -2078,3 +2078,5 @@ CNC.Controls.WPF.g.en-US.resources:machinesetupwizard.baml,fld_tloApproach:CNC.C
 CNC.Controls.WPF.g.en-US.resources:machinesetupwizard.baml,fld_tloApproach:System.Windows.FrameworkElement.ToolTip,ToolTip,True,True,,"When a tool is measured, the machine moves down quickly until it is this far above the point where the reference tool touched, then searches slowly. Make it larger than the amount your longest tool sticks out beyond the reference tool. A tool that touches sooner still stops. Enter 0 to go down slowly all the way."
 CNC.Controls.WPF.g.en-US.resources:jogbasecontrol.baml,txt_controllerBattery:System.Windows.Controls.TextBlock.Text,Text,True,True,,Controller battery:
 CNC.Controls.WPF.g.en-US.resources:controllerbatteryicon.baml,txt_controllerBatteryTip:System.Windows.Controls.TextBlock.Text,Text,True,True,,Controller battery:
+CNC.Controls.WPF.g.en-US.resources:firmwareflashdialog.baml,btn_fwFlashReconnect:System.Windows.Controls.ContentControl.Content,Button,True,True,,Reconnect
+CNC.Controls.WPF.g.en-US.resources:firmwareflashdialog.baml,btn_fwFlashClose:System.Windows.Controls.ContentControl.Content,Button,True,True,,Close

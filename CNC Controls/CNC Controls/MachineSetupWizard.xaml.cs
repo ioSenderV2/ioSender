@@ -3664,8 +3664,6 @@ namespace CNC.Controls
 
             _lastFirmwareKey = GrblInfo.Version + "|" + GrblInfo.DriverSha;
             _pendingFwRelease = null;
-            txtFwFlashStatus.Visibility = Visibility.Collapsed;
-            txtFwFlashStatus.Text = string.Empty;
 
             if (string.IsNullOrEmpty(GrblInfo.Version))
             {
@@ -3804,13 +3802,8 @@ namespace CNC.Controls
         // "oh, the cable isn't plugged in" scramble the confirm dialog warns network users about.
         private const int Uf2WaitSeconds = 60;
 
-        // Download the release's firmware image and flash it, once the user has already confirmed via
-        // the "Flash Firmware" choice in CheckFwUpdate_Click's dialog. Teensy: close the connection and
-        // flash the .hex via the bundled teensy_loader_cli (user presses the board's button). RP23: send
-        // $UF2 over the live connection (the driver's Bootloader Entry command - the board reboots as a
-        // UF2 mass-storage drive), close, and copy the .uf2 onto the drive; the board auto-resets. Does
-        // NOT reconnect afterward - the board reboots into the new firmware, so the user reconnects once
-        // it's back.
+        // Flash the release behind a dialog that stays up until the board is back, then reconnect when the
+        // operator says so and check that the board really is running the new build.
         private void StartFlashFirmware(FirmwareUpdateManager.ReleaseInfo release, bool rp23)
         {
             string exe = null;
@@ -3822,91 +3815,94 @@ namespace CNC.Controls
                 return;
             }
 
-            btnCheckFwUpdate.IsEnabled = false;
-            SetFwFlashStatus(release.LocalFile ? "Flashing the local build..." : "Downloading firmware...");
+            string target = AppConfig.Settings.Base.PortParams;
+            var owner = Window.GetWindow(this);
 
-            System.Threading.ThreadPool.QueueUserWorkItem(_ =>
+            var dialog = new FirmwareFlashDialog(status => FlashFirmware(release, rp23, exe, target, status)) { Owner = owner };
+            dialog.ShowDialog();
+            _pendingFwRelease = null;
+
+            if (!dialog.ReconnectRequested)
+                return;
+
+            if (FirmwareUpdateManager.Reconnect?.Invoke(target) != true)
             {
-                string error;
-                string imagePath;
-                if (release.LocalFile)
-                {
-                    // A dev machine's own build output - flash it where it lies, nothing to download.
-                    imagePath = release.AssetUrl;
-                }
-                else
-                {
-                    byte[] bytes = FirmwareUpdateManager.DownloadAsset(release.AssetUrl, out error);
-                    if (bytes == null)
-                    {
-                        SetFwFlashResult(false, "Download failed: " + error);
-                        return;
-                    }
+                AppDialogs.Show(owner, "Could not reconnect to " + target + ". Use Connect in the menu to try again.",
+                    "Update firmware", MessageBoxButton.OK, MessageBoxImage.Warning, id: "machinesetup.flashfirmware.noreconnect");
+                return;
+            }
 
-                    imagePath = System.IO.Path.Combine(System.IO.Path.GetTempPath(),
-                        "iosender-fw-" + release.DriverSha + (rp23 ? ".uf2" : ".hex"));
-                    try { System.IO.File.WriteAllBytes(imagePath, bytes); }
-                    catch (Exception ex) { SetFwFlashResult(false, "Could not save the download: " + ex.Message); return; }
-                }
+            RefreshFirmwareVersion();
 
-                string log;
-                bool ok;
-                if (rp23)
-                {
-                    // Bootloader entry goes out over the STILL-OPEN connection (works over USB serial
-                    // and telnet alike - registered .allow_blocking firmware-side, so it is accepted
-                    // even from an alarm state). The board drops the link as it reboots; close our end
-                    // right after rather than waiting for the dead link to say so.
-                    SetFwFlashStatus("Rebooting the board into its UF2 bootloader ($UF2)...");
-                    try { Comms.com.WriteCommand("$UF2"); } catch { }
-                    System.Threading.Thread.Sleep(1000);   // let the command leave before the close
-                    try { Comms.com.Close(); } catch { }
-
-                    SetFwFlashStatus("Waiting for the UF2 bootloader drive (build " + release.DriverSha + ")...");
-                    ok = FirmwareUpdateManager.FlashUf2(imagePath, Uf2WaitSeconds, out log, out error);
-                }
-                else
-                {
-                    SetFwFlashStatus("Disconnecting...");
-                    try { Comms.com.Close(); } catch { }
-                    System.Threading.Thread.Sleep(500);   // let the port fully release before the loader opens it
-
-                    SetFwFlashStatus("Waiting for you to press RESET/PROGRAM on the board (build " + release.DriverSha + ")...");
-                    ok = FirmwareUpdateManager.FlashHex(exe, imagePath, FlashWaitSeconds, out log, out error);
-                }
-                SetFwFlashResult(ok, ok
-                    ? "Flashed build " + release.DriverSha + ". Reconnect once the board finishes rebooting."
-                    : "Flash failed: " + error + (string.IsNullOrEmpty(log) ? "" : "\n" + log));
-            });
+            bool updated = string.Equals(GrblInfo.DriverSha, release.DriverSha, StringComparison.OrdinalIgnoreCase);
+            AppDialogs.Show(owner, updated
+                    ? "Update finished. The controller is running build " + release.DriverSha + ".\n\n" +
+                      "The restart lost the machine position. Home before you move anything."
+                    : "The controller is running build " + (string.IsNullOrEmpty(GrblInfo.DriverSha) ? "(unknown)" : GrblInfo.DriverSha) +
+                      ", not " + release.DriverSha + ". The update did not take.",
+                "Update firmware", MessageBoxButton.OK, updated ? MessageBoxImage.Information : MessageBoxImage.Warning,
+                id: "machinesetup.flashfirmware.done");
         }
 
-        private void SetFwFlashStatus(string text)
+        // The flash itself, on the dialog's worker thread. Teensy: close the connection and flash the .hex
+        // via the bundled teensy_loader_cli (user presses the board's button). RP23: send $UF2 (the driver's
+        // Bootloader Entry command - the board reboots as a UF2 mass-storage drive), close, and copy the .uf2
+        // onto the drive; the board auto-resets. Returns once the board answers again on target.
+        private FirmwareFlashDialog.Outcome FlashFirmware(FirmwareUpdateManager.ReleaseInfo release, bool rp23,
+            string exe, string target, System.Action<string> status)
         {
-            try
+            string error, imagePath;
+            if (release.LocalFile)
             {
-                Dispatcher.BeginInvoke((System.Action)(() =>
-                {
-                    txtFwFlashStatus.Visibility = Visibility.Visible;
-                    txtFwFlashStatus.Text = text;
-                }));
+                // A dev machine's own build output - flash it where it lies, nothing to download.
+                imagePath = release.AssetUrl;
             }
-            catch { }
-        }
+            else
+            {
+                status("Downloading build " + release.DriverSha + "...");
+                byte[] bytes = FirmwareUpdateManager.DownloadAsset(release.AssetUrl, out error);
+                if (bytes == null)
+                    return new FirmwareFlashDialog.Outcome { Text = "Download failed: " + error + "\nThe controller was not touched." };
 
-        private void SetFwFlashResult(bool ok, string text)
-        {
-            try
-            {
-                Dispatcher.BeginInvoke((System.Action)(() =>
+                imagePath = System.IO.Path.Combine(System.IO.Path.GetTempPath(),
+                    "iosender-fw-" + release.DriverSha + (rp23 ? ".uf2" : ".hex"));
+                try { System.IO.File.WriteAllBytes(imagePath, bytes); }
+                catch (Exception ex)
                 {
-                    txtFwFlashStatus.Visibility = Visibility.Visible;
-                    txtFwFlashStatus.Text = text;
-                    btnCheckFwUpdate.IsEnabled = true;
-                    if (ok)
-                        _pendingFwRelease = null;
-                }));
+                    return new FirmwareFlashDialog.Outcome { Text = "Could not save the download: " + ex.Message + "\nThe controller was not touched." };
+                }
             }
-            catch { }
+
+            // $UF2 goes out over the still-open connection (USB serial and telnet alike - registered
+            // .allow_blocking firmware-side, so it is accepted even from an alarm state).
+            status(rp23 ? "Restarting the board in update mode..." : "Disconnecting...");
+            Dispatcher.Invoke(new System.Action(() => FirmwareUpdateManager.DisconnectForFlash?.Invoke(rp23 ? "$UF2" : null)));
+
+            string log;
+            bool ok;
+            if (rp23)
+            {
+                status("Flashing build " + release.DriverSha + ". Leave the USB cable connected and the power on.");
+                ok = FirmwareUpdateManager.FlashUf2(imagePath, Uf2WaitSeconds, out log, out error);
+            }
+            else
+            {
+                status("Press RESET/PROGRAM on the board now to flash build " + release.DriverSha + ".");
+                ok = FirmwareUpdateManager.FlashHex(exe, imagePath, FlashWaitSeconds, out log, out error);
+            }
+
+            // A failed flash still waits, briefly: a board that never left its old firmware answers at once.
+            status(ok ? "Flashed. Waiting for the board to restart..." : "Flash failed. Checking whether the board still answers...");
+            bool back = FirmwareUpdateManager.WaitForController(target, ok ? 60000 : 10000);
+
+            string text = ok
+                ? "Build " + release.DriverSha + " is flashed."
+                : "Flash failed: " + error + (string.IsNullOrEmpty(log) ? "" : "\n" + log.TrimEnd());
+            text += back
+                ? "\n\nThe board is back. Press Reconnect."
+                : "\n\nThe board is not answering on " + target + ". Turn its power off and on, then press Reconnect.";
+
+            return new FirmwareFlashDialog.Outcome { Text = text, Disconnected = true };
         }
 
         #endregion
