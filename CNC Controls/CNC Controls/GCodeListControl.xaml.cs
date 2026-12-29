@@ -73,6 +73,95 @@ namespace CNC.Controls
             // loaded), even on views whose own program didn't change (e.g. the loaded-job view).
             MacroProcessor.ActiveProgramChanged += RefreshSourceHighlight;
             Unloaded += (s, e) => MacroProcessor.ActiveProgramChanged -= RefreshSourceHighlight;
+
+            // Press and hold. The finger going down can select the line under it, so what was selected before
+            // is noted first: holding a line of a multi-line selection opens the menu for all of it.
+            grdGCode.PreviewStylusDown += (s, e) =>
+            {
+                _selectedBeforeTouch = grdGCode.SelectedItems.Count < 1000 ? grdGCode.SelectedItems.Cast<object>().ToList() : null;
+            };
+            _touchMenu = new TouchHoldMenu(grdGCode, SelectHeldLine);
+
+            // Tap or click the list while it is empty to load a program. Both halves of the click have to land
+            // here: a tap that closes the open menu only delivers the second.
+            grdGCode.AddHandler(MouseLeftButtonDownEvent, new System.Windows.Input.MouseButtonEventHandler((s, e) =>
+                _pressedEmptyList = IsEmptyListClick(e)), true);
+            grdGCode.AddHandler(MouseLeftButtonUpEvent, new System.Windows.Input.MouseButtonEventHandler((s, e) =>
+            {
+                bool clicked = _pressedEmptyList && IsEmptyListClick(e);
+                _pressedEmptyList = false;
+                if (clicked)    // deferred, so the click is over and done with before a dialog opens on top of it
+                    Dispatcher.BeginInvoke(new System.Action(LoadProgram), System.Windows.Threading.DispatcherPriority.Background);
+            }), true);
+        }
+
+        private bool _pressedEmptyList = false;
+
+        private bool IsEmptyListClick(System.Windows.Input.MouseButtonEventArgs e)
+        {
+            return grdGCode.Items.Count == 0 && CanLoadProgram &&
+                    !(e.OriginalSource is System.Windows.Controls.Primitives.DataGridColumnHeader) &&
+                    UIUtils.TryFindParent<System.Windows.Controls.Primitives.DataGridColumnHeader>(e.OriginalSource as DependencyObject) == null;
+        }
+
+        // Only the view of the loaded job loads a file, and never while a job runs or another load is under
+        // way. The File menu is disabled as a whole while a job runs.
+        private bool CanLoadProgram
+        {
+            get
+            {
+                var model = DataContext as GrblViewModel;
+                return _program == null && model != null && !model.IsJobRunning && !model.IsLoading;
+            }
+        }
+
+        private void LoadProgram()
+        {
+            if (CanLoadProgram)
+                GCode.File.Open();
+        }
+
+        private void LoadProgram_Click(object sender, RoutedEventArgs e)
+        {
+            LoadProgram();
+        }
+
+        private void ShowLoadProgram(MenuItem item)
+        {
+            item.Visibility = _program == null ? Visibility.Visible : Visibility.Collapsed;
+            item.IsEnabled = CanLoadProgram;
+        }
+
+        private void sectionMenu_Opened(object sender, RoutedEventArgs e)
+        {
+            foreach (var item in ((ContextMenu)sender).Items.OfType<MenuItem>())
+                if (item.Tag as string == "load")
+                    ShowLoadProgram(item);
+        }
+
+        private readonly TouchHoldMenu _touchMenu;
+        private List<object> _selectedBeforeTouch = null;
+
+        private void SelectHeldLine(DependencyObject held)
+        {
+            _explainShow?.Stop();
+            explainPopup.IsOpen = false;    // the menu is taking its place
+
+            var row = held as DataGridRow ?? UIUtils.TryFindParent<DataGridRow>(held);
+            if (row == null)
+                return;                     // a section heading, or the empty part of the list
+
+            if (_selectedBeforeTouch != null && _selectedBeforeTouch.Contains(row.Item))
+            {
+                if (_selectedBeforeTouch.Count != grdGCode.SelectedItems.Count)
+                {
+                    grdGCode.SelectedItems.Clear();
+                    foreach (var item in _selectedBeforeTouch)
+                        grdGCode.SelectedItems.Add(item);
+                }
+            }
+            else if (!row.IsSelected)
+                grdGCode.SelectedItem = row.Item;
         }
 
         // The program this view renders. A program is just a list of G-code blocks - loaded file or wizard,
@@ -221,6 +310,8 @@ namespace CNC.Controls
             var block = _hoverBlock;
             if (block == null || _hoverRow == null || !_hoverRow.IsMouseOver)
                 return;
+            if (TouchHoldMenu.IsFingerDown)
+                return;     // a finger still down is holding for the menu; a tap has lifted by now
             _explainText = BuildExplanation(block);
             explainText.Text = _explainText;
             explainHint.Text = "click to copy";
@@ -746,6 +837,7 @@ namespace CNC.Controls
         // to the loaded job - a wizard's generated program has no transformer pipeline.
         private void ctxMenu_Opened(object sender, RoutedEventArgs e)
         {
+            ShowLoadProgram(mnuLoadProgram);
             sepSections.Visibility = mnuExpandSections.Visibility = mnuCollapseSections.Visibility =
                 grdGCode.Items.GroupDescriptions.Count > 0 ? Visibility.Visible : Visibility.Collapsed;
 

@@ -55,6 +55,7 @@
                 <MenuItem x:Uid="mnu_expandSections" x:Name="mnuExpandSections" Header="Expand all" Click="ExpandSections_Click" ToolTip="Open every section of the program."/>
                 <MenuItem x:Uid="mnu_collapseSections" x:Name="mnuCollapseSections" Header="Collapse all" Click="CollapseSections_Click" ToolTip="Close every section of the program."/>
                 <Separator/>
+                <MenuItem x:Uid="mnu_loadProgramCtx" x:Name="mnuLoadProgram" Header="Load program..." Click="LoadProgram_Click" ToolTip="Load a g-code file."/>
                 <MenuItem x:Uid="mnu_saveProgram" x:Name="mnuSaveProgram" Header="Save program..." Click="SaveProgram_Click" ToolTip="Save the currently loaded program to a file."/>
                 <MenuItem x:Uid="mnu_transformCtx" x:Name="mnuTransform" Header="Transform" />
 			</ContextMenu>
@@ -81,13 +82,14 @@
                                                  right-clicks fall through to the DataGrid's line menu. -->
                                             <DockPanel HorizontalAlignment="Stretch" Background="Transparent">
                                                 <DockPanel.ContextMenu>
-                                                    <ContextMenu>
+                                                    <ContextMenu Opened="sectionMenu_Opened">
                                                         <MenuItem x:Uid="mnu_startFromToolpath" Header="Start from this toolpath" Click="StartSection_Click" ToolTip="Run the program starting at the first line of this toolpath."/>
                                                         <MenuItem x:Uid="mnu_runOneToolpath" Header="Run just this toolpath" Click="RunSection_Click" ToolTip="Run only the lines belonging to this toolpath, then stop."/>
                                                         <Separator/>
                                                         <MenuItem x:Uid="mnu_expandSectionsGrp" Header="Expand all" Click="ExpandSections_Click" ToolTip="Open every section of the program."/>
                                                         <MenuItem x:Uid="mnu_collapseSectionsGrp" Header="Collapse all" Click="CollapseSections_Click" ToolTip="Close every section of the program."/>
                                                         <Separator/>
+                                                        <MenuItem x:Uid="mnu_loadProgramGrp" Tag="load" Header="Load program..." Click="LoadProgram_Click" ToolTip="Load a g-code file."/>
                                                         <MenuItem x:Uid="mnu_saveProgramGrp" Header="Save program..." Click="SaveProgram_Click" ToolTip="Save the currently loaded program to a file."/>
                                                     </ContextMenu>
                                                 </DockPanel.ContextMenu>

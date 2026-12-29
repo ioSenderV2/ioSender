@@ -114,7 +114,7 @@ ioSender.g.en-US.resources:mainwindow.baml,mnu_openConfigFolder:System.Windows.F
 ioSender.g.en-US.resources:mainwindow.baml,btn_copyMessage:System.Windows.FrameworkElement.ToolTip,ToolTip,True,True,,Copy the full status message to the clipboard
 ioSender.g.en-US.resources:programpanel.baml,btn_loadFolderHdr:System.Windows.Controls.ContentControl.Content,Button,True,True,,Load Folder...
 ioSender.g.en-US.resources:programpanel.baml,btn_loadFolderHdr:System.Windows.FrameworkElement.ToolTip,ToolTip,True,True,,Load a folder of per-operation g-code files as one combined program.
-ioSender.g.en-US.resources:programpanel.baml,txt_noProgramHdr:System.Windows.Controls.TextBlock.Text,Text,True,True,,No program loaded - use Load File in the menu.
+ioSender.g.en-US.resources:programpanel.baml,txt_noProgramHdr:System.Windows.Controls.TextBlock.Text,Text,True,True,,No program loaded - tap the list to load one.
 ioSender.g.en-US.resources:programpanel.baml,btn_closeFileHdr:System.Windows.Controls.ContentControl.Content,Button,True,True,,&#x2715;
 ioSender.g.en-US.resources:programpanel.baml,btn_closeFileHdr:System.Windows.FrameworkElement.ToolTip,ToolTip,True,True,,Close the loaded program.
 ioSender.g.en-US.resources:mainwindow.baml,mnu_connect:System.Windows.Controls.HeaderedItemsControl.Header,Menu,True,True,,Co_nnect...

@@ -1869,3 +1869,7 @@ CNC.Controls.WPF.g.en-US.resources:gcodelistcontrol.baml,mnu_expandSectionsGrp:S
 CNC.Controls.WPF.g.en-US.resources:gcodelistcontrol.baml,mnu_expandSectionsGrp:System.Windows.FrameworkElement.ToolTip,ToolTip,True,True,,Open every section of the program.
 CNC.Controls.WPF.g.en-US.resources:gcodelistcontrol.baml,mnu_collapseSectionsGrp:System.Windows.Controls.HeaderedItemsControl.Header,Menu,True,True,,Collapse all
 CNC.Controls.WPF.g.en-US.resources:gcodelistcontrol.baml,mnu_collapseSectionsGrp:System.Windows.FrameworkElement.ToolTip,ToolTip,True,True,,Close every section of the program.
+CNC.Controls.WPF.g.en-US.resources:gcodelistcontrol.baml,mnu_loadProgramCtx:System.Windows.Controls.HeaderedItemsControl.Header,Menu,True,True,,Load program...
+CNC.Controls.WPF.g.en-US.resources:gcodelistcontrol.baml,mnu_loadProgramCtx:System.Windows.FrameworkElement.ToolTip,ToolTip,True,True,,Load a g-code file.
+CNC.Controls.WPF.g.en-US.resources:gcodelistcontrol.baml,mnu_loadProgramGrp:System.Windows.Controls.HeaderedItemsControl.Header,Menu,True,True,,Load program...
+CNC.Controls.WPF.g.en-US.resources:gcodelistcontrol.baml,mnu_loadProgramGrp:System.Windows.FrameworkElement.ToolTip,ToolTip,True,True,,Load a g-code file.
