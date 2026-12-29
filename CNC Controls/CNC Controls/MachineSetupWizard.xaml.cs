@@ -3886,13 +3886,22 @@ namespace CNC.Controls
                 FirmwareArchive.SetNvsVersion(GrblInfo.Board, release.DriverSha, GrblInfo.NvsVersion);
             RefreshFirmwareVersion();
 
-            AppDialogs.Show(owner, updated
-                    ? "Finished. The controller is running build " + release.DriverSha + ".\n\n" +
-                      "The restart lost the machine position. Home before you move anything."
-                    : "The controller is running build " + (string.IsNullOrEmpty(GrblInfo.DriverSha) ? "(unknown)" : GrblInfo.DriverSha) +
+            if (!updated)
+            {
+                AppDialogs.Show(owner, "The controller is running build " + (string.IsNullOrEmpty(GrblInfo.DriverSha) ? "(unknown)" : GrblInfo.DriverSha) +
                       ", not " + release.DriverSha + ". The flash did not take.",
-                "Update firmware", MessageBoxButton.OK, updated ? MessageBoxImage.Information : MessageBoxImage.Warning,
-                id: "machinesetup.flashfirmware.done");
+                    "Update firmware", MessageBoxButton.OK, MessageBoxImage.Warning, id: "machinesetup.flashfirmware.done");
+                return;
+            }
+
+            string finished = "Finished. The controller is running build " + release.DriverSha + ".";
+            if (!GrblInfo.HomingEnabled)
+                AppDialogs.Show(owner, finished, "Update firmware", MessageBoxButton.OK, MessageBoxImage.Information,
+                    id: "machinesetup.flashfirmware.done");
+            else if (AppDialogs.Show(owner, finished + "\n\nThe restart lost the machine position. Home before you move anything.",
+                        "Update firmware", MessageBoxButton.YesNo, MessageBoxImage.Information, MessageBoxResult.Yes,
+                        id: "machinesetup.flashfirmware.done", yesText: "Home", noText: "Cancel") == MessageBoxResult.Yes)
+                model?.ExecuteCommand(GrblConstants.CMD_HOMING);
         }
 
         // The flash itself, on the dialog's worker thread. Teensy: close the connection and flash the .hex
