@@ -161,7 +161,7 @@ at runtime; the <a href="#features-and-fixes">full changelog</a> follows below &
 
 <section id="features-and-fixes">
 <h1>Features &amp; Fixes</h1>
-<div class="sub">Fork <code>stevenrwood/ioSender</code> &nbsp;·&nbsp; base branch <code>master</code> &nbsp;·&nbsp; <strong>460 improvements in the <code>integration</code> build.</strong> The fork ships as one all-in-one build &mdash; every change below is already in the <code>integration</code> branch and consumed wholesale. &nbsp;·&nbsp; all LF-normalized (<code>.gitattributes</code> <code>* text=auto eol=lf</code>).</div>
+<div class="sub">Fork <code>stevenrwood/ioSender</code> &nbsp;·&nbsp; base branch <code>master</code> &nbsp;·&nbsp; <strong>461 improvements in the <code>integration</code> build.</strong> The fork ships as one all-in-one build &mdash; every change below is already in the <code>integration</code> branch and consumed wholesale. &nbsp;·&nbsp; all LF-normalized (<code>.gitattributes</code> <code>* text=auto eol=lf</code>).</div>
 
 <div class="feat">
 <div class="foot" style="margin:0 0 8px"><strong>Features at a glance</strong> &mdash; grouped by area. <span class="t-new">NEW</span> new capability, <span class="t-chg">CHG</span> changes existing behaviour, <span class="t-fix">FIX</span> bug fix. Numbers link to the detail below.</div>
@@ -540,6 +540,7 @@ at runtime; the <a href="#features-and-fixes">full changelog</a> follows below &
 <tr><td>Comments with parentheses inside them, or never closed, no longer stop a job, and a move with a comment at both ends of its line is no longer dropped.</td><td class="tag"><span class="t-fix">FIX</span></td><td class="prs"><a href="#pr458">458</a></td></tr>
 <tr><td>With a program that has sections, the G-code column was a narrow strip beside empty space. It now fills the list.</td><td class="tag"><span class="t-fix">FIX</span></td><td class="prs"><a href="#pr459">459</a></td></tr>
 <tr><td>Open or close every section of a program at once from the right-click menu.</td><td class="tag"><span class="t-new">NEW</span></td><td class="prs"><a href="#pr460">460</a></td></tr>
+<tr><td>Press and hold opens the menu clear of your hand, and tapping the empty program list loads a program.</td><td class="tag"><span class="t-new">NEW</span></td><td class="prs"><a href="#pr461">461</a></td></tr>
 </table>
 
 <h3>Macros, console &amp; keys</h3>
@@ -1158,7 +1159,8 @@ at runtime; the <a href="#features-and-fixes">full changelog</a> follows below &
 <tr><td class="n">458</td><td><a href="#pr458">A comment inside a comment no longer stops a job</a></td><td class="sz"><span class="k">Files:</span> <span class="chg">4</span> <span class="del">0</span> <span class="add">+0</span><br><span class="k">Lines:</span> <span class="add">+61</span> <span class="del">-76</span></td></tr>
 <tr><td class="n">459</td><td><a href="#pr459">The G-code column fills the program list</a></td><td class="sz"><span class="k">Files:</span> <span class="chg">2</span> <span class="del">0</span> <span class="add">+0</span><br><span class="k">Lines:</span> <span class="add">+38</span> <span class="del">-47</span></td></tr>
 <tr><td class="n">460</td><td><a href="#pr460">Expand all and Collapse all in the program list</a></td><td class="sz"><span class="k">Files:</span> <span class="chg">3</span> <span class="del">0</span> <span class="add">+0</span><br><span class="k">Lines:</span> <span class="add">+103</span> <span class="del">-3</span></td></tr>
-<tr class="tot"><td class="n"></td><td>Totals (460 changes)</td><td class="sz"><span class="k">Files:</span> <span class="chg">3651</span> <span class="del">34</span> <span class="add">+337</span><br><span class="k">Lines:</span> <span class="add">+147037</span> <span class="del">-33192</span></td></tr>
+<tr><td class="n">461</td><td><a href="#pr461">Program list: easier to use on a touchscreen</a></td><td class="sz"><span class="k">Files:</span> <span class="chg">5</span> <span class="del">0</span> <span class="add">+0</span><br><span class="k">Lines:</span> <span class="add">+277</span> <span class="del">-4</span></td></tr>
+<tr class="tot"><td class="n"></td><td>Totals (461 changes)</td><td class="sz"><span class="k">Files:</span> <span class="chg">3656</span> <span class="del">34</span> <span class="add">+337</span><br><span class="k">Lines:</span> <span class="add">+147314</span> <span class="del">-33196</span></td></tr>
 </table>
 </div>
 
@@ -8034,6 +8036,19 @@ G92.1</pre><ul><li><strong>It is a rapid, not <code>G92 X#&lt;x_org&gt; Y#&lt;y_
 <tr><td class="mono">CNC Controls/KeyMapEditor.xaml.cs</td><td class="num add">1</td><td class="num del">1</td></tr>
 </table>
 <div class="desc"><p>Right-click a section heading or a G-code line and pick <strong>Expand all</strong> or <strong>Collapse all</strong>. The G-code line menu shows them only when the program has sections.</p><ul><li><strong>Every section is included</strong>, also those scrolled out of view.</li><li><strong>Sections stay as you left them</strong> when you scroll away and back. Loading a different program starts with every section closed.</li></ul></div>
+</div>
+<!-- ===== #461 ===== -->
+<div class="pr">
+<h2 id="pr461"><span class="badge">#461</span>Program list: easier to use on a touchscreen</h2>
+<table class="files">
+<tr><th>File</th><th style="text-align:right">+</th><th style="text-align:right">&minus;</th></tr>
+<tr><td class="mono">CNC Controls/CNC Controls.csproj</td><td class="num add">1</td><td class="num">0</td></tr>
+<tr><td class="mono">CNC Controls/GCodeListControl.xaml</td><td class="num add">3</td><td class="num del">1</td></tr>
+<tr><td class="mono">CNC Controls/GCodeListControl.xaml.cs</td><td class="num add">92</td><td class="num">0</td></tr>
+<tr><td class="mono">CNC Controls/TouchHoldMenu.cs</td><td class="num add">178</td><td class="num">0</td></tr>
+<tr><td class="mono">ioSender XL/ProgramPanel.xaml</td><td class="num add">3</td><td class="num del">3</td></tr>
+</table>
+<div class="desc"><p>Pressing and holding a line used to show an empty square under your finger, and then the menu where your hand covered it.</p><ul><li><strong>The menu opens above your finger</strong> while you are still holding, and stays open when you lift it. Near the top of the screen it opens beside your finger instead.</li><li><strong>Tap or click the empty program list</strong> to open the load dialog.</li><li><strong>Load program</strong> is also on the right-click menu.</li></ul><p class="foot">Loading is not available while a job is running.</p></div>
 </div>
 </section>
 
