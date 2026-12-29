@@ -152,7 +152,7 @@ at runtime; the <a href="#features-and-fixes">full changelog</a> follows below &
 <tr><td class="repo"><code>ioSenderV2/ioSender</code></td><td>The WPF sender app (this document lives here). Talks to the controller over USB&nbsp;serial or Telnet/WebSocket.</td></tr>
 <tr><td class="repo"><code>ioSenderV2/Simulator</code></td><td><strong>Option&#8209;matched simulator.</strong> The app turns the last controller&rsquo;s axes, rotation and lathe words into a 12&#8209;hex signature and downloads this repo&rsquo;s ready-made <code>sim-&lt;sig&gt;</code> release when you connect to the simulator. The <code>build-common-sims</code> CI publishes every combination. Downloads are public; no login or token is needed.</td></tr>
 <tr><td class="repo"><code>stevenrwood/iMXRT1062</code><br><span class="foot">firmware &middot; tag&#8209;only</span></td><td>The grblHAL firmware build (Teensy&nbsp;4.1 driver superproject + <code>core</code> submodule at <code>srw/combined</code>, incl. the WCS&#8209;rotation transform fix) the app connects to. Stays in the fork &mdash; build branch <code>srw/local-build-config</code>, frozen reference at tag <code>pr-era-cutoff</code>.</td></tr>
-<tr><td class="repo"><code>stevenrwood/RP2040</code><br><span class="foot">firmware &middot; RP23U5XBB</span></td><td>The grblHAL firmware for the new CNC&rsquo;s <strong>RP23U5XBB</strong> (RP2350) controller &mdash; driver superproject + submodules, build branch <code>master</code>, output <code>build/grblHAL.uf2</code>. Check&nbsp;for&nbsp;Updates flashes it in place over <code>$UF2</code> with no loader tool or button press (<a href="#pr427">#427</a>), and a dev build of the app offers the repo&rsquo;s local build output directly. No CI releases published yet.</td></tr>
+<tr><td class="repo"><code>stevenrwood/RP2040</code><br><span class="foot">firmware &middot; RP23U5XBB</span></td><td>The grblHAL firmware for the new CNC&rsquo;s <strong>RP23U5XBB</strong> (RP2350) controller &mdash; driver superproject + submodules, build branch <code>master</code>, output <code>build/grblHAL.uf2</code>. Check&nbsp;for&nbsp;Updates flashes it in place over <code>$UF2</code> with no loader tool or button press (<a href="#pr427">#427</a>), and a dev build of the app offers the repo&rsquo;s local build output directly. Every change is built and published as a GitHub pre-release (<a href="#pr457">#457</a>).</td></tr>
 </table>
 </div>
 
@@ -161,7 +161,7 @@ at runtime; the <a href="#features-and-fixes">full changelog</a> follows below &
 
 <section id="features-and-fixes">
 <h1>Features &amp; Fixes</h1>
-<div class="sub">Fork <code>stevenrwood/ioSender</code> &nbsp;·&nbsp; base branch <code>master</code> &nbsp;·&nbsp; <strong>454 improvements in the <code>integration</code> build.</strong> The fork ships as one all-in-one build &mdash; every change below is already in the <code>integration</code> branch and consumed wholesale. &nbsp;·&nbsp; all LF-normalized (<code>.gitattributes</code> <code>* text=auto eol=lf</code>).</div>
+<div class="sub">Fork <code>stevenrwood/ioSender</code> &nbsp;·&nbsp; base branch <code>master</code> &nbsp;·&nbsp; <strong>457 improvements in the <code>integration</code> build.</strong> The fork ships as one all-in-one build &mdash; every change below is already in the <code>integration</code> branch and consumed wholesale. &nbsp;·&nbsp; all LF-normalized (<code>.gitattributes</code> <code>* text=auto eol=lf</code>).</div>
 
 <div class="feat">
 <div class="foot" style="margin:0 0 8px"><strong>Features at a glance</strong> &mdash; grouped by area. <span class="t-new">NEW</span> new capability, <span class="t-chg">CHG</span> changes existing behaviour, <span class="t-fix">FIX</span> bug fix. Numbers link to the detail below.</div>
@@ -320,6 +320,9 @@ at runtime; the <a href="#features-and-fixes">full changelog</a> follows below &
 <tr><td>The tool setter probe finds the setter from any height above it, and no longer raises a soft limit alarm when the setter sits near the bottom of Z</td><td class="tag"><span class="t-fix">FIX</span></td><td class="prs"><a href="#pr450">450</a></td></tr>
 <tr><td>On a touch screen, switching to the Job tab no longer opens the Windows keyboard</td><td class="tag"><span class="t-fix">FIX</span></td><td class="prs"><a href="#pr451">451</a></td></tr>
 <tr><td>The debug log no longer records keys typed in other programs; only the volume keys a shutter remote uses are written to it</td><td class="tag"><span class="t-fix">FIX</span></td><td class="prs"><a href="#pr452">452</a></td></tr>
+<tr><td>Updating the firmware shows a box that stays up and enables Reconnect when the board is back; the next Check for Updates no longer offers the build just installed.</td><td class="tag"><span class="t-fix">FIX</span></td><td class="prs"><a href="#pr455">455</a></td></tr>
+<tr><td>Roll Back in Machine Setup puts an earlier firmware build back on the controller, from the last five installed or from GitHub.</td><td class="tag"><span class="t-new">NEW</span></td><td class="prs"><a href="#pr456">456</a></td></tr>
+<tr><td>Beta copies of ioSender are offered beta firmware, and a firmware build can state the oldest ioSender it works with.</td><td class="tag"><span class="t-new">NEW</span></td><td class="prs"><a href="#pr457">457</a></td></tr>
 </table>
 
 <h3>Commissioning &amp; workflow tools</h3>
@@ -1146,7 +1149,10 @@ at runtime; the <a href="#features-and-fixes">full changelog</a> follows below &
 <tr><td class="n">452</td><td><a href="#pr452">Debug log: only the remote's volume keys are logged</a></td><td class="sz"><span class="k">Files:</span> <span class="chg">1</span> <span class="del">0</span> <span class="add">+0</span><br><span class="k">Lines:</span> <span class="add">+7</span> <span class="del">-3</span></td></tr>
 <tr><td class="n">453</td><td><a href="#pr453">Tool change and tool measuring cross the table at the top of Z</a></td><td class="sz"><span class="k">Files:</span> <span class="chg">2</span> <span class="del">0</span> <span class="add">+0</span><br><span class="k">Lines:</span> <span class="add">+7</span> <span class="del">-6</span></td></tr>
 <tr><td class="n">454</td><td><a href="#pr454">Xbox controller: battery level on the run strip and under the jog pad</a></td><td class="sz"><span class="k">Files:</span> <span class="chg">11</span> <span class="del">0</span> <span class="add">+3</span><br><span class="k">Lines:</span> <span class="add">+265</span> <span class="del">-4</span></td></tr>
-<tr class="tot"><td class="n"></td><td>Totals (454 changes)</td><td class="sz"><span class="k">Files:</span> <span class="chg">3606</span> <span class="del">34</span> <span class="add">+332</span><br><span class="k">Lines:</span> <span class="add">+145966</span> <span class="del">-32729</span></td></tr>
+<tr><td class="n">455</td><td><a href="#pr455">Firmware update: flash box and Reconnect</a></td><td class="sz"><span class="k">Files:</span> <span class="chg">11</span> <span class="del">0</span> <span class="add">+2</span><br><span class="k">Lines:</span> <span class="add">+352</span> <span class="del">-151</span></td></tr>
+<tr><td class="n">456</td><td><a href="#pr456">Roll back the controller firmware</a></td><td class="sz"><span class="k">Files:</span> <span class="chg">9</span> <span class="del">0</span> <span class="add">+3</span><br><span class="k">Lines:</span> <span class="add">+307</span> <span class="del">-41</span></td></tr>
+<tr><td class="n">457</td><td><a href="#pr457">Beta firmware and minimum ioSender version</a></td><td class="sz"><span class="k">Files:</span> <span class="chg">16</span> <span class="del">0</span> <span class="add">+0</span><br><span class="k">Lines:</span> <span class="add">+210</span> <span class="del">-145</span></td></tr>
+<tr class="tot"><td class="n"></td><td>Totals (457 changes)</td><td class="sz"><span class="k">Files:</span> <span class="chg">3642</span> <span class="del">34</span> <span class="add">+337</span><br><span class="k">Lines:</span> <span class="add">+146835</span> <span class="del">-33066</span></td></tr>
 </table>
 </div>
 
@@ -7948,6 +7954,47 @@ G92.1</pre><ul><li><strong>It is a rapid, not <code>G92 X#&lt;x_org&gt; Y#&lt;y_
 <tr><td class="mono">Locale/*/csv (7 locales)</td><td class="num add">14</td><td class="num">0</td></tr>
 </table>
 <div class="desc"><p>A controller with a weak battery switches itself off in the middle of a jog. <a href="#pr436">#436</a> added a warning; now the level is always in view.</p><ul><li><strong>Run strip.</strong> A small battery icon beside the jog pad, grey normally and red when low. Hover over it for the level.</li><li><strong>Job tab.</strong> The level in words under the jog pad.</li><li><strong>Percentage.</strong> A controller on Bluetooth LE shows a percentage, and turns red at 20%. Others only report Full, Medium, Low or Empty.</li><li><strong>The low battery warning works on Bluetooth LE.</strong> An Xbox One S controller that had just had its firmware updated reported no battery to ioSender at all, so the warning could not appear. The level now comes from Windows.</li></ul><p>Nothing is shown for a controller on a USB cable, or when the level is not known.</p></div>
+</div>
+<!-- ===== #455 ===== -->
+<div class="pr">
+<h2 id="pr455"><span class="badge">#455</span>Firmware update: a box that stays up, and Reconnect once the board is back</h2>
+<table class="files">
+<tr><th>File</th><th style="text-align:right">+</th><th style="text-align:right">&minus;</th></tr>
+<tr><td class="mono">CNC Controls/FirmwareFlashDialog.xaml(.cs)</td><td class="num add">100</td><td class="num">0</td></tr>
+<tr><td class="mono">CNC Controls/FirmwareUpdateManager.cs</td><td class="num add">112</td><td class="num">0</td></tr>
+<tr><td class="mono">CNC Controls/MachineSetupWizard.xaml(.cs)</td><td class="num add">77</td><td class="num del">85</td></tr>
+<tr><td class="mono">ioSender XL/MainWindow.xaml.cs</td><td class="num add">49</td><td class="num del">66</td></tr>
+<tr><td class="mono">Locale/*/csv (7 locales)</td><td class="num add">14</td><td class="num">0</td></tr>
+</table>
+<div class="desc"><p>After starting a firmware update there was nothing to say when it was safe to reconnect. And after reconnecting, Check for Updates offered the same build again.</p><ul><li><strong>The box.</strong> It shows each step: restarting the board, copying the firmware, waiting for the board to start. <strong>Reconnect</strong> is greyed out until the board answers again.</li><li><strong>After reconnecting</strong> ioSender compares the build now running with the one it sent, and says whether the update took.</li><li><strong>The repeated offer.</strong> The update closed the connection without clearing what ioSender knew about the controller, so the version was not read again. It is now read on every reconnect.</li></ul><p class="foot">Checked on the RP23U5XBB. A flash that fails part way has only been tried in a test program.</p></div>
+</div>
+<!-- ===== #456 ===== -->
+<div class="pr">
+<h2 id="pr456"><span class="badge">#456</span>Roll back the controller firmware to an earlier build</h2>
+<table class="files">
+<tr><th>File</th><th style="text-align:right">+</th><th style="text-align:right">&minus;</th></tr>
+<tr><td class="mono">CNC Controls/FirmwareArchive.cs</td><td class="num add">132</td><td class="num">0</td></tr>
+<tr><td class="mono">CNC Controls/FirmwareRollbackDialog.xaml(.cs)</td><td class="num add">57</td><td class="num">0</td></tr>
+<tr><td class="mono">CNC Controls/MachineSetupWizard.xaml(.cs)</td><td class="num add">83</td><td class="num del">41</td></tr>
+<tr><td class="mono">Locale/*/csv (7 locales)</td><td class="num add">35</td><td class="num">0</td></tr>
+</table>
+<div class="desc"><p>A new <strong>Roll Back...</strong> button sits next to Check for Updates on step 1 of Machine Setup.</p><ul><li><strong>What it lists.</strong> ioSender keeps the last five firmware images it installed on each type of board. Since <a href="#pr457">#457</a> the list also has the builds published on GitHub.</li><li><strong>Your settings.</strong> Each build is kept with the version of the settings storage it used. ioSender warns you if that differs from the running firmware, or is not known, because the controller may then reset its settings.</li></ul><p class="foot">Checked on the RP23U5XBB: back one build and forward again, then back to a build downloaded from GitHub. All 101 settings were unchanged.</p></div>
+</div>
+<!-- ===== #457 ===== -->
+<div class="pr">
+<h2 id="pr457"><span class="badge">#457</span>Beta firmware builds, and a minimum ioSender version for each build</h2>
+<table class="files">
+<tr><th>File</th><th style="text-align:right">+</th><th style="text-align:right">&minus;</th></tr>
+<tr><td class="mono">CNC Controls/FirmwareUpdateManager.cs</td><td class="num add">88</td><td class="num del">94</td></tr>
+<tr><td class="mono">CNC Controls/FirmwareRollbackDialog.xaml(.cs)</td><td class="num add">56</td><td class="num del">9</td></tr>
+<tr><td class="mono">CNC Controls/MachineSetupWizard.xaml(.cs)</td><td class="num add">38</td><td class="num del">21</td></tr>
+<tr><td class="mono">CNC Controls/FirmwareArchive.cs</td><td class="num add">0</td><td class="num del">3</td></tr>
+<tr><td class="mono">CNC Core/Grbl.cs</td><td class="num add">8</td><td class="num del">4</td></tr>
+<tr><td class="mono">ioSender XL/JobView.xaml.cs</td><td class="num add">4</td><td class="num">0</td></tr>
+<tr><td class="mono">ioSender XL/MainWindow.xaml.cs</td><td class="num add">2</td><td class="num">0</td></tr>
+<tr><td class="mono">Locale/*/csv (7 locales)</td><td class="num add">14</td><td class="num del">14</td></tr>
+</table>
+<div class="desc"><ul><li><strong>Beta firmware.</strong> A beta copy of ioSender looks at firmware pre-releases as well as full releases. A released copy only ever sees full releases, so firmware can be tried out without reaching everyone.</li><li><strong>RP23U5XBB builds are published.</strong> Every change to its firmware is now built and published on GitHub as a pre-release.</li><li><strong>Minimum ioSender version.</strong> A build can carry the oldest ioSender version it works with. ioSender will not install a build that needs a newer ioSender, and warns when it connects to a controller already running one.</li></ul><p class="foot">Downloading and installing a pre-release was checked on the RP23U5XBB. The version refusal and warning have only been checked in a test program. The Teensy firmware does not carry a minimum version yet.</p></div>
 </div>
 </section>
 
