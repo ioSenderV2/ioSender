@@ -1755,8 +1755,13 @@ namespace CNC.Controls
                 txtTloProbePlan.Text = tp == null
                     ? "Choose what measures tool length above, and this will say how far the probe may travel."
                     : string.Format(CultureInfo.CurrentCulture,
-                        "Probe it descends from wherever the machine is standing and stops after {0:0.#} mm if nothing is touched - that is {1}'s own Max search distance, on its Edit motion params. Jog to within that of the target before pressing it.",
-                        tp.ProbeDistance > 0d ? tp.ProbeDistance : 90d, tp.Name);
+                        "Probe it descends from wherever the machine is standing and stops after {0:0.#} mm if nothing is touched - that is {1}'s own Max search distance, on its Edit motion params.{2}",
+                        tp.ProbeDistance > 0d ? tp.ProbeDistance : 90d, tp.Name,
+                        baseline < 0d
+                            ? string.Format(CultureInfo.CurrentCulture,
+                                " From higher up it keeps going to {0:0.#} mm below the last recorded touch, Z{1:0.0##}.",
+                                MacroProcessor.ShortToolAllowance, baseline)
+                            : " Jog to within that of the target before pressing it.");
             }
 
             double search = ComputeTloSearchDistance(ProbeDefinitions.TloTarget);
@@ -2437,6 +2442,17 @@ namespace CNC.Controls
             // The smaller of the two bounds, and the dialog says WHICH - a silent clamp is how a stored
             // position 94 mm out of range got past the reachability guard earlier today.
             double want = p.ProbeDistance > 0d ? p.ProbeDistance : 90d;
+
+            // The probe's own distance is counted from wherever the operator stopped jogging, so starting
+            // a little high ended the search just above the target: 51 mm up with a 50 mm limit, Alarm:5,
+            // 2026-12-28. Where the target was last touched is known, so reach for that as well, with the
+            // same allowance past it that the tool-length search uses.
+            double knownTouch = AppConfig.Settings.Base.TloRefBaseline;
+            double toKnown = knownTouch < 0d ? here.Z - (knownTouch - MacroProcessor.ShortToolAllowance) : 0d;
+            bool reachingKnown = toKnown > want;
+            if (reachingKnown)
+                want = toKnown;
+
             bool limitedByTravel = room < want;
             double search = limitedByTravel ? room : want;
 
@@ -2452,8 +2468,11 @@ namespace CNC.Controls
                     usingPlate ? "touch plate" : "toolsetter", search, here.X, here.Y, zTop,
                     limitedByTravel
                         ? string.Format(CultureInfo.CurrentCulture,
-                            " - all the travel left below Z {0:0.0##}, which is less than {1}'s {2:0.#} mm search distance",
-                            here.Z, p.Name, want)
+                            " - all the travel left below Z {0:0.0##}, which is less than the {1:0.#} mm it would otherwise search",
+                            here.Z, want)
+                        : reachingKnown
+                        ? string.Format(CultureInfo.CurrentCulture,
+                            " - to {0:0.#} mm below where the target was last touched", MacroProcessor.ShortToolAllowance)
                         : string.Format(CultureInfo.CurrentCulture, " ({0}'s Max search distance)", p.Name)),
                     "Probe the target", MessageBoxButton.OKCancel, MessageBoxImage.Warning, MessageBoxResult.Cancel) != MessageBoxResult.OK)
                 return;
@@ -2472,7 +2491,8 @@ namespace CNC.Controls
             b.AppendLine("G91");
             b.AppendLine(string.Format("G38.2 Z-{0} F{1}", search.ToInvariantString("0.0##"), searchF));
             b.AppendLine("G0 Z2");
-            b.AppendLine(string.Format("G38.2 Z-5 F{0}", latchF));
+            // 3 = the 2 mm lift plus 1. Longer runs a low target past the Z soft limit: Alarm:2, 2026-12-28.
+            b.AppendLine(string.Format("G38.2 Z-3 F{0}", latchF));
             // No #<_probe_z> = #5063 here any more: nothing read it once the print stopped carrying a value,
             // and leaving a named parameter set on the controller is a hazard rather than a free diagnostic -
             // a later reader cannot tell this program's leftover from its own fresh probe.
@@ -3328,7 +3348,8 @@ namespace CNC.Controls
             string searchZ = (search > 0d ? search : 90d).ToInvariantString("0.0##");
             b.AppendLine(string.Format("G38.2 Z-{0} F{1}", searchZ, searchF));
             b.AppendLine("G0 Z2");
-            b.AppendLine(string.Format("G38.2 Z-5 F{0}", latchF));
+            // 3 = the 2 mm lift plus 1. Longer runs a low target past the Z soft limit: Alarm:2, 2026-12-28.
+            b.AppendLine(string.Format("G38.2 Z-3 F{0}", latchF));
             // No #<_probe_z> = #5063 here any more: nothing read it once the print stopped carrying a value,
             // and leaving a named parameter set on the controller is a hazard rather than a free diagnostic -
             // a later reader cannot tell this program's leftover from its own fresh probe.

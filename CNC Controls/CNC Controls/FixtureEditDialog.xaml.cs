@@ -652,7 +652,8 @@ namespace CNC.Controls
                 // ever makes - probe down searchDepthMm from the saved Z to confirm the probe actually reaches.
                 b.AppendLine(string.Format("G38.2 Z[{0}-{1}] F{2}", z, searchDepthMm.ToInvariantString("0.0##"), searchF));
                 b.AppendLine("G91 G1 Z2 F1000");
-                b.AppendLine(string.Format("G38.2 Z-5 F{0}", latchF));
+                // 3 = the 2 mm lift plus 1. Longer runs a low target past the Z soft limit: Alarm:2, 2026-12-28.
+                b.AppendLine(string.Format("G38.2 Z-3 F{0}", latchF));
                 b.AppendLine("G91 G1 Z10 F1000");
                 b.AppendLine("G90");
                 b.AppendLine("(PRINT, Test position OK - found a safe travel height.)");
