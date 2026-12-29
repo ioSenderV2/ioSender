@@ -161,7 +161,7 @@ at runtime; the <a href="#features-and-fixes">full changelog</a> follows below &
 
 <section id="features-and-fixes">
 <h1>Features &amp; Fixes</h1>
-<div class="sub">Fork <code>stevenrwood/ioSender</code> &nbsp;·&nbsp; base branch <code>master</code> &nbsp;·&nbsp; <strong>463 improvements in the <code>integration</code> build.</strong> The fork ships as one all-in-one build &mdash; every change below is already in the <code>integration</code> branch and consumed wholesale. &nbsp;·&nbsp; all LF-normalized (<code>.gitattributes</code> <code>* text=auto eol=lf</code>).</div>
+<div class="sub">Fork <code>stevenrwood/ioSender</code> &nbsp;·&nbsp; base branch <code>master</code> &nbsp;·&nbsp; <strong>464 improvements in the <code>integration</code> build.</strong> The fork ships as one all-in-one build &mdash; every change below is already in the <code>integration</code> branch and consumed wholesale. &nbsp;·&nbsp; all LF-normalized (<code>.gitattributes</code> <code>* text=auto eol=lf</code>).</div>
 
 <div class="feat">
 <div class="foot" style="margin:0 0 8px"><strong>Features at a glance</strong> &mdash; grouped by area. <span class="t-new">NEW</span> new capability, <span class="t-chg">CHG</span> changes existing behaviour, <span class="t-fix">FIX</span> bug fix. Numbers link to the detail below.</div>
@@ -465,6 +465,7 @@ at runtime; the <a href="#features-and-fixes">full changelog</a> follows below &
 <tr><td>Re-teaching the tool-length reference invalidates every fixture position; the job-running flag has one source again; a hold says HOLDING while it decelerates.</td><td class="tag"><span class="t-fix">FIX</span></td><td class="prs"><a href="#pr426">426</a></td></tr>
 <tr><td>A Maintenance tab joins the Calibration view: a grease-spread run that sweeps each axis' full travel to distribute fresh grease, and a stress test of growing centred squares that ramps from a start speed to a top speed and finishes with full-envelope laps.</td><td class="tag"><span class="t-new">NEW</span></td><td class="prs"><a href="#pr428">428</a></td></tr>
 <tr><td>The tool change and tool measuring macros cross the table at machine Z0, not 5 mm below it</td><td class="tag"><span class="t-fix">FIX</span></td><td class="prs"><a href="#pr453">453</a></td></tr>
+<tr><td>Sides of thin stock are probed at half its thickness; a touch plate is touched 15 mm in from each corner, not 30.</td><td class="tag"><span class="t-chg">CHG</span></td><td class="prs"><a href="#pr464">464</a></td></tr>
 </table>
 
 <h3>Files, SD card &amp; ATC</h3>
@@ -1164,7 +1165,8 @@ at runtime; the <a href="#features-and-fixes">full changelog</a> follows below &
 <tr><td class="n">461</td><td><a href="#pr461">Program list: easier to use on a touchscreen</a></td><td class="sz"><span class="k">Files:</span> <span class="chg">5</span> <span class="del">0</span> <span class="add">+0</span><br><span class="k">Lines:</span> <span class="add">+277</span> <span class="del">-4</span></td></tr>
 <tr><td class="n">462</td><td><a href="#pr462">Press and hold opens every right-click menu on a touchscreen</a></td><td class="sz"><span class="k">Files:</span> <span class="chg">10</span> <span class="del">0</span> <span class="add">+1</span><br><span class="k">Lines:</span> <span class="add">+330</span> <span class="del">-90</span></td></tr>
 <tr><td class="n">463</td><td><a href="#pr463">The run strip shows the tool offset in use</a></td><td class="sz"><span class="k">Files:</span> <span class="chg">12</span> <span class="del">0</span> <span class="add">+0</span><br><span class="k">Lines:</span> <span class="add">+76</span> <span class="del">-5</span></td></tr>
-<tr class="tot"><td class="n"></td><td>Totals (463 changes)</td><td class="sz"><span class="k">Files:</span> <span class="chg">3678</span> <span class="del">34</span> <span class="add">+338</span><br><span class="k">Lines:</span> <span class="add">+147720</span> <span class="del">-33291</span></td></tr>
+<tr><td class="n">464</td><td><a href="#pr464">Setup probes thin stock and works with a small touch plate</a></td><td class="sz"><span class="k">Files:</span> <span class="chg">5</span> <span class="del">0</span> <span class="add">+0</span><br><span class="k">Lines:</span> <span class="add">+40</span> <span class="del">-7</span></td></tr>
+<tr class="tot"><td class="n"></td><td>Totals (464 changes)</td><td class="sz"><span class="k">Files:</span> <span class="chg">3683</span> <span class="del">34</span> <span class="add">+338</span><br><span class="k">Lines:</span> <span class="add">+147760</span> <span class="del">-33298</span></td></tr>
 </table>
 </div>
 
@@ -8086,6 +8088,19 @@ G92.1</pre><ul><li><strong>It is a rapid, not <code>G92 X#&lt;x_org&gt; Y#&lt;y_
 <tr><td class="mono">Locale/*/csv (7 locales)</td><td class="num add">14</td><td class="num">0</td></tr>
 </table>
 <div class="desc"><p>The SIGNALS box on the run strip has a new <strong>Tool offset</strong> line: how much longer or shorter the tool in the spindle is than the reference tool. Before, it was only in a tooltip on the Z position, and that still showed the old number after a tool change.</p><ul><li><strong>It follows every tool change</strong>, typed or in a running job, and goes to 0 after G49.</li><li><strong>A dash means unknown</strong>: no controller has answered yet.</li></ul><p class="foot">In a running job the number comes from ioSender's own tool change macro, so a different macro shows its result only at the next offsets read.</p></div>
+</div>
+<!-- ===== #464 ===== -->
+<div class="pr">
+<h2 id="pr464"><span class="badge">#464</span>Setup probes thin stock and works with a small touch plate</h2>
+<table class="files">
+<tr><th>File</th><th style="text-align:right">+</th><th style="text-align:right">&minus;</th></tr>
+<tr><td class="mono">ioSender XL/StartJobView.xaml.cs</td><td class="num add">16</td><td class="num del">5</td></tr>
+<tr><td class="mono">CNC Controls/MacroProcessor.cs</td><td class="num add">20</td><td class="num">0</td></tr>
+<tr><td class="mono">CNC Controls/AutoSquareProbeWizard.xaml.cs</td><td class="num add">2</td><td class="num del">2</td></tr>
+<tr><td class="mono">CNC Controls/FixtureEditDialog.xaml.cs</td><td class="num add">1</td><td class="num">0</td></tr>
+<tr><td class="mono">CNC Controls/StepperCalibrationProbeWizard.xaml.cs</td><td class="num add">1</td><td class="num">0</td></tr>
+</table>
+<div class="desc"><p>Setup made two assumptions that ruled out thin sheet and small touch plates.</p><ul><li><strong>Thin stock:</strong> the sides were always probed 5 mm below the top, which on thin stock is the table or the fence. Stock thinner than 10 mm is now probed at half the thickness entered in Setup. With a touch plate it stays 5 mm, because that is measured from the plate's own top.</li><li><strong>Small touch plates:</strong> when measuring the stock, corners 2 to 4 were touched as far in as a 3D probe's body needs, usually 30 mm. A touch plate has no body, so it is now touched 15 mm in, and a plate that covers 30 x 30 mm of stock is big enough. The same goes for a single corner or edge probed from the G28 position.</li></ul><p class="foot">Test in the fixture window still probes 5 mm down, because it does not know the stock's thickness.</p></div>
 </div>
 </section>
 
