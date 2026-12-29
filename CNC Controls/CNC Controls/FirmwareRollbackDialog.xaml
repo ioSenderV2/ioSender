@@ -14,7 +14,7 @@
             <DataGrid.Columns>
                 <DataGridTextColumn x:Uid="col_fwRollbackDate" Header="Date" Binding="{Binding DateText}" Width="Auto"/>
                 <DataGridTextColumn x:Uid="col_fwRollbackBuild" Header="Build" Binding="{Binding BuildText}" Width="*"/>
-                <DataGridTextColumn x:Uid="col_fwRollbackFrom" Header="From" Binding="{Binding FromText}" Width="Auto"/>
+                <DataGridTextColumn x:Uid="col_fwRollbackFrom" Header="From" Binding="{Binding FromText}" Width="165"/>
             </DataGrid.Columns>
         </DataGrid>
         <TextBlock x:Name="txtGitHub" TextWrapping="Wrap" Foreground="Gray" Margin="0,6,0,0" Text=" "/>
