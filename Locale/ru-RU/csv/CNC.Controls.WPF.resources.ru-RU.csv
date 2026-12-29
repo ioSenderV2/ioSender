@@ -2080,3 +2080,8 @@ CNC.Controls.WPF.g.en-US.resources:jogbasecontrol.baml,txt_controllerBattery:Sys
 CNC.Controls.WPF.g.en-US.resources:controllerbatteryicon.baml,txt_controllerBatteryTip:System.Windows.Controls.TextBlock.Text,Text,True,True,,Controller battery:
 CNC.Controls.WPF.g.en-US.resources:firmwareflashdialog.baml,btn_fwFlashReconnect:System.Windows.Controls.ContentControl.Content,Button,True,True,,Reconnect
 CNC.Controls.WPF.g.en-US.resources:firmwareflashdialog.baml,btn_fwFlashClose:System.Windows.Controls.ContentControl.Content,Button,True,True,,Close
+CNC.Controls.WPF.g.en-US.resources:machinesetupwizard.baml,btn_rollBackFw:System.Windows.Controls.ContentControl.Content,Button,True,True,,Roll Back...
+CNC.Controls.WPF.g.en-US.resources:machinesetupwizard.baml,btn_rollBackFw:System.Windows.FrameworkElement.ToolTip,ToolTip,True,True,,Put back a build this ioSender installed earlier. It keeps the last five.
+CNC.Controls.WPF.g.en-US.resources:firmwarerollbackdialog.baml,txt_fwRollbackPick:System.Windows.Controls.TextBlock.Text,Text,True,True,,Pick the build to put back:
+CNC.Controls.WPF.g.en-US.resources:firmwarerollbackdialog.baml,btn_fwRollbackOk:System.Windows.Controls.ContentControl.Content,Button,True,True,,Roll Back
+CNC.Controls.WPF.g.en-US.resources:firmwarerollbackdialog.baml,btn_fwRollbackCancel:System.Windows.Controls.ContentControl.Content,Button,True,True,,Cancel

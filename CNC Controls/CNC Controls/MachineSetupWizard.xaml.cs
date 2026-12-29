@@ -127,7 +127,6 @@ namespace CNC.Controls
         private bool _settingsHookAttached = false;
         private bool _positionsHookAttached = false;
         private Window _fwInfoWindow = null;
-        private FirmwareUpdateManager.ReleaseInfo _pendingFwRelease = null;
         private string _lastFirmwareKey = null;   // GrblInfo.Version+"|"+DriverSha as last shown - see Model_PropertyChanged
 
         /// <summary>
@@ -3663,12 +3662,11 @@ namespace CNC.Controls
                 return;
 
             _lastFirmwareKey = GrblInfo.Version + "|" + GrblInfo.DriverSha;
-            _pendingFwRelease = null;
 
             if (string.IsNullOrEmpty(GrblInfo.Version))
             {
                 txtFwVersion.Text = "Not connected.";
-                btnCheckFwUpdate.IsEnabled = false;
+                btnCheckFwUpdate.IsEnabled = btnRollBackFw.IsEnabled = false;
                 btnCheckFwUpdate.ToolTip = null;
                 return;
             }
@@ -3680,6 +3678,7 @@ namespace CNC.Controls
 
             bool canCheck = GrblInfo.IsGrblHAL && !string.IsNullOrEmpty(GrblInfo.DriverSha);
             btnCheckFwUpdate.IsEnabled = canCheck;
+            btnRollBackFw.IsEnabled = canCheck && RollBackBuilds().Count > 0;
             btnCheckFwUpdate.ToolTip = canCheck ? null : (GrblInfo.IsGrblHAL
                 ? "This build doesn't report a driver build stamp - update checking isn't available."
                 : "Update checking is only available for grblHAL.");
@@ -3757,37 +3756,71 @@ namespace CNC.Controls
                         return;
                     }
 
-                    _pendingFwRelease = release;
-                    string prompt;
-                    if (rp23)
-                    {
-                        // $UF2 reboots the board into its ROM bootloader, which is a USB mass-storage
-                        // device - so the flash itself always needs the USB cable on this PC, even
-                        // though the $UF2 command happily goes out over telnet (bench-verified: telnet
-                        // session + USB cable flashes fine).
-                        prompt = header + changelog +
-                            "\n\nFlashing disconnects ioSender: the board is rebooted into its UF2 " +
-                            "bootloader ($UF2), the new firmware is copied onto the USB drive that " +
-                            "appears, and the board restarts on the new build. No buttons to press.";
-                        if (Comms.com.StreamType != Comms.StreamType.Serial)
-                            prompt += "\n\nYou are connected over the NETWORK. The UF2 bootloader is " +
-                                "USB-only - this only works if the board's USB cable is plugged into " +
-                                "THIS PC. If it isn't, cancel and connect the cable first.";
-                    }
-                    else
-                        prompt = header + changelog + string.Format(
-                            "\n\nFlashing disconnects ioSender. Windows can't auto-reboot the board into its " +
-                            "programming mode, so once it says \"Waiting for Teensy device...\" you must press " +
-                            "the RESET/PROGRAM button ON THE BOARD ITSELF within {0} seconds.", FlashWaitSeconds);
-                    var choice = AppDialogs.Show(owner, prompt, "Firmware update available",
-                        MessageBoxButton.YesNo, MessageBoxImage.Question, MessageBoxResult.No,
-                        id: "machinesetup.flashfirmware", yesText: "Flash Firmware", noText: "Cancel");
-                    if (choice == MessageBoxResult.Yes)
-                        StartFlashFirmware(release, rp23);
-                    else
-                        _pendingFwRelease = null;
+                    ConfirmAndFlash(owner, header + changelog, release, rp23);
                 }));
             });
+        }
+
+        // Everything that ends in a flash asks here first.
+        private void ConfirmAndFlash(Window owner, string intro, FirmwareUpdateManager.ReleaseInfo release, bool rp23)
+        {
+            string prompt;
+            if (rp23)
+            {
+                // $UF2 reboots the board into its ROM bootloader, which is a USB mass-storage
+                // device - so the flash itself always needs the USB cable on this PC, even
+                // though the $UF2 command happily goes out over telnet (bench-verified: telnet
+                // session + USB cable flashes fine).
+                prompt = intro +
+                    "\n\nFlashing disconnects ioSender: the board is rebooted into its UF2 " +
+                    "bootloader ($UF2), the new firmware is copied onto the USB drive that " +
+                    "appears, and the board restarts on the new build. No buttons to press.";
+                if (Comms.com.StreamType != Comms.StreamType.Serial)
+                    prompt += "\n\nYou are connected over the NETWORK. The UF2 bootloader is " +
+                        "USB-only - this only works if the board's USB cable is plugged into " +
+                        "THIS PC. If it isn't, cancel and connect the cable first.";
+            }
+            else
+                prompt = intro + string.Format(
+                    "\n\nFlashing disconnects ioSender. Windows can't auto-reboot the board into its " +
+                    "programming mode, so once it says \"Press RESET/PROGRAM on the board now\" you must press " +
+                    "the RESET/PROGRAM button ON THE BOARD ITSELF within {0} seconds.", FlashWaitSeconds);
+
+            if (AppDialogs.Show(owner, prompt, "Flash firmware",
+                    MessageBoxButton.YesNo, MessageBoxImage.Question, MessageBoxResult.No,
+                    id: "machinesetup.flashfirmware", yesText: "Flash Firmware", noText: "Cancel") == MessageBoxResult.Yes)
+                StartFlashFirmware(release, rp23);
+        }
+
+        // Every kept build for this board except the one it is running.
+        private static List<FirmwareArchive.Entry> RollBackBuilds()
+        {
+            return FirmwareArchive.List(GrblInfo.Board).Where(b => b.DriverRef != GrblInfo.DriverRef).ToList();
+        }
+
+        private void RollBackFw_Click(object sender, RoutedEventArgs e)
+        {
+            var owner = Window.GetWindow(this);
+            var dialog = new FirmwareRollbackDialog(GrblInfo.DriverRef, RollBackBuilds()) { Owner = owner };
+            if (dialog.ShowDialog() != true)
+                return;
+
+            var build = dialog.Selected;
+            string intro = string.Format("Put back build {0}, in place of {1}?", build.DriverRef, GrblInfo.DriverRef);
+            if (string.IsNullOrEmpty(build.NvsVersion))
+                intro += "\n\nioSender does not know whether that build stores its settings the same way. If it does not, the " +
+                         "controller resets them to defaults. Restore them from the latest restore point before you move anything.";
+            else if (build.NvsVersion != GrblInfo.NvsVersion)
+                intro += "\n\nThat build stores its settings differently, so THE CONTROLLER WILL RESET ITS SETTINGS TO DEFAULTS. " +
+                         "Restore them from the latest restore point before you move anything.";
+
+            ConfirmAndFlash(owner, intro, new FirmwareUpdateManager.ReleaseInfo
+            {
+                DriverRef = build.DriverRef,
+                DriverSha = build.DriverSha,
+                AssetUrl = build.ImagePath,
+                LocalFile = true
+            }, FirmwareUpdateManager.IsRP23Board);
         }
 
         // Wait for the bootloader after ioSender disconnects: teensy_loader_cli does NOT support an
@@ -3815,12 +3848,11 @@ namespace CNC.Controls
                 return;
             }
 
-            string target = AppConfig.Settings.Base.PortParams;
+            string target = AppConfig.Settings.Base.PortParams, board = GrblInfo.Board;
             var owner = Window.GetWindow(this);
 
-            var dialog = new FirmwareFlashDialog(status => FlashFirmware(release, rp23, exe, target, status)) { Owner = owner };
+            var dialog = new FirmwareFlashDialog(status => FlashFirmware(release, rp23, exe, target, board, status)) { Owner = owner };
             dialog.ShowDialog();
-            _pendingFwRelease = null;
 
             if (!dialog.ReconnectRequested)
                 return;
@@ -3832,14 +3864,16 @@ namespace CNC.Controls
                 return;
             }
 
+            bool updated = string.Equals(GrblInfo.DriverSha, release.DriverSha, StringComparison.OrdinalIgnoreCase);
+            if (updated)
+                FirmwareArchive.SetNvsVersion(GrblInfo.Board, release.DriverSha, GrblInfo.NvsVersion);
             RefreshFirmwareVersion();
 
-            bool updated = string.Equals(GrblInfo.DriverSha, release.DriverSha, StringComparison.OrdinalIgnoreCase);
             AppDialogs.Show(owner, updated
-                    ? "Update finished. The controller is running build " + release.DriverSha + ".\n\n" +
+                    ? "Finished. The controller is running build " + release.DriverSha + ".\n\n" +
                       "The restart lost the machine position. Home before you move anything."
                     : "The controller is running build " + (string.IsNullOrEmpty(GrblInfo.DriverSha) ? "(unknown)" : GrblInfo.DriverSha) +
-                      ", not " + release.DriverSha + ". The update did not take.",
+                      ", not " + release.DriverSha + ". The flash did not take.",
                 "Update firmware", MessageBoxButton.OK, updated ? MessageBoxImage.Information : MessageBoxImage.Warning,
                 id: "machinesetup.flashfirmware.done");
         }
@@ -3849,7 +3883,7 @@ namespace CNC.Controls
         // Bootloader Entry command - the board reboots as a UF2 mass-storage drive), close, and copy the .uf2
         // onto the drive; the board auto-resets. Returns once the board answers again on target.
         private FirmwareFlashDialog.Outcome FlashFirmware(FirmwareUpdateManager.ReleaseInfo release, bool rp23,
-            string exe, string target, System.Action<string> status)
+            string exe, string target, string board, System.Action<string> status)
         {
             string error, imagePath;
             if (release.LocalFile)
@@ -3890,6 +3924,9 @@ namespace CNC.Controls
                 status("Press RESET/PROGRAM on the board now to flash build " + release.DriverSha + ".");
                 ok = FirmwareUpdateManager.FlashHex(exe, imagePath, FlashWaitSeconds, out log, out error);
             }
+
+            if (ok)
+                FirmwareArchive.Add(board, release.DriverRef, release.DriverSha, imagePath);
 
             // A failed flash still waits, briefly: a board that never left its old firmware answers at once.
             status(ok ? "Flashed. Waiting for the board to restart..." : "Flash failed. Checking whether the board still answers...");

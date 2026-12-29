@@ -1,0 +1,24 @@
+<Window x:Class="CNC.Controls.FirmwareRollbackDialog"
+        x:Uid="wnd_firmwareRollback"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        SizeToContent="WidthAndHeight" ResizeMode="NoResize"
+        WindowStartupLocation="CenterOwner" ShowInTaskbar="False" Title="Roll back firmware" Icon="App.ico">
+    <StackPanel Margin="16" Width="480">
+        <TextBlock x:Name="txtRunning" TextWrapping="Wrap" FontSize="16"/>
+        <TextBlock x:Uid="txt_fwRollbackPick" TextWrapping="Wrap" FontSize="16" Margin="0,6,0,8" Text="Pick the build to put back:"/>
+        <DataGrid x:Uid="dgr_fwRollback" x:Name="dgrBuilds" AutoGenerateColumns="False" IsReadOnly="True" Height="190"
+                  SelectionMode="Single" SelectionUnit="FullRow" HeadersVisibility="Column" FontSize="16" RowHeight="32"
+                  VerticalContentAlignment="Center" CanUserAddRows="False" CanUserReorderColumns="False" CanUserResizeRows="False"
+                  GridLinesVisibility="Horizontal">
+            <DataGrid.Columns>
+                <DataGridTextColumn x:Uid="col_fwRollbackInstalled" Header="Installed" Binding="{Binding InstalledText}" Width="Auto"/>
+                <DataGridTextColumn x:Uid="col_fwRollbackBuild" Header="Build" Binding="{Binding BuildText}" Width="*"/>
+            </DataGrid.Columns>
+        </DataGrid>
+        <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Margin="0,16,0,0">
+            <Button x:Uid="btn_fwRollbackOk" x:Name="btnRollBack" Content="Roll Back" Click="RollBack_Click" MinWidth="110" MinHeight="32"/>
+            <Button x:Uid="btn_fwRollbackCancel" Content="Cancel" IsCancel="True" MinWidth="90" MinHeight="32" Margin="8,0,0,0"/>
+        </StackPanel>
+    </StackPanel>
+</Window>

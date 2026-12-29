@@ -138,8 +138,13 @@
                         <Border x:Name="brdFirmwareUpdate" BorderBrush="#FFCCCCCC" BorderThickness="1" CornerRadius="3" Padding="8" Margin="0,10,0,0">
                             <StackPanel Orientation="Vertical">
                                 <TextBlock x:Uid="txt_fwVersion" x:Name="txtFwVersion" TextWrapping="Wrap" Text="Not connected."/>
-                                <Button x:Name="btnCheckFwUpdate" x:Uid="btn_checkFwUpdate" Content="Check for Updates" MinWidth="140" MinHeight="22"
-                                        HorizontalAlignment="Left" Margin="0,10,0,0" Click="CheckFwUpdate_Click"/>
+                                <StackPanel Orientation="Horizontal" Margin="0,10,0,0">
+                                    <Button x:Name="btnCheckFwUpdate" x:Uid="btn_checkFwUpdate" Content="Check for Updates" MinWidth="140" MinHeight="22"
+                                            Click="CheckFwUpdate_Click"/>
+                                    <Button x:Name="btnRollBackFw" x:Uid="btn_rollBackFw" Content="Roll Back..." MinWidth="110" MinHeight="22"
+                                            Margin="8,0,0,0" IsEnabled="False" Click="RollBackFw_Click" ToolTipService.ShowOnDisabled="True"
+                                            ToolTip="Put back a build this ioSender installed earlier. It keeps the last five."/>
+                                </StackPanel>
                             </StackPanel>
                         </Border>
                     </StackPanel>

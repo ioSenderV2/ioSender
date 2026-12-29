@@ -81,6 +81,7 @@ TARGETS = [
     ('CNC Controls/CNC Controls/JogBaseControl.xaml', 'CNC.Controls.WPF'),
     ('CNC Controls/CNC Controls/ControllerBatteryIcon.xaml', 'CNC.Controls.WPF'),
     ('CNC Controls/CNC Controls/FirmwareFlashDialog.xaml', 'CNC.Controls.WPF'),
+    ('CNC Controls/CNC Controls/FirmwareRollbackDialog.xaml', 'CNC.Controls.WPF'),
     ('CNC Controls/CNC Controls/ConsoleControl.xaml', 'CNC.Controls.WPF'),
     ('CNC Controls/CNC Controls/FileActionControl.xaml', 'CNC.Controls.WPF'),
     ('CNC Controls/CNC Controls/GCodeListControl.xaml', 'CNC.Controls.WPF'),
