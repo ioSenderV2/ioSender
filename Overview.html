@@ -161,7 +161,7 @@ at runtime; the <a href="#features-and-fixes">full changelog</a> follows below &
 
 <section id="features-and-fixes">
 <h1>Features &amp; Fixes</h1>
-<div class="sub">Fork <code>stevenrwood/ioSender</code> &nbsp;·&nbsp; base branch <code>master</code> &nbsp;·&nbsp; <strong>451 improvements in the <code>integration</code> build.</strong> The fork ships as one all-in-one build &mdash; every change below is already in the <code>integration</code> branch and consumed wholesale. &nbsp;·&nbsp; all LF-normalized (<code>.gitattributes</code> <code>* text=auto eol=lf</code>).</div>
+<div class="sub">Fork <code>stevenrwood/ioSender</code> &nbsp;·&nbsp; base branch <code>master</code> &nbsp;·&nbsp; <strong>454 improvements in the <code>integration</code> build.</strong> The fork ships as one all-in-one build &mdash; every change below is already in the <code>integration</code> branch and consumed wholesale. &nbsp;·&nbsp; all LF-normalized (<code>.gitattributes</code> <code>* text=auto eol=lf</code>).</div>
 
 <div class="feat">
 <div class="foot" style="margin:0 0 8px"><strong>Features at a glance</strong> &mdash; grouped by area. <span class="t-new">NEW</span> new capability, <span class="t-chg">CHG</span> changes existing behaviour, <span class="t-fix">FIX</span> bug fix. Numbers link to the detail below.</div>
@@ -230,6 +230,7 @@ at runtime; the <a href="#features-and-fixes">full changelog</a> follows below &
 <tr><td>Block spindle starts: a setting for a machine whose spindle must not run yet. While it is ticked ioSender refuses CW, CCW, typed commands, macros and programs that would start it</td><td class="tag"><span class="t-new">NEW</span></td><td class="prs"><a href="#pr443">443</a></td></tr>
 <tr><td>A program is no longer sent twice when a late reply arrives just as it starts, Stop pressed at that moment works, and a run that completed is no longer taken for a failure, which could stop Guided setup half way</td><td class="tag"><span class="t-fix">FIX</span></td><td class="prs"><a href="#pr444">444</a></td></tr>
 <tr><td>Touch screens: tapping any numeric field, Grbl settings included, opens the number pad instead of the Windows keyboard</td><td class="tag"><span class="t-chg">CHG</span></td><td class="prs"><a href="#pr445">445</a></td></tr>
+<tr><td>The Xbox controller's battery level shows as an icon beside the run strip's jog pad and as text under the Job tab's, with a percentage over Bluetooth LE</td><td class="tag"><span class="t-new">NEW</span></td><td class="prs"><a href="#pr454">454</a></td></tr>
 </table>
 
 <h3>Machine setup &amp; settings</h3>
@@ -318,6 +319,7 @@ at runtime; the <a href="#features-and-fixes">full changelog</a> follows below &
 <tr><td>Answering Yes to measuring the tool before a run no longer leaves the jog pad and run strip locked afterwards, and goes straight to a start point given in machine coordinates</td><td class="tag"><span class="t-fix">FIX</span></td><td class="prs"><a href="#pr449">449</a></td></tr>
 <tr><td>The tool setter probe finds the setter from any height above it, and no longer raises a soft limit alarm when the setter sits near the bottom of Z</td><td class="tag"><span class="t-fix">FIX</span></td><td class="prs"><a href="#pr450">450</a></td></tr>
 <tr><td>On a touch screen, switching to the Job tab no longer opens the Windows keyboard</td><td class="tag"><span class="t-fix">FIX</span></td><td class="prs"><a href="#pr451">451</a></td></tr>
+<tr><td>The debug log no longer records keys typed in other programs; only the volume keys a shutter remote uses are written to it</td><td class="tag"><span class="t-fix">FIX</span></td><td class="prs"><a href="#pr452">452</a></td></tr>
 </table>
 
 <h3>Commissioning &amp; workflow tools</h3>
@@ -458,6 +460,7 @@ at runtime; the <a href="#features-and-fixes">full changelog</a> follows below &
 <tr><td>Moves that cross the table now lift to machine Z0 first and descend last, instead of dropping to a safe height and travelling at it.</td><td class="tag"><span class="t-fix">FIX</span></td><td class="prs"><a href="#pr422">422</a></td></tr>
 <tr><td>Re-teaching the tool-length reference invalidates every fixture position; the job-running flag has one source again; a hold says HOLDING while it decelerates.</td><td class="tag"><span class="t-fix">FIX</span></td><td class="prs"><a href="#pr426">426</a></td></tr>
 <tr><td>A Maintenance tab joins the Calibration view: a grease-spread run that sweeps each axis' full travel to distribute fresh grease, and a stress test of growing centred squares that ramps from a start speed to a top speed and finishes with full-envelope laps.</td><td class="tag"><span class="t-new">NEW</span></td><td class="prs"><a href="#pr428">428</a></td></tr>
+<tr><td>The tool change and tool measuring macros cross the table at machine Z0, not 5 mm below it</td><td class="tag"><span class="t-fix">FIX</span></td><td class="prs"><a href="#pr453">453</a></td></tr>
 </table>
 
 <h3>Files, SD card &amp; ATC</h3>
@@ -1140,7 +1143,10 @@ at runtime; the <a href="#features-and-fixes">full changelog</a> follows below &
 <tr><td class="n">449</td><td><a href="#pr449">Measure the tool, then run: controls no longer stay locked, and no detour</a></td><td class="sz"><span class="k">Files:</span> <span class="chg">3</span> <span class="del">0</span> <span class="add">0</span><br><span class="k">Lines:</span> <span class="add">+35</span> <span class="del">-3</span></td></tr>
 <tr><td class="n">450</td><td><a href="#pr450">Tool setter probe: start from any height, and no alarm over a low tool setter</a></td><td class="sz"><span class="k">Files:</span> <span class="chg">2</span> <span class="del">0</span> <span class="add">0</span><br><span class="k">Lines:</span> <span class="add">+29</span> <span class="del">-7</span></td></tr>
 <tr><td class="n">451</td><td><a href="#pr451">Touch: the Windows keyboard stays away when you open the Job tab</a></td><td class="sz"><span class="k">Files:</span> <span class="chg">1</span> <span class="del">0</span> <span class="add">0</span><br><span class="k">Lines:</span> <span class="add">+4</span> <span class="del">-1</span></td></tr>
-<tr class="tot"><td class="n"></td><td>Totals (451 changes)</td><td class="sz"><span class="k">Files:</span> <span class="chg">3592</span> <span class="del">34</span> <span class="add">+329</span><br><span class="k">Lines:</span> <span class="add">+145687</span> <span class="del">-32716</span></td></tr>
+<tr><td class="n">452</td><td><a href="#pr452">Debug log: only the remote's volume keys are logged</a></td><td class="sz"><span class="k">Files:</span> <span class="chg">1</span> <span class="del">0</span> <span class="add">+0</span><br><span class="k">Lines:</span> <span class="add">+7</span> <span class="del">-3</span></td></tr>
+<tr><td class="n">453</td><td><a href="#pr453">Tool change and tool measuring cross the table at the top of Z</a></td><td class="sz"><span class="k">Files:</span> <span class="chg">2</span> <span class="del">0</span> <span class="add">+0</span><br><span class="k">Lines:</span> <span class="add">+7</span> <span class="del">-6</span></td></tr>
+<tr><td class="n">454</td><td><a href="#pr454">Xbox controller: battery level on the run strip and under the jog pad</a></td><td class="sz"><span class="k">Files:</span> <span class="chg">11</span> <span class="del">0</span> <span class="add">+3</span><br><span class="k">Lines:</span> <span class="add">+265</span> <span class="del">-4</span></td></tr>
+<tr class="tot"><td class="n"></td><td>Totals (454 changes)</td><td class="sz"><span class="k">Files:</span> <span class="chg">3606</span> <span class="del">34</span> <span class="add">+332</span><br><span class="k">Lines:</span> <span class="add">+145966</span> <span class="del">-32729</span></td></tr>
 </table>
 </div>
 
@@ -7908,6 +7914,40 @@ G92.1</pre><ul><li><strong>It is a rapid, not <code>G92 X#&lt;x_org&gt; Y#&lt;y_
 <tr><td class="mono">CNC Controls/ConsoleControl.xaml.cs</td><td class="num add">4</td><td class="num del">1</td></tr>
 </table>
 <div class="desc"><p>The console on the Job tab put the cursor in its command box every time it came into view, and Windows opened the keyboard for it. On a touch screen it no longer does. Tap the box, or use the MDI Console button, to type a command.</p></div>
+</div>
+<!-- ===== #452 ===== -->
+<div class="pr">
+<h2 id="pr452"><span class="badge">#452</span>Debug log: only the remote's volume keys are logged</h2>
+<table class="files">
+<tr><th>File</th><th style="text-align:right">+</th><th style="text-align:right">&minus;</th></tr>
+<tr><td class="mono">CNC Controls/RemoteDevices.cs</td><td class="num add">7</td><td class="num del">3</td></tr>
+</table>
+<div class="desc"><p>To recognise a shutter remote, ioSender receives key presses even while another program has the focus. With debug logging on, it wrote every one of them to the log, so anything typed elsewhere, passwords included, ended up on disk as plain text.</p><ul><li><strong>Now</strong> only volume up and volume down are logged. Nothing is written for any other key.</li><li><strong>Who was affected.</strong> Debug builds log all the time. A release build only did this when started with <code>-debuglog</code>.</li><li><strong>Old logs</strong> are not cleaned up. If you have run ioSender with debug logging on, delete the <code>ioSender.debug_*.log</code> files under <code>%AppData%\ioSender\logs</code>.</li></ul></div>
+</div>
+<!-- ===== #453 ===== -->
+<div class="pr">
+<h2 id="pr453"><span class="badge">#453</span>Tool change and tool measuring cross the table at the top of Z</h2>
+<table class="files">
+<tr><th>File</th><th style="text-align:right">+</th><th style="text-align:right">&minus;</th></tr>
+<tr><td class="mono">macros/tc.macro</td><td class="num add">4</td><td class="num del">4</td></tr>
+<tr><td class="mono">macros/tlo.macro</td><td class="num add">3</td><td class="num del">2</td></tr>
+</table>
+<div class="desc"><p><a href="#pr422">#422</a> made every move that crosses the table lift to machine Z0 first. The two macros stored on the controller were missed: they crossed at Z-5, which is a small move down when the machine is already at the top.</p><p>They now cross at Z0, on the way to the tool change position, to the tool setter and back.</p><p class="foot">Needs the updated <code>tc.macro</code> and <code>tlo.macro</code> on the controller. ioSender offers the update after connecting.</p></div>
+</div>
+<!-- ===== #454 ===== -->
+<div class="pr">
+<h2 id="pr454"><span class="badge">#454</span>Xbox controller: battery level on the run strip and under the jog pad</h2>
+<table class="files">
+<tr><th>File</th><th style="text-align:right">+</th><th style="text-align:right">&minus;</th></tr>
+<tr><td class="mono">CNC Controls/BluetoothBattery.cs</td><td class="num add">103</td><td class="num">0</td></tr>
+<tr><td class="mono">CNC Controls/ControllerBatteryIcon.xaml(.cs)</td><td class="num add">67</td><td class="num">0</td></tr>
+<tr><td class="mono">CNC Controls/ControllerMapper.cs</td><td class="num add">19</td><td class="num del">4</td></tr>
+<tr><td class="mono">CNC Controls/GamepadInput.cs</td><td class="num add">32</td><td class="num">0</td></tr>
+<tr><td class="mono">CNC Controls/JogBaseControl.xaml</td><td class="num add">23</td><td class="num">0</td></tr>
+<tr><td class="mono">ioSender XL/MainWindow.xaml</td><td class="num add">7</td><td class="num">0</td></tr>
+<tr><td class="mono">Locale/*/csv (7 locales)</td><td class="num add">14</td><td class="num">0</td></tr>
+</table>
+<div class="desc"><p>A controller with a weak battery switches itself off in the middle of a jog. <a href="#pr436">#436</a> added a warning; now the level is always in view.</p><ul><li><strong>Run strip.</strong> A small battery icon beside the jog pad, grey normally and red when low. Hover over it for the level.</li><li><strong>Job tab.</strong> The level in words under the jog pad.</li><li><strong>Percentage.</strong> A controller on Bluetooth LE shows a percentage, and turns red at 20%. Others only report Full, Medium, Low or Empty.</li><li><strong>The low battery warning works on Bluetooth LE.</strong> An Xbox One S controller that had just had its firmware updated reported no battery to ioSender at all, so the warning could not appear. The level now comes from Windows.</li></ul><p>Nothing is shown for a controller on a USB cable, or when the level is not known.</p></div>
 </div>
 </section>
 
