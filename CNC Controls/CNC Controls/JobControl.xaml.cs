@@ -1262,15 +1262,22 @@ namespace CNC.Controls
             //
             // Null when the first motion names no X or Y - then fall back to the origin rather than inventing
             // a number, and the origin is still the proven-clear point it always was.
+            // A program that starts with a G53 move names a MACHINE position: go there in the same frame, naming
+            // only the axes it names (the other one is NaN).
             double[] firstXY = Source.Parser?.FirstMotionXY;
+            bool firstIsMachine = firstXY != null && Source.Parser.FirstMotionIsMachine;
             b.AppendLine("G53 G0 Z0");
-            if (firstXY != null)
+            if (firstIsMachine)
+                b.AppendLine("G53 G0"
+                    + (double.IsNaN(firstXY[0]) ? string.Empty : string.Format(System.Globalization.CultureInfo.InvariantCulture, " X{0:0.###}", firstXY[0]))
+                    + (double.IsNaN(firstXY[1]) ? string.Empty : string.Format(System.Globalization.CultureInfo.InvariantCulture, " Y{0:0.###}", firstXY[1])));
+            else if (firstXY != null)
                 b.AppendLine(string.Format(System.Globalization.CultureInfo.InvariantCulture,
                                            "G0 X{0:0.###} Y{1:0.###}", firstXY[0], firstXY[1]));
             else
                 b.AppendLine("G0 X0 Y0");
             DebugLog.Write("run", firstXY != null
-                ? string.Format("Pre-run park: program's first XY {0:0.###},{1:0.###}", firstXY[0], firstXY[1])
+                ? string.Format("Pre-run park: program's first XY {0:0.###},{1:0.###}{2}", firstXY[0], firstXY[1], firstIsMachine ? " (machine)" : string.Empty)
                 : "Pre-run park: no first XY from the parse - using the work origin");
 
             referencingForRun = true;

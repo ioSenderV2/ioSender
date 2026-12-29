@@ -1352,7 +1352,11 @@ namespace CNC.Core
                                                                   : dryRunActive ? "  [DRY RUN - not cutting]" : string.Empty));
 
                     pumpStarting = true;
-                    streamingHandler.Call(StreamingState.Send, false);
+                    // "true" matters. When the previous program's last move is still running, its Run report has
+                    // already set the state to Send with no run started, and an unforced call is then no change:
+                    // the idle handler stays in charge, never sees the end of the run, and the run strip and jog
+                    // pad stay locked after it (2026-12-28, Start with "measure the tool" answered Yes).
+                    streamingHandler.Call(StreamingState.Send, true);
                     if ((job.IsChecking = model.GrblState.State == GrblStates.Check))
                         model.Message = Localize("Checking");
                     else if (dryRunActive)

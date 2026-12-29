@@ -371,14 +371,33 @@ namespace CNC.GCode
         ///
         /// It is a WORK coordinate in the program's own frame, the same frame the bounding box and the 3D
         /// view use - see the note that the emulator yields exactly one frame.
+        ///
+        /// EXCEPT when <see cref="FirstMotionIsMachine"/> is set: the first move was a G53 one, the values are
+        /// machine coordinates, and an axis the block did not name is NaN.
         /// </remarks>
         public double[] FirstMotionXY { get; private set; }
+
+        /// <summary>True when <see cref="FirstMotionXY"/> came from a G53 move, so it is a machine position.</summary>
+        public bool FirstMotionIsMachine { get; private set; }
 
         // Latch for FirstMotionXY. Called as each motion token is emitted; the first one carrying X or Y wins.
         private void NoteFirstMotion(GCodeToken token)
         {
             if (FirstMotionXY != null)
                 return;
+
+            var abs = token as GCAbsLinearMotion;
+            if (abs != null)
+            {
+                bool x = abs.AxisFlags.HasFlag(AxisFlags.X), y = abs.AxisFlags.HasFlag(AxisFlags.Y);
+                if (x || y)
+                {
+                    FirstMotionXY = new double[] { x ? abs.X : double.NaN, y ? abs.Y : double.NaN };
+                    FirstMotionIsMachine = true;
+                }
+                return;
+            }
+
             if (token.Command != Commands.G0 && token.Command != Commands.G1
                 && token.Command != Commands.G2 && token.Command != Commands.G3)
                 return;
@@ -405,6 +424,7 @@ namespace CNC.GCode
             Tokens.Clear();
             ProgramEnd = HasGoPredefinedPosition = false;
             FirstMotionXY = null;
+            FirstMotionIsMachine = false;
             motionMode = MotionMode.G0;
             coordSystem = 0;
             demarcCount = 0;
@@ -1627,6 +1647,7 @@ namespace CNC.GCode
                                 // refusing to start with "Y: the program spans 858 mm" - 858 being 38 (work)
                                 // minus -820.001 (G30's MACHINE Y, via #5182).
                                 Tokens.Add(new GCAbsLinearMotion(cmdNonModal, motionMode == MotionMode.G0 ? Commands.G0 : Commands.G1, gcValues.N, gcValues.XYZ, axisWords, blockDelete));
+                                NoteFirstMotion(Tokens[Tokens.Count - 1]);
                                 axisWords = AxisFlags.None;
 
                                 // G53 has consumed this block's motion. Clearing the modal-group flag stops
