@@ -6,7 +6,7 @@
 ; ignored — all tool change behavior is defined here.
 ;
 ; Flow:
-;   - Spindle/coolant off, lift Z to safe (machine -5).
+;   - Spindle/coolant off, lift Z to machine 0, the top of travel.
 ;   - For real swaps (selected_tool != 8): rapid to G30 (foam bin),
 ;     prompt operator, M0 hold for cycle start.
 ;   - For T8 (sentinel = probe already in spindle): skip swap.
@@ -89,10 +89,10 @@ G92.2
 
 M5
 M9
-G53 G0 Z-5
+G53 G0 Z0
 
 o100 IF [#<_selected_tool> NE 8]
-  ; Safe-Z goto to G30 (Z already lifted to -5 above): traverse XY at the safe
+  ; Safe-Z goto to G30 (Z already lifted to 0 above): traverse XY at the safe
   ; height, then move Z. Decomposed by hand because grblHAL runs this macro
   ; directly - ioSender's "safe Z on Go To" only rewrites gotos it sends itself.
   ; #5181/#5182/#5183 = stored G30 machine position (ngc_params: g30_home).
@@ -124,7 +124,7 @@ O<tlo> CALL
 
 ; Safe-Z goto to G30 (Z lifted just above): traverse XY at the safe height, then
 ; move Z. See the matching note on the G30 swap move earlier in this macro.
-G53 G0 Z-5
+G53 G0 Z0
 G53 G0 X#5181 Y#5182
 G53 G0 Z#5183
 (PRINT, TC06 EXIT at G30)
