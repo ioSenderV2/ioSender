@@ -291,6 +291,7 @@
       <DependentUpon>JobControl.xaml</DependentUpon>
     </Compile>
     <Compile Include="GCode.cs" />
+    <Compile Include="BluetoothBattery.cs" />
     <Compile Include="ControllerBatteryIcon.xaml.cs">
       <DependentUpon>ControllerBatteryIcon.xaml</DependentUpon>
     </Compile>

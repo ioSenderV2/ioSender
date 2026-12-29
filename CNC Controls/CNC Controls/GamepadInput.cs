@@ -21,26 +21,31 @@ using CNC.Core;
 namespace CNC.Controls
 {
     /// <summary>
-    /// Battery level of the connected Xbox controller, as shown under the jog pad. XInput only gives four
-    /// steps, so it is shown as a word and not as a percentage. No pad, a wired pad, or a pad that does not
-    /// report its battery all read as not known, and nothing is shown.
+    /// Battery level of the connected Xbox controller, as shown under the jog pad and on the run strip. XInput
+    /// only gives four steps, shown as a word; over Bluetooth LE there is a percentage. No pad, a wired pad, or
+    /// a pad that does not report its battery all read as not known, and nothing is shown.
     /// </summary>
     public class GamepadBattery : ViewModelBase
     {
         private XInputBatteryLevel? level;
+        private int? percent;
 
         public bool IsKnown { get { return level != null; } }
         public bool IsLow { get { return level != null && level <= XInputBatteryLevel.Low; } }
         public string Level { get { return level == null ? string.Empty : level.ToString(); } }
+        /// <summary>What to show: the percentage when there is one, otherwise the step.</summary>
+        public string Text { get { return level != null && percent != null ? percent + "%" : Level; } }
 
-        public void Set(XInputBatteryLevel? value)
+        public void Set(XInputBatteryLevel? value, int? percentage = null)
         {
-            if (level == value)
+            if (level == value && percent == percentage)
                 return;
             level = value;
+            percent = percentage;
             OnPropertyChanged(nameof(IsKnown));
             OnPropertyChanged(nameof(IsLow));
             OnPropertyChanged(nameof(Level));
+            OnPropertyChanged(nameof(Text));
         }
     }
 

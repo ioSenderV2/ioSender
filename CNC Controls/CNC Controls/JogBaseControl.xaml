@@ -56,7 +56,7 @@
                     DataContext="{x:Static local:GamepadInput.Battery}"
                     Visibility="{Binding Path=IsKnown, Converter={StaticResource IsVisibleConverter}}">
             <TextBlock x:Uid="txt_controllerBattery" Text="Controller battery:" Margin="0,0,5,0"/>
-            <TextBlock Text="{Binding Path=Level}">
+            <TextBlock Text="{Binding Path=Text}">
                 <TextBlock.Style>
                     <Style TargetType="TextBlock">
                         <Style.Triggers>

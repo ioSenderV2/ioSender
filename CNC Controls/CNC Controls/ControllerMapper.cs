@@ -463,17 +463,28 @@ namespace CNC.Controls
 
             XInputBatteryType type;
             XInputBatteryLevel level;
-            if (!XInput.GetBatteryInfo(service.ControllerIndex, out type, out level))
+            bool answered = XInput.GetBatteryInfo(service.ControllerIndex, out type, out level);
+            bool onBattery = answered && (type == XInputBatteryType.Alkaline || type == XInputBatteryType.NiMH);
+            int? percent = null;
+
+            // Over Bluetooth LE XInput has nothing to say; Windows has the percentage. Not asked for a wired pad.
+            int reading;
+            if (!onBattery && !(answered && type == XInputBatteryType.Wired) && BluetoothBattery.TryGetPercent(out reading))
             {
-                GamepadInput.Battery.Set(null);
-                return;
+                percent = reading;
+                onBattery = true;
+                level = reading > 60 ? XInputBatteryLevel.Full
+                      : reading > 20 ? XInputBatteryLevel.Medium
+                      : reading > 5 ? XInputBatteryLevel.Low : XInputBatteryLevel.Empty;
             }
 
-            if ((lastBatteryType != type || lastBatteryLevel != (int)level) && CNC.Core.DebugLog.Enabled)
-                CNC.Core.DebugLog.Write("controller", string.Format("battery: type={0} level={1}", type, level));
+            GamepadInput.Battery.Set(onBattery ? level : (XInputBatteryLevel?)null, percent);
+            if (!answered && !onBattery)
+                return;
 
-            bool onBattery = type == XInputBatteryType.Alkaline || type == XInputBatteryType.NiMH;
-            GamepadInput.Battery.Set(onBattery ? level : (XInputBatteryLevel?)null);
+            if ((lastBatteryType != type || lastBatteryLevel != (int)level) && CNC.Core.DebugLog.Enabled)
+                CNC.Core.DebugLog.Write("controller", string.Format("battery: type={0} level={1} percent={2}", type, level, percent == null ? "?" : percent.ToString()));
+
             if (onBattery && level <= XInputBatteryLevel.Low && lastBatteryLevel != (int)level)
             {
                 string msg = level == XInputBatteryLevel.Empty

@@ -15,7 +15,7 @@
             <ToolTip>
                 <StackPanel Orientation="Horizontal">
                     <TextBlock x:Uid="txt_controllerBatteryTip" Text="Controller battery:" Margin="0,0,5,0"/>
-                    <TextBlock Text="{Binding Path=Level}"/>
+                    <TextBlock Text="{Binding Path=Text}"/>
                 </StackPanel>
             </ToolTip>
         </Grid.ToolTip>
