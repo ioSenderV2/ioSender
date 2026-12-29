@@ -161,7 +161,7 @@ at runtime; the <a href="#features-and-fixes">full changelog</a> follows below &
 
 <section id="features-and-fixes">
 <h1>Features &amp; Fixes</h1>
-<div class="sub">Fork <code>stevenrwood/ioSender</code> &nbsp;·&nbsp; base branch <code>master</code> &nbsp;·&nbsp; <strong>468 improvements in the <code>integration</code> build.</strong> The fork ships as one all-in-one build &mdash; every change below is already in the <code>integration</code> branch and consumed wholesale. &nbsp;·&nbsp; all LF-normalized (<code>.gitattributes</code> <code>* text=auto eol=lf</code>).</div>
+<div class="sub">Fork <code>stevenrwood/ioSender</code> &nbsp;·&nbsp; base branch <code>master</code> &nbsp;·&nbsp; <strong>469 improvements in the <code>integration</code> build.</strong> The fork ships as one all-in-one build &mdash; every change below is already in the <code>integration</code> branch and consumed wholesale. &nbsp;·&nbsp; all LF-normalized (<code>.gitattributes</code> <code>* text=auto eol=lf</code>).</div>
 
 <div class="feat">
 <div class="foot" style="margin:0 0 8px"><strong>Features at a glance</strong> &mdash; grouped by area. <span class="t-new">NEW</span> new capability, <span class="t-chg">CHG</span> changes existing behaviour, <span class="t-fix">FIX</span> bug fix. Numbers link to the detail below.</div>
@@ -469,6 +469,7 @@ at runtime; the <a href="#features-and-fixes">full changelog</a> follows below &
 <tr><td>Sides of thin stock are probed at half its thickness; a touch plate is touched 15 mm in from each corner, not 30.</td><td class="tag"><span class="t-chg">CHG</span></td><td class="prs"><a href="#pr464">464</a></td></tr>
 <tr><td>A corner probe that can't get low enough, or misses a side, stops and says so instead of saving a wrong corner.</td><td class="tag"><span class="t-fix">FIX</span></td><td class="prs"><a href="#pr465">465</a></td></tr>
 <tr><td>Setup and a fixture's Test ask you to touch the plate to the tool first, so a loose wire or magnet is found before anything moves.</td><td class="tag"><span class="t-new">NEW</span></td><td class="prs"><a href="#pr468">468</a></td></tr>
+<tr><td>After measuring the tool, Setup lifts to the top of Z and goes straight to the stock instead of stopping at G30 first.</td><td class="tag"><span class="t-chg">CHG</span></td><td class="prs"><a href="#pr469">469</a></td></tr>
 </table>
 
 <h3>Files, SD card &amp; ATC</h3>
@@ -1174,7 +1175,8 @@ at runtime; the <a href="#features-and-fixes">full changelog</a> follows below &
 <tr><td class="n">466</td><td><a href="#pr466">A macro that stops on an error ends by itself</a></td><td class="sz"><span class="k">Files:</span> <span class="chg">4</span> <span class="del">0</span> <span class="add">+0</span><br><span class="k">Lines:</span> <span class="add">+35</span> <span class="del">-1</span></td></tr>
 <tr><td class="n">467</td><td><a href="#pr467">Number pad entries take effect in every field</a></td><td class="sz"><span class="k">Files:</span> <span class="chg">3</span> <span class="del">0</span> <span class="add">+0</span><br><span class="k">Lines:</span> <span class="add">+11</span> <span class="del">-6</span></td></tr>
 <tr><td class="n">468</td><td><a href="#pr468">Touch plate check before probing</a></td><td class="sz"><span class="k">Files:</span> <span class="chg">7</span> <span class="del">0</span> <span class="add">+0</span><br><span class="k">Lines:</span> <span class="add">+128</span> <span class="del">-1</span></td></tr>
-<tr class="tot"><td class="n"></td><td>Totals (468 changes)</td><td class="sz"><span class="k">Files:</span> <span class="chg">3700</span> <span class="del">34</span> <span class="add">+338</span><br><span class="k">Lines:</span> <span class="add">+147978</span> <span class="del">-33317</span></td></tr>
+<tr><td class="n">469</td><td><a href="#pr469">Setup goes straight from the tool setter to the corner</a></td><td class="sz"><span class="k">Files:</span> <span class="chg">2</span> <span class="del">0</span> <span class="add">+0</span><br><span class="k">Lines:</span> <span class="add">+19</span> <span class="del">-13</span></td></tr>
+<tr class="tot"><td class="n"></td><td>Totals (469 changes)</td><td class="sz"><span class="k">Files:</span> <span class="chg">3702</span> <span class="del">34</span> <span class="add">+338</span><br><span class="k">Lines:</span> <span class="add">+147997</span> <span class="del">-33330</span></td></tr>
 </table>
 </div>
 
@@ -8158,6 +8160,16 @@ G92.1</pre><ul><li><strong>It is a rapid, not <code>G92 X#&lt;x_org&gt; Y#&lt;y_
 <tr><td class="mono">ioSender XL/StartJobView.xaml.cs</td><td class="num add">5</td><td class="num">0</td></tr>
 </table>
 <div class="desc"><p>A touch plate that has come unplugged looks the same as one the tool has not reached yet, so the tool keeps going and is driven into it. Setup and a fixture's <strong>Test position</strong> now check the plate first, before anything moves.</p><ol><li>Touch the plate to the tool. The dot turns red when the controller sees the contact.</li><li>Take the plate away. The dot turns green.</li><li>Put the plate in place and press <strong>Continue</strong>, which stays greyed out until both have happened.</li></ol><p>A plate that never makes contact, or never stops making it, cannot be continued past, only cancelled. It cannot catch a wire that comes loose afterwards.</p><p class="foot">On by default. To turn it off, untick <strong>Check touch plate before probing</strong> in the Main box of the app settings. The simulator skips it.</p></div>
+</div>
+<!-- ===== #469 ===== -->
+<div class="pr">
+<h2 id="pr469"><span class="badge">#469</span>Setup goes straight from the tool setter to the corner</h2>
+<table class="files">
+<tr><th>File</th><th style="text-align:right">+</th><th style="text-align:right">&minus;</th></tr>
+<tr><td class="mono">CNC Controls/MacroProcessor.cs</td><td class="num add">10</td><td class="num del">1</td></tr>
+<tr><td class="mono">ioSender XL/StartJobView.xaml.cs</td><td class="num add">9</td><td class="num del">12</td></tr>
+</table>
+<div class="desc"><p>When Setup measured the tool on the tool setter, the machine then went to the G30 position before starting on the stock. It now lifts to the top of Z and goes straight to the stock. This applies to corner, Dynamic and vise setups, with a 3D probe or a touch plate.</p><p class="foot">Setup still stops at G30 when it asks you to fit the probe. Auto Square and stepper calibration still go to G30 after measuring the tool.</p></div>
 </div>
 </section>
 
