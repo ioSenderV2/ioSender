@@ -193,7 +193,8 @@ namespace CNC.Controls
                 // spindle can do. Without this the CW/CCW visibility was decided BEFORE the $I reply
                 // and then never revisited - it only refreshed when the spindle state changed, which
                 // on an idle machine never happens.
-                case nameof(GrblViewModel.GrblState):     UpdateSpindleDirection(); break;
+                case nameof(GrblViewModel.GrblState):     UpdateSpindleDirection(); UpdateToolOffset(); break;
+                case nameof(GrblViewModel.ToolOffset):    UpdateToolOffset(); break;
                 case nameof(GrblViewModel.TloReference):
                 case nameof(GrblViewModel.HasTloReference): UpdateTlo(); break;
                 case nameof(GrblViewModel.JogStep):        UpdateJog(); break;
@@ -205,6 +206,7 @@ namespace CNC.Controls
             UpdateSignals();
             UpdateOverrides();
             UpdateTlo();
+            UpdateToolOffset();
             UpdateJog();
             UpdateSpindleDirection();
         }
@@ -294,6 +296,13 @@ namespace CNC.Controls
         private void SpindleOvrReset_DoubleClick(object sender, System.Windows.Input.MouseButtonEventArgs e)
         {
             if (e.ClickCount == 2) Send(GrblConstants.CMD_SPINDLE_OVR_RESET);
+        }
+
+        private void UpdateToolOffset()
+        {
+            // The offset is the controller's, so without one connected it is unknown rather than 0.
+            double offset = model == null || model.GrblState.State == GrblStates.Unknown ? double.NaN : model.ToolOffset.Z;
+            lblToolOffset.Text = double.IsNaN(offset) ? "—" : offset.ToString(model.Format);
         }
 
         private void UpdateTlo()

@@ -761,7 +761,10 @@ namespace CNC.Core
             while (sentMarks.TryDequeue(out mark))
             {
                 if (mark.Key >= 0 && mark.Key < data.Count)
+                {
                     data[mark.Key].Sent = mark.Value;
+                    model.NoteBlockDone(data[mark.Key], mark.Value);
+                }
                 applied++;
             }
 

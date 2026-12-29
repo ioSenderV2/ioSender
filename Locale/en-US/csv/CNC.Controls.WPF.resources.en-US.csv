@@ -1873,3 +1873,5 @@ CNC.Controls.WPF.g.en-US.resources:gcodelistcontrol.baml,mnu_loadProgramCtx:Syst
 CNC.Controls.WPF.g.en-US.resources:gcodelistcontrol.baml,mnu_loadProgramCtx:System.Windows.FrameworkElement.ToolTip,ToolTip,True,True,,Load a g-code file.
 CNC.Controls.WPF.g.en-US.resources:gcodelistcontrol.baml,mnu_loadProgramGrp:System.Windows.Controls.HeaderedItemsControl.Header,Menu,True,True,,Load program...
 CNC.Controls.WPF.g.en-US.resources:gcodelistcontrol.baml,mnu_loadProgramGrp:System.Windows.FrameworkElement.ToolTip,ToolTip,True,True,,Load a g-code file.
+CNC.Controls.WPF.g.en-US.resources:runstrippanel.baml,lbl_toolOffset:System.Windows.Controls.TextBlock.Text,Text,True,True,,Tool offset:
+CNC.Controls.WPF.g.en-US.resources:runstrippanel.baml,txt_toolOffset:System.Windows.FrameworkElement.ToolTip,ToolTip,True,True,,Tool length offset in use now: how much longer (+) or shorter (-) the tool in the spindle is than the reference tool. 0 = no offset.

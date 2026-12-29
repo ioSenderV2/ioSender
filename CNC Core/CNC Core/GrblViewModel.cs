@@ -154,6 +154,35 @@ namespace CNC.Core
         // Poller.SetState(0) on disconnect/shutdown; the timer's threads are background, so an unstopped
         // timer cannot hold the process open either.
 
+        /// <summary>
+        /// The tool length offset has changed and the controller will not report it by itself: only a $#
+        /// reply carries it. Keeps <see cref="ToolOffset"/> true through a program's own tool changes.
+        /// </summary>
+        private void SetToolLengthOffset(double z)
+        {
+            ToolOffset.Z = GrblWorkParameters.ToolLengtOffset.Z = z;
+            OnPropertyChanged(nameof(ToolOffset));      // also when it is the same number again
+        }
+
+        // tlo.macro prints the offset it has just applied: "TLO06 TLO APPLIED tlo=0.039 probe_z=...".
+        private const string TloAppliedPrefix = "TLO06 TLO APPLIED tlo=";
+
+        private void NoteToolLengthOffset(string msg)
+        {
+            double z;
+            if (msg.StartsWith(TloAppliedPrefix, StringComparison.Ordinal) &&
+                 double.TryParse(msg.Substring(TloAppliedPrefix.Length).Split(' ')[0], System.Globalization.NumberStyles.Float,
+                                  System.Globalization.CultureInfo.InvariantCulture, out z))
+                SetToolLengthOffset(z);
+        }
+
+        /// <summary>A program line has been answered: G49 cancels the tool length offset.</summary>
+        internal void NoteBlockDone(GCodeBlock block, string response)
+        {
+            if (block.HasToolOffsetCancel && response == "ok" && GrblState.State != GrblStates.Check)
+                SetToolLengthOffset(0d);
+        }
+
         private void ToolOffset_PropertyChanged(object sender, System.ComponentModel.PropertyChangedEventArgs e)
         {
             if (e.PropertyName == nameof(Core.Position))
@@ -1854,6 +1883,7 @@ namespace CNC.Core
                         var msg = data.Substring(5).Trim();
                         if (msg.EndsWith("]", StringComparison.Ordinal))
                             msg = msg.Substring(0, msg.Length - 1);
+                        NoteToolLengthOffset(msg);
                         // Everything this case writes to Message came from the controller - tag
                         // the status log accordingly (reset below, same case, every path).
                         _messageSource = "firmware";

@@ -181,20 +181,26 @@
                     <RowDefinition Height="Auto"/>
                     <RowDefinition Height="Auto"/>
                     <RowDefinition Height="Auto"/>
+                    <RowDefinition Height="Auto"/>
                 </Grid.RowDefinitions>
 
                 <TextBlock x:Uid="lbl_sigLimit" Grid.Row="0" Grid.Column="0" Text="Limit:" Style="{StaticResource RowLabelStyle}"/>
                 <StackPanel x:Name="rowLimit" Grid.Row="0" Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center"/>
 
                 <TextBlock x:Uid="lbl_sigSteppers" Grid.Row="1" Grid.Column="0" Text="Steppers:" Style="{StaticResource RowLabelStyle}"/>
-                <StackPanel x:Name="rowSteppers" Grid.Row="1" Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center" Margin="0,2,0,0"/>
+                <StackPanel x:Name="rowSteppers" Grid.Row="1" Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center"/>
 
                 <TextBlock x:Uid="lbl_sigProbes" Grid.Row="2" Grid.Column="0" Text="Probes:" Style="{StaticResource RowLabelStyle}"/>
-                <StackPanel x:Name="rowProbes" Grid.Row="2" Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center" Margin="0,2,0,0"/>
+                <StackPanel x:Name="rowProbes" Grid.Row="2" Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center"/>
 
-                <TextBlock x:Uid="lbl_tloRef" Grid.Row="3" Grid.Column="0" Text="TLO ref:" Style="{StaticResource RowLabelStyle}"/>
+                <TextBlock x:Uid="lbl_toolOffset" Grid.Row="4" Grid.Column="0" Text="Tool offset:" LineHeight="24" LineStackingStrategy="BlockLineHeight" Style="{StaticResource RowLabelStyle}"/>
+                <TextBlock x:Uid="txt_toolOffset" x:Name="lblToolOffset" Grid.Row="4" Grid.Column="1" Style="{StaticResource ValueStyle}"
+                           HorizontalAlignment="Left" LineHeight="24" LineStackingStrategy="BlockLineHeight"
+                           ToolTip="Tool length offset in use now: how much longer (+) or shorter (-) the tool in the spindle is than the reference tool. 0 = no offset."/>
+
+                <TextBlock x:Uid="lbl_tloRef" Grid.Row="3" Grid.Column="0" Text="TLO ref:" LineHeight="24" LineStackingStrategy="BlockLineHeight" Style="{StaticResource RowLabelStyle}"/>
                 <TextBlock x:Name="lblTloRef" Grid.Row="3" Grid.Column="1" Style="{StaticResource ValueStyle}"
-                           HorizontalAlignment="Left" Margin="0,2,0,0"
+                           HorizontalAlignment="Left" LineHeight="24" LineStackingStrategy="BlockLineHeight"
                            ToolTip="Tool length offset reference. Blank until one has been set."/>
             </Grid>
         </GroupBox>

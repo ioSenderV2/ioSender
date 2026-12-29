@@ -307,6 +307,10 @@ namespace CNC.Core
         private static readonly System.Text.RegularExpressions.Regex toolChange =
             new System.Text.RegularExpressions.Regex(@"^[^$(;]*M0*6(?![\d.])", System.Text.RegularExpressions.RegexOptions.IgnoreCase);
 
+        // Anything typed that changes the tool length offset: a tool change, G43, G43.1, G43.2 or G49.
+        private static readonly System.Text.RegularExpressions.Regex toolOffsetChange =
+            new System.Text.RegularExpressions.Regex(@"^[^$(;]*(M0*6(?![\d.])|G4(3(\.[12])?|9)(?![\d.]))", System.Text.RegularExpressions.RegexOptions.IgnoreCase);
+
         private bool StartSimulator { get { return GetStartSimulator != null && GetStartSimulator(); } }
 
         /// <summary>
@@ -1911,6 +1915,9 @@ namespace CNC.Core
                         foreach (string line in ToolChangeSetup())
                             mdi.Send(line);
                     mdi.Send(command);
+                    // Only a $# reply tells what the offset is now. Not during a program's own tool change.
+                    if (streamingState != StreamingState.ToolChange && toolOffsetChange.IsMatch(command))
+                        mdi.Send(GrblConstants.CMD_GETNGCPARAMETERS);
                 }
                 catch (Exception ex)
                 {
@@ -2592,6 +2599,8 @@ namespace CNC.Core
                         // controller that never reports Ln: - this stays exactly as it was.
                         // Errors are never suppressed: an error:N is not progress, it is the reason the job
                         // just stopped, and it must appear on its line the moment it arrives.
+                        model.NoteBlockDone(Source.Data[job.PendingLine], response);
+
                         if (!(job.LineNumbersTracking && response == "ok"))
                         {
                             Source.Data[job.PendingLine].Sent = response;
