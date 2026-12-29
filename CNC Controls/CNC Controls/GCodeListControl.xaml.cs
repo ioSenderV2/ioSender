@@ -80,7 +80,19 @@ namespace CNC.Controls
             {
                 _selectedBeforeTouch = grdGCode.SelectedItems.Count < 1000 ? grdGCode.SelectedItems.Cast<object>().ToList() : null;
             };
-            _touchMenu = new TouchHoldMenu(grdGCode, SelectHeldLine);
+            _touchMenu = new TouchHoldMenu(grdGCode, held => { SelectHeldLine(held); PrepareMenu(); });
+
+            // The same for the mouse. A right-click does not select by itself, and the menu is about the
+            // selected line - so without this it would act on some other line, or not offer the line items.
+            grdGCode.ContextMenuOpening += (s, e) =>
+            {
+                var source = e.OriginalSource as DependencyObject;
+                var row = source as DataGridRow ?? UIUtils.TryFindParent<DataGridRow>(source);
+                if (row != null && !row.IsSelected)
+                    grdGCode.SelectedItem = row.Item;
+                if (!PrepareMenu() && UIUtils.TryFindParent<Expander>(source) == null)
+                    e.Handled = true;       // nothing applies: no menu (a section heading has a menu of its own)
+            };
 
             // Tap or click the list while it is empty to load a program. Both halves of the click have to land
             // here: a tap that closes the open menu only delivers the second.
@@ -126,17 +138,11 @@ namespace CNC.Controls
             LoadProgram();
         }
 
-        private void ShowLoadProgram(MenuItem item)
-        {
-            item.Visibility = _program == null ? Visibility.Visible : Visibility.Collapsed;
-            item.IsEnabled = CanLoadProgram;
-        }
-
         private void sectionMenu_Opened(object sender, RoutedEventArgs e)
         {
             foreach (var item in ((ContextMenu)sender).Items.OfType<MenuItem>())
                 if (item.Tag as string == "load")
-                    ShowLoadProgram(item);
+                    Show(item, CanLoadProgram);
         }
 
         private readonly TouchHoldMenu _touchMenu;
@@ -835,14 +841,17 @@ namespace CNC.Controls
         // Transform submenu from the registered transformers - built fresh here rather than sharing the single
         // UIViewModel MenuItem set, which cannot be a child of multiple context menus. Transform only applies
         // to the loaded job - a wizard's generated program has no transformer pipeline.
-        private void ctxMenu_Opened(object sender, RoutedEventArgs e)
+        private static bool Show(FrameworkElement item, bool applies)
         {
-            ShowLoadProgram(mnuLoadProgram);
-            sepSections.Visibility = mnuExpandSections.Visibility = mnuCollapseSections.Visibility =
-                grdGCode.Items.GroupDescriptions.Count > 0 ? Visibility.Visible : Visibility.Collapsed;
+            item.Visibility = applies ? Visibility.Visible : Visibility.Collapsed;
+            return applies;
+        }
 
-            mnuSaveProgram.IsEnabled = _program != null ? _program.Count > 0 : GCode.File.IsLoaded;
-
+        // Show only what can be used right now: the menu has to fit above a finger. Called before it opens, not
+        // from its Opened event, or it would be placed at its full size and then shrink.
+        // False when nothing can be.
+        private bool PrepareMenu()
+        {
             mnuTransform.Items.Clear();
             var names = GCode.File.TransformerNames;
             for (int i = 0; i < names.Count; i++)
@@ -851,7 +860,21 @@ namespace CNC.Controls
                 item.Click += Transform_Click;
                 mnuTransform.Items.Add(item);
             }
-            mnuTransform.IsEnabled = GCode.File.IsLoaded && names.Count > 0;
+
+            // Non-short-circuiting on purpose: every item has to be visited.
+            bool line = Show(mnuSendToController, MultipleSelected) | Show(mnuStartFromHere, SingleSelected) |
+                         Show(mnuCopyToMDI, SingleSelected) | Show(mnuToggleBreak, SingleSelected);
+            bool sections = grdGCode.Items.GroupDescriptions.Count > 0 && grdGCode.Items.Count > 0;
+            Show(mnuExpandSections, sections);
+            Show(mnuCollapseSections, sections);
+            bool program = Show(mnuLoadProgram, CanLoadProgram) |
+                            Show(mnuSaveProgram, _program != null ? _program.Count > 0 : GCode.File.IsLoaded) |
+                             Show(mnuTransform, _program == null && GCode.File.IsLoaded && names.Count > 0);
+
+            Show(sepSections, line && sections);
+            Show(sepProgram, (line || sections) && program);
+
+            return line || sections || program;
         }
 
         // --- Which sections are open -------------------------------------------------------------------

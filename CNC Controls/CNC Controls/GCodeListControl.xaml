@@ -46,15 +46,16 @@
             <DataGridTextColumn x:Uid="hdr_data" Header="Data" Binding="{Binding DataDisplay}" Width="90" MinWidth="90"/>
         </DataGrid.Columns>
         <DataGrid.ContextMenu>
-            <ContextMenu x:Name="ctxMenu" Opened="ctxMenu_Opened">
-                <MenuItem x:Uid="mnu_sendToController" Header="Send to controller" IsEnabled="{Binding Path=MultipleSelected}" Click="SendController_Click" ToolTip="Send the selected lines directly to the controller, bypassing the normal streamer queue."/>
-                <MenuItem x:Uid="mnu_startFromHere" Header="Start from here" IsEnabled="{Binding Path=SingleSelected}" Click="StartHere_Click" ToolTip="Run the program starting at the selected line."/>
-                <MenuItem x:Uid="mnu_copyToMDI" Header="Copy to MDI" IsEnabled="{Binding Path=SingleSelected}" Click="CopyMDI_Click" ToolTip="Copy the selected line's g-code to the MDI input."/>
-				<MenuItem x:Uid="mnu_ToggleBreak" Header="Toggle Break" IsEnabled="{Binding Path=SingleSelected}" Click="ToggleBreak_Click" ToolTip="Toggle a breakpoint on the selected line to pause the job when it is reached."/>
+            <!-- Only the items that apply are shown - see PrepareMenu. -->
+            <ContextMenu x:Name="ctxMenu">
+                <MenuItem x:Uid="mnu_sendToController" x:Name="mnuSendToController" Header="Send to controller" IsEnabled="{Binding Path=MultipleSelected}" Click="SendController_Click" ToolTip="Send the selected lines directly to the controller, bypassing the normal streamer queue."/>
+                <MenuItem x:Uid="mnu_startFromHere" x:Name="mnuStartFromHere" Header="Start from here" IsEnabled="{Binding Path=SingleSelected}" Click="StartHere_Click" ToolTip="Run the program starting at the selected line."/>
+                <MenuItem x:Uid="mnu_copyToMDI" x:Name="mnuCopyToMDI" Header="Copy to MDI" IsEnabled="{Binding Path=SingleSelected}" Click="CopyMDI_Click" ToolTip="Copy the selected line's g-code to the MDI input."/>
+				<MenuItem x:Uid="mnu_ToggleBreak" x:Name="mnuToggleBreak" Header="Toggle Break" IsEnabled="{Binding Path=SingleSelected}" Click="ToggleBreak_Click" ToolTip="Toggle a breakpoint on the selected line to pause the job when it is reached."/>
                 <Separator x:Name="sepSections"/>
                 <MenuItem x:Uid="mnu_expandSections" x:Name="mnuExpandSections" Header="Expand all" Click="ExpandSections_Click" ToolTip="Open every section of the program."/>
                 <MenuItem x:Uid="mnu_collapseSections" x:Name="mnuCollapseSections" Header="Collapse all" Click="CollapseSections_Click" ToolTip="Close every section of the program."/>
-                <Separator/>
+                <Separator x:Name="sepProgram"/>
                 <MenuItem x:Uid="mnu_loadProgramCtx" x:Name="mnuLoadProgram" Header="Load program..." Click="LoadProgram_Click" ToolTip="Load a g-code file."/>
                 <MenuItem x:Uid="mnu_saveProgram" x:Name="mnuSaveProgram" Header="Save program..." Click="SaveProgram_Click" ToolTip="Save the currently loaded program to a file."/>
                 <MenuItem x:Uid="mnu_transformCtx" x:Name="mnuTransform" Header="Transform" />

@@ -115,7 +115,17 @@ namespace CNC.Controls
             swallowClicks = true;
             Mouse.Capture(null);    // or a held section heading would open or close when the finger lifts
             opening?.Invoke(pressed);
-            OpenAbove(owner, root.TranslatePoint(pressedAt, owner));
+
+            foreach (var item in owner.ContextMenu.Items)
+            {
+                if ((item as UIElement)?.Visibility == Visibility.Visible)
+                {
+                    OpenAbove(owner, root.TranslatePoint(pressedAt, owner));
+                    return;
+                }
+            }
+
+            swallowClicks = false;      // nothing in the menu applies: no menu
         }
 
         private static void OpenAbove(FrameworkElement owner, Point at)
