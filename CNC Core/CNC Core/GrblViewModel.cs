@@ -1306,13 +1306,20 @@ namespace CNC.Core
             return force;
         }
 
+        // A macro's (ABORT, reason) arrives as "[MSG:Error: reason]" followed by error 253, whose own text is
+        // only "User defined error occured".
+        private const int UserDefinedError = 253;
+        private const string AbortPrefix = "Error: ";
+        private string abortReason = null;
+
         public void SetGrblError(int error)
         {
             GrblError = error;
             if (error == 0)
                 Message = string.Empty;
             else
-                SetErrorMessage(GrblErrors.GetMessage(error.ToString()));
+                SetErrorMessage(error == UserDefinedError && abortReason != null ? abortReason : GrblErrors.GetMessage(error.ToString()));
+            abortReason = null;
         }
 
         public void ParseGCStatus(string data)
@@ -1884,6 +1891,8 @@ namespace CNC.Core
                         if (msg.EndsWith("]", StringComparison.Ordinal))
                             msg = msg.Substring(0, msg.Length - 1);
                         NoteToolLengthOffset(msg);
+                        if (msg.StartsWith(AbortPrefix, StringComparison.Ordinal))
+                            abortReason = msg.Substring(AbortPrefix.Length);
                         // Everything this case writes to Message came from the controller - tag
                         // the status log accordingly (reset below, same case, every path).
                         _messageSource = "firmware";
