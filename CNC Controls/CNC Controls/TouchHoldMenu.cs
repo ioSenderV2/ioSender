@@ -1,7 +1,7 @@
 /*
  * TouchHoldMenu.cs - part of CNC Controls library for Grbl
  *
- * Press and hold opens the right-click menu ABOVE the finger, while it is still held.
+ * Press and hold opens the right-click menu ABOVE the finger (or beside it), while it is still held.
  *
  * What it replaces is Windows' own press and hold: an empty square drawn under the finger, then the menu
  * where a mouse click would put it - and on a tablet Windows drops menus to the left and down, which is
@@ -123,15 +123,15 @@ namespace CNC.Controls
             var menu = owner.ContextMenu;
 
             menu.PlacementTarget = owner;
-            menu.PlacementRectangle = new Rect(at.X - FingerClearance, at.Y - FingerClearance, FingerClearance * 2d, FingerClearance * 2d);
-            menu.Placement = PlacementMode.Top;     // goes below the finger by itself when there is no room above
+            menu.CustomPopupPlacementCallback = (popup, target, offset) => new[] { new CustomPopupPlacement(PlaceClearOf(owner, at, popup), PopupPrimaryAxis.None) };
+            menu.Placement = PlacementMode.Custom;
 
             RoutedEventHandler closed = null;
             closed = (s, e) =>
             {
                 menu.Closed -= closed;
                 menu.ClearValue(ContextMenu.PlacementProperty);             // a mouse right-click still opens at the pointer
-                menu.ClearValue(ContextMenu.PlacementRectangleProperty);
+                menu.ClearValue(ContextMenu.CustomPopupPlacementCallbackProperty);
             };
             menu.Closed += closed;
             menu.IsOpen = true;
@@ -139,6 +139,33 @@ namespace CNC.Controls
             if (DebugLog.Enabled)
                 DebugLog.Write("touch", string.Format("hold: menu on {0} at {1:0},{2:0}, open={3}, finger down={4}",
                                                       owner.GetType().Name, at.X, at.Y, menu.IsOpen, fingerDown));
+        }
+
+        // Where the menu goes, in screen pixels from the owner's top left corner. Above the finger if it fits.
+        // If not, beside it and as high as the screen allows - below is where the hand is. The side is the one
+        // Windows' handedness setting gives: menus drop to the left for a right-handed user.
+        private static Point PlaceClearOf(FrameworkElement owner, Point at, Size popup)
+        {
+            Point origin = owner.PointToScreen(new Point()), finger = owner.PointToScreen(at);
+            double gap = Math.Abs(owner.PointToScreen(new Point(at.X, at.Y + FingerClearance)).Y - finger.Y);
+            var screen = System.Windows.Forms.Screen.FromPoint(new System.Drawing.Point((int)finger.X, (int)finger.Y)).WorkingArea;
+            bool left = SystemParameters.MenuDropAlignment;
+            double x, y = finger.Y - gap - popup.Height;
+
+            if (y >= screen.Top)
+            {
+                x = left ? finger.X + gap - popup.Width : finger.X - gap;
+                x = Math.Max(screen.Left, Math.Min(x, screen.Right - popup.Width));
+            }
+            else
+            {
+                y = screen.Top;
+                if (left ? finger.X - gap - popup.Width < screen.Left : finger.X + gap + popup.Width > screen.Right)
+                    left = !left;       // no room on that side
+                x = left ? finger.X - gap - popup.Width : finger.X + gap;
+            }
+
+            return new Point(x - origin.X, y - origin.Y);
         }
 
         private static DependencyObject ParentOf(DependencyObject o)
