@@ -161,7 +161,7 @@ at runtime; the <a href="#features-and-fixes">full changelog</a> follows below &
 
 <section id="features-and-fixes">
 <h1>Features &amp; Fixes</h1>
-<div class="sub">Fork <code>stevenrwood/ioSender</code> &nbsp;·&nbsp; base branch <code>master</code> &nbsp;·&nbsp; <strong>461 improvements in the <code>integration</code> build.</strong> The fork ships as one all-in-one build &mdash; every change below is already in the <code>integration</code> branch and consumed wholesale. &nbsp;·&nbsp; all LF-normalized (<code>.gitattributes</code> <code>* text=auto eol=lf</code>).</div>
+<div class="sub">Fork <code>stevenrwood/ioSender</code> &nbsp;·&nbsp; base branch <code>master</code> &nbsp;·&nbsp; <strong>462 improvements in the <code>integration</code> build.</strong> The fork ships as one all-in-one build &mdash; every change below is already in the <code>integration</code> branch and consumed wholesale. &nbsp;·&nbsp; all LF-normalized (<code>.gitattributes</code> <code>* text=auto eol=lf</code>).</div>
 
 <div class="feat">
 <div class="foot" style="margin:0 0 8px"><strong>Features at a glance</strong> &mdash; grouped by area. <span class="t-new">NEW</span> new capability, <span class="t-chg">CHG</span> changes existing behaviour, <span class="t-fix">FIX</span> bug fix. Numbers link to the detail below.</div>
@@ -657,6 +657,7 @@ at runtime; the <a href="#features-and-fixes">full changelog</a> follows below &
 <tr><td>An arriving error shows a small message box - the error text plus a plain-language cause line (E-Stop asserted / door open / in alarm) and a Status log button - instead of auto-popping the whole session log.</td><td class="tag"><span class="t-chg">CHG</span></td><td class="prs"><a href="#pr430">430</a></td></tr>
 <tr><td>A reset the operator asked for (Reset / Reset and Unlock / recovery Home, key or gamepad) no longer pops the error box over its own fallout - the banner and any refused $X go to the log and status line only.</td><td class="tag"><span class="t-chg">CHG</span></td><td class="prs"><a href="#pr435">435</a></td></tr>
 <tr><td>The dev-build update picker dates each release by its ioSender.zip's last update and sorts newest first - a republished beta no longer hides under its months-old creation date.</td><td class="tag"><span class="t-fix">FIX</span></td><td class="prs"><a href="#pr431">431</a></td></tr>
+<tr><td>Every right-click menu now opens clear of your hand when you press and hold, and the DRO menu opens from anywhere on its panel.</td><td class="tag"><span class="t-new">NEW</span></td><td class="prs"><a href="#pr462">462</a></td></tr>
 </table>
 </div>
 
@@ -1160,7 +1161,8 @@ at runtime; the <a href="#features-and-fixes">full changelog</a> follows below &
 <tr><td class="n">459</td><td><a href="#pr459">The G-code column fills the program list</a></td><td class="sz"><span class="k">Files:</span> <span class="chg">2</span> <span class="del">0</span> <span class="add">+0</span><br><span class="k">Lines:</span> <span class="add">+38</span> <span class="del">-47</span></td></tr>
 <tr><td class="n">460</td><td><a href="#pr460">Expand all and Collapse all in the program list</a></td><td class="sz"><span class="k">Files:</span> <span class="chg">3</span> <span class="del">0</span> <span class="add">+0</span><br><span class="k">Lines:</span> <span class="add">+103</span> <span class="del">-3</span></td></tr>
 <tr><td class="n">461</td><td><a href="#pr461">Program list: easier to use on a touchscreen</a></td><td class="sz"><span class="k">Files:</span> <span class="chg">5</span> <span class="del">0</span> <span class="add">+0</span><br><span class="k">Lines:</span> <span class="add">+277</span> <span class="del">-4</span></td></tr>
-<tr class="tot"><td class="n"></td><td>Totals (461 changes)</td><td class="sz"><span class="k">Files:</span> <span class="chg">3656</span> <span class="del">34</span> <span class="add">+337</span><br><span class="k">Lines:</span> <span class="add">+147314</span> <span class="del">-33196</span></td></tr>
+<tr><td class="n">462</td><td><a href="#pr462">Press and hold opens every right-click menu on a touchscreen</a></td><td class="sz"><span class="k">Files:</span> <span class="chg">10</span> <span class="del">0</span> <span class="add">+1</span><br><span class="k">Lines:</span> <span class="add">+330</span> <span class="del">-90</span></td></tr>
+<tr class="tot"><td class="n"></td><td>Totals (462 changes)</td><td class="sz"><span class="k">Files:</span> <span class="chg">3666</span> <span class="del">34</span> <span class="add">+338</span><br><span class="k">Lines:</span> <span class="add">+147644</span> <span class="del">-33286</span></td></tr>
 </table>
 </div>
 
@@ -8049,6 +8051,25 @@ G92.1</pre><ul><li><strong>It is a rapid, not <code>G92 X#&lt;x_org&gt; Y#&lt;y_
 <tr><td class="mono">ioSender XL/ProgramPanel.xaml</td><td class="num add">3</td><td class="num del">3</td></tr>
 </table>
 <div class="desc"><p>Pressing and holding a line used to show an empty square under your finger, and then the menu where your hand covered it.</p><ul><li><strong>The menu opens above your finger</strong> while you are still holding, and stays open when you lift it. Near the top of the screen it opens beside your finger instead.</li><li><strong>Tap or click the empty program list</strong> to open the load dialog.</li><li><strong>Load program</strong> is also on the right-click menu.</li><li><strong>The menu only shows what you can use</strong>, so it is shorter. Right-clicking a line with a mouse now selects that line first.</li></ul><p class="foot">Loading is not available while a job is running.</p></div>
+</div>
+<!-- ===== #462 ===== -->
+<div class="pr">
+<h2 id="pr462"><span class="badge">#462</span>Press and hold opens every right-click menu on a touchscreen</h2>
+<table class="files">
+<tr><th>File</th><th style="text-align:right">+</th><th style="text-align:right">&minus;</th></tr>
+<tr><td class="mono">CNC Controls/CNC Controls.csproj</td><td class="num add">1</td><td class="num">0</td></tr>
+<tr><td class="mono">CNC Controls/ConsoleControl.xaml.cs</td><td class="num add">1</td><td class="num del">1</td></tr>
+<tr><td class="mono">CNC Controls/DROControl.xaml</td><td class="num add">12</td><td class="num del">11</td></tr>
+<tr><td class="mono">CNC Controls/DROControl.xaml.cs</td><td class="num add">2</td><td class="num del">2</td></tr>
+<tr><td class="mono">CNC Controls/GCodeListControl.xaml.cs</td><td class="num add">6</td><td class="num del">7</td></tr>
+<tr><td class="mono">CNC Controls/KeyboardLog.cs</td><td class="num add">127</td><td class="num">0</td></tr>
+<tr><td class="mono">CNC Controls/NumberPad.xaml.cs</td><td class="num add">2</td><td class="num">0</td></tr>
+<tr><td class="mono">CNC Controls/TouchHoldMenu.cs</td><td class="num add">169</td><td class="num del">69</td></tr>
+<tr><td class="mono">CNC Controls/UnitToggleMenu.cs</td><td class="num add">7</td><td class="num">0</td></tr>
+<tr><td class="mono">ioSender XL/App.xaml.cs</td><td class="num add">2</td><td class="num">0</td></tr>
+<tr><td class="mono">ioSender XL/MainWindow.xaml.cs</td><td class="num add">1</td><td class="num">0</td></tr>
+</table>
+<div class="desc"><p>The press-and-hold menu that the program list got in <a href="#pr461">#461</a> now works for every right-click menu in ioSender.</p><ul><li><strong>The DRO menu opens from anywhere on the DRO panel</strong>: the title, a number, a zero button or empty space. Before, only the thin title strip had it.</li><li><strong>Near the left edge of the screen</strong> a menu that opens beside your finger goes to the right, where there is room. Near the right edge it goes to the left.</li><li><strong>Jog buttons are left alone</strong>: holding one jogs, as before.</li><li><strong>Keyboard pop-ups are logged.</strong> With the debug log on, each time the Windows keyboard or the number pad opens or closes, the log records what had the focus and what was touched last, so one that comes up uninvited can be traced.</li></ul></div>
 </div>
 </section>
 
