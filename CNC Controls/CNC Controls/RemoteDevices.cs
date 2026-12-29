@@ -600,9 +600,13 @@ namespace CNC.Controls
                     bool up = (flags & 0x01) != 0;
                     string kbName = NameOf(device);
 
-                    DebugLog.Write("remote", string.Format(CultureInfo.InvariantCulture,
-                        "RAWINPUT  t={0:F3}ms  keyboard  vk=0x{1:X2} {2}  device={3}",
-                        at, vkey, up ? "up" : "down", kbName));
+                    // VOLUME KEYS ONLY. INPUTSINK delivers every key typed in EVERY application, so logging
+                    // them all wrote passwords typed elsewhere to disk in plain text (found 2026-12-27).
+                    // Not even "a key was pressed" is logged for the rest: the timing alone says something.
+                    if (vkey == 0xAE || vkey == 0xAF)
+                        DebugLog.Write("remote", string.Format(CultureInfo.InvariantCulture,
+                            "RAWINPUT  t={0:F3}ms  keyboard  vk=0x{1:X2} {2}  device={3}",
+                            at, vkey, up ? "up" : "down", kbName));
 
                     // THE WAY IN, on a remote whose buttons the keyboard hook never sees. Key-down only,
                     // volume keys only, and only from the device that is actually bound - which this event
