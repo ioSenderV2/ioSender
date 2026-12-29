@@ -340,6 +340,7 @@ namespace GCode_Sender
             // Step 7 (unified streaming engine): MacroProcessor.Run loads the macro as the job and starts
             // it here - the run bar's JobControl instance lives in this assembly, hence the seam.
             CNC.Controls.MacroProcessor.StartLoadedJob = unattended => RunControl.RunMacro(unattended);
+            CNC.Controls.MacroProcessor.EndStoppedRun = () => RunControl.Runner.EndStoppedRun();
             AtcMacros.OpenInstallPage = () => GoToMachineSetupStep(7);
             CNC.Controls.MacroProcessor.RegisterPrompts();   // point the engine's (PROMPT)/(MBOX) seams at this assembly's dialogs
 

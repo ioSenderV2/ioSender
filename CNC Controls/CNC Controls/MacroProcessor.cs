@@ -170,6 +170,9 @@ namespace CNC.Controls
         // without flow control, exactly as the retired MacroRunner.Flush did.
         public static System.Action<bool> StartLoadedJob;
 
+        /// <summary>End a run that stopped on an error once the machine is idle - see JobRunner.EndStoppedRun.</summary>
+        public static System.Action EndStoppedRun;
+
         // Set by the shell: switches the main tab strip to the given tab. Used by Work Order's Run - hands
         // its generated program off to the Job tab ("one mental model of running a program" regardless of
         // source), then switches BACK to Work Order once the Job tab's borrowed program is done with (a
@@ -580,6 +583,8 @@ namespace CNC.Controls
                     // a program whose final acks land before the motion finishes terminates on Idle instead.
                     DebugLog.Write("run", string.Format("WatchHandoffEnd: '{0}' terminal={1} (jobFinished={2} sawError={3}) - popping the borrowed program",
                         name, st, jobFinished, sawError));
+                    if (sawError)
+                        EndStoppedRun?.Invoke();
                     GCode.File.Pop();
                 }
 
@@ -1041,6 +1046,8 @@ namespace CNC.Controls
                     // "[MSG:Pgm End]"), so a program whose final acks land before the motion finishes
                     // terminates on Idle instead and the discard is silently skipped.
                     DebugLog.Write("macro", string.Format("Run watcher: '{0}' terminal={1} (jobFinished={2}) - popping the borrowed program", name, st, jobFinished));
+                    if (sawError)
+                        EndStoppedRun?.Invoke();
                     GCode.File.Pop();
                 }
                 // The run is over and there is nothing actionable left to look at: dismiss the expanded

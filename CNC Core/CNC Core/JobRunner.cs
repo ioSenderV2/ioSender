@@ -889,6 +889,23 @@ namespace CNC.Core
             streamingHandler.Call(StreamingState.Stop, true);
         }
 
+        /// <summary>
+        /// End a run that stopped on an error, now that the machine is idle. Left alone it waits for Stop or
+        /// Reset, which is right for a loaded job but not for a macro: its program is already gone from the
+        /// screen, and until then Home, the jog buttons and everything else that waits for a job stay off.
+        /// Does nothing for a run that is still sending or moving, or one that has already ended.
+        /// </summary>
+        public void EndStoppedRun()
+        {
+            // The model's state, not grblState: this is called from inside the notification that reports the
+            // machine idle, and grblState is only updated once that has been handled.
+            if (!JobTimer.IsRunning || pumpActive || model.GrblState.State != GrblStates.Idle)
+                return;
+
+            SetStreamingHandler(StreamingHandler.AwaitIdle);
+            streamingHandler.Call(StreamingState.Idle, true);
+        }
+
         /// <summary>Abort a run without marking it operator-stopped - the run-bar Stop button.</summary>
         public void Abort()
         {
