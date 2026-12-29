@@ -143,7 +143,7 @@
                                             Click="CheckFwUpdate_Click"/>
                                     <Button x:Name="btnRollBackFw" x:Uid="btn_rollBackFw" Content="Roll Back..." MinWidth="110" MinHeight="22"
                                             Margin="8,0,0,0" IsEnabled="False" Click="RollBackFw_Click" ToolTipService.ShowOnDisabled="True"
-                                            ToolTip="Put back a build this ioSender installed earlier. It keeps the last five."/>
+                                            ToolTip="Put back an earlier build: one of the last five this ioSender installed, or one published on GitHub."/>
                                 </StackPanel>
                             </StackPanel>
                         </Border>

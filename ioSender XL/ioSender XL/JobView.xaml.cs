@@ -917,6 +917,10 @@ namespace GCode_Sender
                 : "- NO controller settings were read - travel limits and soft-limit checks are unavailable. Reconnect.",
                 settings == 0);
 
+            if (!FirmwareUpdateManager.SenderIsNewEnough(GrblInfo.MinSenderVersion))
+                model.LogDetail(string.Format("This controller's firmware needs ioSender {0} or later, and this is {1}. Update ioSender before you run anything.",
+                                              GrblInfo.MinSenderVersion, FirmwareUpdateManager.SenderVersion), true);
+
             var caps = string.IsNullOrWhiteSpace(GrblInfo.NewOptions) ? "(none reported)" : GrblInfo.NewOptions;
             model.LogDetail(string.Format("- {0} {1}{2} - options: {3}",
                 string.IsNullOrWhiteSpace(GrblInfo.Identity) ? "controller" : GrblInfo.Identity,

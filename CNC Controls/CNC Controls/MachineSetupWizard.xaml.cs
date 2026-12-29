@@ -3678,7 +3678,7 @@ namespace CNC.Controls
 
             bool canCheck = GrblInfo.IsGrblHAL && !string.IsNullOrEmpty(GrblInfo.DriverSha);
             btnCheckFwUpdate.IsEnabled = canCheck;
-            btnRollBackFw.IsEnabled = canCheck && RollBackBuilds().Count > 0;
+            btnRollBackFw.IsEnabled = canCheck;
             btnCheckFwUpdate.ToolTip = canCheck ? null : (GrblInfo.IsGrblHAL
                 ? "This build doesn't report a driver build stamp - update checking isn't available."
                 : "Update checking is only available for grblHAL.");
@@ -3696,11 +3696,8 @@ namespace CNC.Controls
             btnCheckFwUpdate.IsEnabled = false;
             string currentSha = GrblInfo.DriverSha;
 
-            // Which CI builds this board: the RP23 flashes a .uf2 from the RP2040 driver repo over its
-            // own USB bootloader; everything else stamped with drv: is the Teensy 4.1 (.hex, HID loader).
             bool rp23 = FirmwareUpdateManager.IsRP23Board;
-            string repo = rp23 ? FirmwareUpdateManager.RP23FirmwareRepo : FirmwareUpdateManager.FirmwareRepo;
-            string assetExt = rp23 ? ".uf2" : ".hex";
+            string repo = FirmwareRepoFor(rp23), assetExt = FirmwareAssetFor(rp23);
 
             // On the dev machine (ioSender itself a dev build) the RP23's update source is the local
             // repo's own build output, not GitHub: a fresh ninja build IS the update there. Falls back
@@ -3746,7 +3743,8 @@ namespace CNC.Controls
 
                     string header = localCheck
                         ? string.Format("Local build {0} available (you have {1}).", release.DriverSha, currentSha)
-                        : string.Format("Update available: {0} (you have {1}).", release.DriverSha, currentSha);
+                        : string.Format("Update available: {0}{1} (you have {2}).", release.DriverSha,
+                                        release.Prerelease ? ", a pre-release" : "", currentSha);
                     string changelog = string.IsNullOrEmpty(release.Changelog) ? "" : "\n\n" + release.Changelog;
 
                     if (!rp23 && FirmwareUpdateManager.FindTeensyLoaderCli() == null)
@@ -3764,6 +3762,19 @@ namespace CNC.Controls
         // Everything that ends in a flash asks here first.
         private void ConfirmAndFlash(Window owner, string intro, FirmwareUpdateManager.ReleaseInfo release, bool rp23)
         {
+            // A kept image or a local build carries the answer inside it.
+            string error, needs = release.MinSender;
+            if (needs == null && release.LocalFile && rp23)
+                needs = FirmwareUpdateManager.GetLocalUf2Info(release.AssetUrl, out error)?.MinSender;
+
+            if (!FirmwareUpdateManager.SenderIsNewEnough(needs))
+            {
+                AppDialogs.Show(owner, string.Format("Firmware build {0} needs ioSender {1} or later, and this is {2}.\n\nUpdate ioSender first.",
+                        release.DriverSha, needs, FirmwareUpdateManager.SenderVersion), "Flash firmware",
+                    MessageBoxButton.OK, MessageBoxImage.Warning, id: "machinesetup.flashfirmware.oldsender");
+                return;
+            }
+
             string prompt;
             if (rp23)
             {
@@ -3792,21 +3803,33 @@ namespace CNC.Controls
                 StartFlashFirmware(release, rp23);
         }
 
-        // Every kept build for this board except the one it is running.
-        private static List<FirmwareArchive.Entry> RollBackBuilds()
-        {
-            return FirmwareArchive.List(GrblInfo.Board).Where(b => b.DriverRef != GrblInfo.DriverRef).ToList();
-        }
+        // Which CI builds this board: the RP23 flashes a .uf2 from the RP2040 driver repo over its own USB
+        // bootloader; everything else stamped with drv: is the Teensy 4.1 (.hex, HID loader).
+        private static string FirmwareRepoFor(bool rp23) { return rp23 ? FirmwareUpdateManager.RP23FirmwareRepo : FirmwareUpdateManager.FirmwareRepo; }
+        private static string FirmwareAssetFor(bool rp23) { return rp23 ? ".uf2" : ".hex"; }
 
         private void RollBackFw_Click(object sender, RoutedEventArgs e)
         {
             var owner = Window.GetWindow(this);
-            var dialog = new FirmwareRollbackDialog(GrblInfo.DriverRef, RollBackBuilds()) { Owner = owner };
+            bool rp23 = FirmwareUpdateManager.IsRP23Board;
+            string running = GrblInfo.DriverRef;
+
+            var kept = FirmwareArchive.List(GrblInfo.Board).Where(b => b.DriverRef != running).Select(b => new FirmwareRollbackDialog.Build
+            {
+                Release = new FirmwareUpdateManager.ReleaseInfo { DriverRef = b.DriverRef, DriverSha = b.DriverSha, AssetUrl = b.ImagePath, LocalFile = true },
+                NvsVersion = b.NvsVersion,
+                Date = b.Installed
+            });
+
+            var dialog = new FirmwareRollbackDialog(running, kept, (out string error) =>
+                FirmwareUpdateManager.GetReleases(FirmwareRepoFor(rp23), FirmwareAssetFor(rp23), out error)
+                    .Where(r => r.DriverRef != running)
+                    .Select(r => new FirmwareRollbackDialog.Build { Release = r, Date = r.Created }).ToList()) { Owner = owner };
             if (dialog.ShowDialog() != true)
                 return;
 
             var build = dialog.Selected;
-            string intro = string.Format("Put back build {0}, in place of {1}?", build.DriverRef, GrblInfo.DriverRef);
+            string intro = string.Format("Put back build {0}, in place of {1}?", build.Release.DriverRef, running);
             if (string.IsNullOrEmpty(build.NvsVersion))
                 intro += "\n\nioSender does not know whether that build stores its settings the same way. If it does not, the " +
                          "controller resets them to defaults. Restore them from the latest restore point before you move anything.";
@@ -3814,13 +3837,7 @@ namespace CNC.Controls
                 intro += "\n\nThat build stores its settings differently, so THE CONTROLLER WILL RESET ITS SETTINGS TO DEFAULTS. " +
                          "Restore them from the latest restore point before you move anything.";
 
-            ConfirmAndFlash(owner, intro, new FirmwareUpdateManager.ReleaseInfo
-            {
-                DriverRef = build.DriverRef,
-                DriverSha = build.DriverSha,
-                AssetUrl = build.ImagePath,
-                LocalFile = true
-            }, FirmwareUpdateManager.IsRP23Board);
+            ConfirmAndFlash(owner, intro, build.Release, rp23);
         }
 
         // Wait for the bootloader after ioSender disconnects: teensy_loader_cli does NOT support an

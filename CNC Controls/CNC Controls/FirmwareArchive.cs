@@ -30,9 +30,6 @@ namespace CNC.Controls
             // board, empty until then.
             public string NvsVersion;
             public DateTime Installed;
-
-            public string BuildText { get { return DriverRef; } }
-            public string InstalledText { get { return Installed.ToString("yyyy-MM-dd HH:mm", CultureInfo.InvariantCulture); } }
         }
 
         private static string Folder(string board)

@@ -175,6 +175,8 @@ namespace GCode_Sender
             // predicate CheckForUpdatesDevBuild keys on) prefers the LOCAL firmware repo's fresh
             // .uf2 over GitHub releases - CNC Controls can't see BuildInfo, so hand the fact over.
             FirmwareUpdateManager.IsDevHost = BuildInfo.Version == "dev";
+            FirmwareUpdateManager.SenderVersion = Version;
+            FirmwareUpdateManager.IncludePrereleases = BuildInfo.Version == "dev" || BuildInfo.Version.Contains("beta");
 //            GCodeViewer = viewer;
             Title = string.Format(Title, Version);
             BaseWindowTitle = Title;

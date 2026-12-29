@@ -1,4 +1,7 @@
 using System;
+using System.Collections.Generic;
+using System.Linq;
+using System.Text.Json;
 using System.Text.RegularExpressions;
 
 namespace CNC.Controls
@@ -16,11 +19,8 @@ namespace CNC.Controls
     {
         public const string FirmwareRepo = "stevenrwood/iMXRT1062";
         public const string RP23FirmwareRepo = "stevenrwood/RP2040";
-        // Each build publishes its own immutable release (tag fw-<short-sha>) - GitHub's own "latest
-        // release" resolution (excludes prereleases/drafts) picks the newest one, the same pattern
-        // ioSender's own app releases already use (see MainWindow.checkForUpdates_Click). No shared,
+        // Each build publishes its own immutable release (tag fw-<short-sha>), so there is no shared,
         // overwritten-in-place tag to race or accumulate stale assets on.
-        public const string ReleasePageUrl = "https://github.com/" + FirmwareRepo + "/releases/latest";
         private const string TeensyLoaderExeName = "teensy_loader_cli.exe";
         private const string TeensyMcu = "TEENSY41";   // the only board the iMXRT fork builds for (BOARD_T41U5XBB)
 
@@ -38,6 +38,23 @@ namespace CNC.Controls
         // update, same reasoning as the app's own CheckForUpdatesDevBuild. An installed release
         // binary keeps the GitHub releases path.
         public static bool IsDevHost { get; set; }
+
+        // Beta and dev copies of ioSender are offered pre-release firmware as well; a released copy sees
+        // full releases only. Set from MainWindow alongside IsDevHost.
+        public static bool IncludePrereleases { get; set; }
+
+        // This ioSender's own version, set from MainWindow. Betas and dev copies of 3.0 count as 3.0.
+        public static string SenderVersion { get; set; } = string.Empty;
+
+        /// <summary>Is this ioSender new enough for firmware that asks for minVersion? Yes when either is unknown.</summary>
+        public static bool SenderIsNewEnough(string minVersion)
+        {
+            var need = LeadingVersion.Match(minVersion ?? string.Empty);
+            var have = LeadingVersion.Match(SenderVersion);
+            return !need.Success || !have.Success || new Version(have.Value) >= new Version(need.Value);
+        }
+
+        private static readonly Regex LeadingVersion = new Regex(@"^\d+\.\d+", RegexOptions.Compiled);
 
         // Where the dev machine's RP2040 driver repo drops its build. Solo-user constant, same
         // spirit as the repo names above; when the file doesn't exist the check falls back to
@@ -60,6 +77,12 @@ namespace CNC.Controls
             // AssetUrl is a local file path (a dev machine's own build output), not a download URL -
             // flashing uses it directly, no download. See GetLocalUf2Info.
             public bool LocalFile;
+            public bool Prerelease;
+            // The oldest ioSender it works with, null when it does not say.
+            public string MinSender;
+            // When the commit it was built from was made, not when it was published: publishing an old
+            // build today does not make it the newest.
+            public DateTime Created;
         }
 
         // Inspect a locally built .uf2 and pull its drv:<branch>@<sha> build stamp out of the image,
@@ -95,7 +118,7 @@ namespace CNC.Controls
                 // Lossy ASCII view is fine: the stamp is plain ASCII, and the regex's \S tokens stop
                 // at the real space that follows the sha in the image's "...drv:x@sha grbl:..." text.
                 string text = System.Text.Encoding.ASCII.GetString(img.ToArray());
-                var m = DriverRefPattern.Match(text);
+                var m = StampPattern.Match(text);
                 if (!m.Success)
                 {
                     error = "no drv: build stamp found inside " + System.IO.Path.GetFileName(path) +
@@ -107,6 +130,7 @@ namespace CNC.Controls
                 {
                     DriverRef = m.Groups["ref"].Value,
                     DriverSha = m.Groups["sha"].Value,
+                    MinSender = m.Groups["ios"].Success ? m.Groups["ios"].Value : null,
                     AssetUrl = path,
                     AssetName = System.IO.Path.GetFileName(path),
                     Changelog = "Local build output, written " +
@@ -117,64 +141,75 @@ namespace CNC.Controls
             catch (Exception ex) { error = ex.Message; return null; }
         }
 
-        // Query the latest published release of the given repo (public, no token) and parse out its
-        // driver ref + the first asset with the given extension (".hex" for the Teensy, ".uf2" for the
-        // RP23). Blocking network I/O - call from a background thread.
+        // The newest release this copy of ioSender may offer. Null with an error when there is none.
         public static ReleaseInfo GetLatestRelease(string repo, string assetExtension, out string error)
         {
+            var releases = GetReleases(repo, assetExtension, out error);
+            if (releases.Count == 0 && error == null)
+                error = "no published firmware release found - the firmware CI may not have run yet.";
+            return releases.FirstOrDefault();
+        }
+
+        // Every release this copy of ioSender may offer, newest build first: those with a driver ref in the
+        // body and an asset of the given extension (".hex" for the Teensy, ".uf2" for the RP23). Empty with
+        // an error when GitHub could not be read. Blocking network I/O - call from a background thread.
+        public static List<ReleaseInfo> GetReleases(string repo, string assetExtension, out string error)
+        {
             error = null;
-            string url = "https://api.github.com/repos/" + repo + "/releases/latest";
             try
             {
                 // GitHub requires TLS 1.2; .NET Framework 4.6.2 does not enable it by default.
                 try { System.Net.ServicePointManager.SecurityProtocol |= System.Net.SecurityProtocolType.Tls12; } catch { }
 
-                var req = (System.Net.HttpWebRequest)System.Net.WebRequest.Create(url);
+                var req = (System.Net.HttpWebRequest)System.Net.WebRequest.Create("https://api.github.com/repos/" + repo + "/releases?per_page=30");
                 req.Method = "GET";
                 req.UserAgent = "ioSender";
                 req.Accept = "application/vnd.github+json";
                 req.Timeout = req.ReadWriteTimeout = 15 * 1000;
 
-                string json;
                 using (var resp = (System.Net.HttpWebResponse)req.GetResponse())
-                using (var s = resp.GetResponseStream())
-                using (var r = new System.IO.StreamReader(s))
-                    json = r.ReadToEnd();
-
-                string body = JsonStringField(json, "\"body\"");
-                string driverRef = null, driverSha = null;
-                var drvMatch = DriverRefPattern.Match(body ?? "");
-                if (drvMatch.Success)
-                {
-                    driverRef = drvMatch.Groups["ref"].Value;
-                    driverSha = drvMatch.Groups["sha"].Value;
-                }
-
-                string assetUrl = FindAssetUrl(json, assetExtension);
-                if (assetUrl == null)
-                {
-                    error = "no " + assetExtension + " asset found in the latest firmware release.";
-                    return null;
-                }
-
-                return new ReleaseInfo
-                {
-                    DriverRef = driverRef,
-                    DriverSha = driverSha,
-                    AssetUrl = assetUrl,
-                    AssetName = System.IO.Path.GetFileName(new Uri(assetUrl).LocalPath),
-                    Changelog = ExtractChangelog(body)
-                };
+                using (var stream = resp.GetResponseStream())
+                using (var reader = new System.IO.StreamReader(stream))
+                    return ParseReleases(reader.ReadToEnd(), assetExtension, IncludePrereleases);
             }
-            catch (System.Net.WebException wex)
-            {
-                var resp = wex.Response as System.Net.HttpWebResponse;
-                error = resp != null && resp.StatusCode == System.Net.HttpStatusCode.NotFound
-                    ? "no published firmware release found - the firmware CI may not have run yet."
-                    : "could not reach GitHub: " + wex.Message;
-                return null;
-            }
-            catch (Exception ex) { error = ex.Message; return null; }
+            catch (System.Net.WebException ex) { error = "could not reach GitHub: " + ex.Message; }
+            catch (Exception ex) { error = ex.Message; }
+
+            return new List<ReleaseInfo>();
+        }
+
+        public static List<ReleaseInfo> ParseReleases(string json, string assetExtension, bool includePrereleases)
+        {
+            var list = new List<ReleaseInfo>();
+            using (var doc = JsonDocument.Parse(json))
+                foreach (var release in doc.RootElement.EnumerateArray())
+                {
+                    bool prerelease = release.GetProperty("prerelease").GetBoolean();
+                    if (release.GetProperty("draft").GetBoolean() || (prerelease && !includePrereleases))
+                        continue;
+
+                    string body = release.GetProperty("body").GetString();
+                    var drv = DriverRefPattern.Match(body ?? "");
+                    var minSender = MinSenderPattern.Match(body ?? "");
+                    string url = release.GetProperty("assets").EnumerateArray()
+                                        .Select(a => a.GetProperty("browser_download_url").GetString())
+                                        .FirstOrDefault(u => u.EndsWith(assetExtension, StringComparison.OrdinalIgnoreCase));
+                    if (!drv.Success || url == null)
+                        continue;
+
+                    list.Add(new ReleaseInfo
+                    {
+                        DriverRef = drv.Groups["ref"].Value,
+                        DriverSha = drv.Groups["sha"].Value,
+                        AssetUrl = url,
+                        AssetName = System.IO.Path.GetFileName(new Uri(url).LocalPath),
+                        MinSender = minSender.Success ? minSender.Groups[1].Value : null,
+                        Changelog = ExtractChangelog(body),
+                        Prerelease = prerelease,
+                        Created = release.GetProperty("created_at").GetDateTime().ToLocalTime()
+                    });
+                }
+            return list.OrderByDescending(r => r.Created).ToList();
         }
 
         // GET the firmware asset bytes (public, no token). Blocking network I/O - call from a background thread.
@@ -490,6 +525,13 @@ namespace CNC.Controls
         private static readonly Regex DriverRefPattern =
             new Regex(@"drv:(?<ref>\S*@(?<sha>[0-9a-fA-F]{4,40}))", RegexOptions.Compiled);
 
+        // The whole stamp as it sits in an image, where ios: follows drv: and grbl: when it is there.
+        private static readonly Regex StampPattern =
+            new Regex(@"drv:(?<ref>\S*@(?<sha>[0-9a-fA-F]{4,40}))( grbl:\S+ ios:(?<ios>\d+\.\d+))?", RegexOptions.Compiled);
+
+        // The same thing in a release body, on the line after drv:.
+        private static readonly Regex MinSenderPattern = new Regex(@"Needs ioSender (\d+\.\d+)", RegexOptions.Compiled);
+
         // Everything after the "drv:..." line (and any blank line right after it) is the changelog
         // firmware.yml's "Compute changelog" step wrote. RegexOptions.Singleline so "." spans newlines,
         // letting the changelog capture run to the end of the body in one match.
@@ -506,54 +548,6 @@ namespace CNC.Controls
                 return null;
             string changelog = m.Groups["changelog"].Value.Trim();
             return changelog.Length > 0 ? changelog : null;
-        }
-
-        // Find the first "browser_download_url" ending in the given extension in a GitHub release JSON payload.
-        private static string FindAssetUrl(string json, string extension)
-        {
-            const string key = "\"browser_download_url\"";
-            int idx = json.IndexOf(key);
-            while (idx >= 0)
-            {
-                string u = JsonStringValueAt(json, idx + key.Length);
-                if (u != null && u.EndsWith(extension, StringComparison.OrdinalIgnoreCase))
-                    return u;
-                idx = json.IndexOf(key, idx + key.Length);
-            }
-            return null;
-        }
-
-        // Read a top-level "key": "value" string field from a flat-ish JSON blob (values assumed to contain
-        // no unescaped quotes, true for our own release body/asset URLs). Minimal parsing to avoid adding a
-        // JSON library dependency - same idiom as MainWindow's ParseGitHubReleaseTag.
-        private static string JsonStringField(string json, string key)
-        {
-            int idx = json.IndexOf(key);
-            if (idx < 0)
-                return null;
-            return JsonStringValueAt(json, idx + key.Length);
-        }
-
-        // Given a position just after a JSON key (or at/after a ':'), extract the following quoted string value.
-        private static string JsonStringValueAt(string json, int afterKey)
-        {
-            int colon = json.IndexOf(':', afterKey);
-            if (colon < 0)
-                return null;
-            int start = json.IndexOf('"', colon + 1);
-            if (start < 0)
-                return null;
-            int end = start + 1;
-            while (end < json.Length && json[end] != '"')
-            {
-                if (json[end] == '\\')
-                    end++;
-                end++;
-            }
-            if (end >= json.Length)
-                return null;
-            return json.Substring(start + 1, end - start - 1)
-                       .Replace("\\n", "\n").Replace("\\\"", "\"").Replace("\\\\", "\\");
         }
     }
 }

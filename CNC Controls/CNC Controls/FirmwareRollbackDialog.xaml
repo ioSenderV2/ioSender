@@ -4,20 +4,22 @@
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         SizeToContent="WidthAndHeight" ResizeMode="NoResize"
         WindowStartupLocation="CenterOwner" ShowInTaskbar="False" Title="Roll back firmware" Icon="App.ico">
-    <StackPanel Margin="16" Width="480">
+    <StackPanel Margin="16" Width="560">
         <TextBlock x:Name="txtRunning" TextWrapping="Wrap" FontSize="16"/>
         <TextBlock x:Uid="txt_fwRollbackPick" TextWrapping="Wrap" FontSize="16" Margin="0,6,0,8" Text="Pick the build to put back:"/>
         <DataGrid x:Uid="dgr_fwRollback" x:Name="dgrBuilds" AutoGenerateColumns="False" IsReadOnly="True" Height="190"
                   SelectionMode="Single" SelectionUnit="FullRow" HeadersVisibility="Column" FontSize="16" RowHeight="32"
                   VerticalContentAlignment="Center" CanUserAddRows="False" CanUserReorderColumns="False" CanUserResizeRows="False"
-                  GridLinesVisibility="Horizontal">
+                  GridLinesVisibility="Horizontal" SelectionChanged="Builds_SelectionChanged">
             <DataGrid.Columns>
-                <DataGridTextColumn x:Uid="col_fwRollbackInstalled" Header="Installed" Binding="{Binding InstalledText}" Width="Auto"/>
+                <DataGridTextColumn x:Uid="col_fwRollbackDate" Header="Date" Binding="{Binding DateText}" Width="Auto"/>
                 <DataGridTextColumn x:Uid="col_fwRollbackBuild" Header="Build" Binding="{Binding BuildText}" Width="*"/>
+                <DataGridTextColumn x:Uid="col_fwRollbackFrom" Header="From" Binding="{Binding FromText}" Width="Auto"/>
             </DataGrid.Columns>
         </DataGrid>
+        <TextBlock x:Name="txtGitHub" TextWrapping="Wrap" Foreground="Gray" Margin="0,6,0,0" Text=" "/>
         <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Margin="0,16,0,0">
-            <Button x:Uid="btn_fwRollbackOk" x:Name="btnRollBack" Content="Roll Back" Click="RollBack_Click" MinWidth="110" MinHeight="32"/>
+            <Button x:Uid="btn_fwRollbackOk" x:Name="btnRollBack" Content="Roll Back" IsEnabled="False" Click="RollBack_Click" MinWidth="110" MinHeight="32"/>
             <Button x:Uid="btn_fwRollbackCancel" Content="Cancel" IsCancel="True" MinWidth="90" MinHeight="32" Margin="8,0,0,0"/>
         </StackPanel>
     </StackPanel>
