@@ -161,7 +161,7 @@ at runtime; the <a href="#features-and-fixes">full changelog</a> follows below &
 
 <section id="features-and-fixes">
 <h1>Features &amp; Fixes</h1>
-<div class="sub">Fork <code>stevenrwood/ioSender</code> &nbsp;·&nbsp; base branch <code>master</code> &nbsp;·&nbsp; <strong>457 improvements in the <code>integration</code> build.</strong> The fork ships as one all-in-one build &mdash; every change below is already in the <code>integration</code> branch and consumed wholesale. &nbsp;·&nbsp; all LF-normalized (<code>.gitattributes</code> <code>* text=auto eol=lf</code>).</div>
+<div class="sub">Fork <code>stevenrwood/ioSender</code> &nbsp;·&nbsp; base branch <code>master</code> &nbsp;·&nbsp; <strong>458 improvements in the <code>integration</code> build.</strong> The fork ships as one all-in-one build &mdash; every change below is already in the <code>integration</code> branch and consumed wholesale. &nbsp;·&nbsp; all LF-normalized (<code>.gitattributes</code> <code>* text=auto eol=lf</code>).</div>
 
 <div class="feat">
 <div class="foot" style="margin:0 0 8px"><strong>Features at a glance</strong> &mdash; grouped by area. <span class="t-new">NEW</span> new capability, <span class="t-chg">CHG</span> changes existing behaviour, <span class="t-fix">FIX</span> bug fix. Numbers link to the detail below.</div>
@@ -537,6 +537,7 @@ at runtime; the <a href="#features-and-fixes">full changelog</a> follows below &
 <tr><td>The 3D view can track the tool, and carve the stock, while a program streams - two settings, both off by default.</td><td class="tag"><span class="t-fix">FIX</span></td><td class="prs"><a href="#pr421">421</a></td></tr>
 <tr><td>The 3D view can draw the machine's work envelope as a green dotted wireframe box - a Work envelope checkbox in View options, on by default.</td><td class="tag"><span class="t-new">NEW</span></td><td class="prs"><a href="#pr429">429</a></td></tr>
 <tr><td>The 3D view no longer opens zoomed onto the tool cone - framing re-arms when the envelope arrives - and Reset view is a button on the strip instead of living inside the View options dialog.</td><td class="tag"><span class="t-fix">FIX</span></td><td class="prs"><a href="#pr432">432</a></td></tr>
+<tr><td>Comments with parentheses inside them, or never closed, no longer stop a job, and a move with a comment at both ends of its line is no longer dropped.</td><td class="tag"><span class="t-fix">FIX</span></td><td class="prs"><a href="#pr458">458</a></td></tr>
 </table>
 
 <h3>Macros, console &amp; keys</h3>
@@ -1152,7 +1153,8 @@ at runtime; the <a href="#features-and-fixes">full changelog</a> follows below &
 <tr><td class="n">455</td><td><a href="#pr455">Firmware update: flash box and Reconnect</a></td><td class="sz"><span class="k">Files:</span> <span class="chg">11</span> <span class="del">0</span> <span class="add">+2</span><br><span class="k">Lines:</span> <span class="add">+352</span> <span class="del">-151</span></td></tr>
 <tr><td class="n">456</td><td><a href="#pr456">Roll back the controller firmware</a></td><td class="sz"><span class="k">Files:</span> <span class="chg">9</span> <span class="del">0</span> <span class="add">+3</span><br><span class="k">Lines:</span> <span class="add">+307</span> <span class="del">-41</span></td></tr>
 <tr><td class="n">457</td><td><a href="#pr457">Beta firmware and minimum ioSender version</a></td><td class="sz"><span class="k">Files:</span> <span class="chg">16</span> <span class="del">0</span> <span class="add">+0</span><br><span class="k">Lines:</span> <span class="add">+210</span> <span class="del">-145</span></td></tr>
-<tr class="tot"><td class="n"></td><td>Totals (457 changes)</td><td class="sz"><span class="k">Files:</span> <span class="chg">3642</span> <span class="del">34</span> <span class="add">+337</span><br><span class="k">Lines:</span> <span class="add">+146835</span> <span class="del">-33066</span></td></tr>
+<tr><td class="n">458</td><td><a href="#pr458">A comment inside a comment no longer stops a job</a></td><td class="sz"><span class="k">Files:</span> <span class="chg">4</span> <span class="del">0</span> <span class="add">+0</span><br><span class="k">Lines:</span> <span class="add">+61</span> <span class="del">-76</span></td></tr>
+<tr class="tot"><td class="n"></td><td>Totals (458 changes)</td><td class="sz"><span class="k">Files:</span> <span class="chg">3646</span> <span class="del">34</span> <span class="add">+337</span><br><span class="k">Lines:</span> <span class="add">+146896</span> <span class="del">-33142</span></td></tr>
 </table>
 </div>
 
@@ -7995,6 +7997,18 @@ G92.1</pre><ul><li><strong>It is a rapid, not <code>G92 X#&lt;x_org&gt; Y#&lt;y_
 <tr><td class="mono">Locale/*/csv (7 locales)</td><td class="num add">14</td><td class="num del">14</td></tr>
 </table>
 <div class="desc"><ul><li><strong>Beta firmware.</strong> A beta copy of ioSender looks at firmware pre-releases as well as full releases. A released copy only ever sees full releases, so firmware can be tried out without reaching everyone.</li><li><strong>RP23U5XBB builds are published.</strong> Every change to its firmware is now built and published on GitHub as a pre-release.</li><li><strong>Minimum ioSender version.</strong> A build can carry the oldest ioSender version it works with. ioSender will not install a build that needs a newer ioSender, and warns when it connects to a controller already running one.</li></ul><p class="foot">Downloading and installing a pre-release was checked on the RP23U5XBB. The version refusal and warning have only been checked in a test program. The Teensy firmware does not carry a minimum version yet.</p></div>
+</div>
+<!-- ===== #458 ===== -->
+<div class="pr">
+<h2 id="pr458"><span class="badge">#458</span>A comment inside a comment no longer stops a job</h2>
+<table class="files">
+<tr><th>File</th><th style="text-align:right">+</th><th style="text-align:right">&minus;</th></tr>
+<tr><td class="mono">CNC Core/GCodeJob.cs</td><td class="num add">6</td><td class="num del">32</td></tr>
+<tr><td class="mono">CNC Core/GCodeParser.cs</td><td class="num add">2</td><td class="num del">1</td></tr>
+<tr><td class="mono">CNC Core/MacroRunner.cs</td><td class="num add">48</td><td class="num del">19</td></tr>
+<tr><td class="mono">ioSender XL/StartJobView.xaml.cs</td><td class="num add">5</td><td class="num del">24</td></tr>
+</table>
+<div class="desc"><p>The latest grblHAL stops with error 93 on a comment inside another comment, or one that is never closed. ioSender cleaned up lines that began with a comment, but not a comment after a move, such as <code>G1 X2 (rough (pass 2))</code>.</p><ul><li><strong>Every line is cleaned up</strong> when a file is loaded or a program is generated: parentheses inside a comment become square brackets, and an open comment is closed.</li><li><strong>Moves between two comments are kept.</strong> A line like <code>(rough) G1 X3 (pass 2)</code> was taken for one long comment, so its move was lost.</li></ul><p class="foot">Checked by loading a file of awkward comments and running the result on the simulator with the latest grblHAL core. Files run straight from the SD card are not changed.</p></div>
 </div>
 </section>
 
