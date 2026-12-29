@@ -2353,6 +2353,11 @@ namespace GCode_Sender
                 return;
             }
 
+            // Asked even for an unattended run: it is about the plate in the operator's hand, not a routine
+            // confirmation, and it has its own switch in App settings.
+            if (!TouchPlateCheckDialog.Confirm(model, Window.GetWindow(this) ?? Application.Current.MainWindow, IsTouchPlate))
+                return;
+
             measureRun = chkMeasure.IsChecked == true;
             ResetResults();
 

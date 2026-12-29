@@ -619,6 +619,9 @@ namespace CNC.Controls
                 return;
             }
 
+            if (!TouchPlateCheckDialog.Confirm(model, Window.GetWindow(this), probe.ProbeType == ProbeType.TouchPlate))
+                return;
+
             var b = new StringBuilder();
             b.AppendLine(edgeProbing
                 ? "(Test position - locate the true corner)"

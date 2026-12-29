@@ -429,7 +429,7 @@ namespace CNC.Controls
         // value, so the two disagreeing would give old and new profiles different behaviour.
         private bool _preferNetwork = false;
         private double _uiScale = 1d;
-        private bool _autoSaveSettings = false, _promptOnSave = false, _safeGotoZ = true, _blockSpindle = false;
+        private bool _autoSaveSettings = false, _promptOnSave = false, _safeGotoZ = true, _blockSpindle = false, _checkTouchPlate = true;
         private bool _autoSaveGrblSettings = false, _promptOnGrblSave = false;
         private bool _autoSaveWorkOrderOnExit = false, _promptBeforeAutoSaveWorkOrder = false;
         private SpindleDirectionCapability _spindleDirectionCapability = SpindleDirectionCapability.Bidirectional;
@@ -457,6 +457,8 @@ namespace CNC.Controls
         // falls back to a single move otherwise.
         // Refuse everything that would start the spindle - see SpindleLock, which enforces it.
         public bool BlockSpindle { get { return _blockSpindle; } set { _blockSpindle = value; OnPropertyChanged(); SpindleLock.NotifyChanged(); } }
+        // Ask for the plate to be touched to the tool before a touch plate probe - see TouchPlateCheckDialog.
+        public bool CheckTouchPlate { get { return _checkTouchPlate; } set { _checkTouchPlate = value; OnPropertyChanged(); } }
         public bool SafeGotoZ { get { return _safeGotoZ; } set { _safeGotoZ = value; OnPropertyChanged(); } }
         public string PortParams { get; set; } = "COMn:115200,N,8,1";
         // Default host for the Connect dialog's network tab: the most recent IP successfully connected to.

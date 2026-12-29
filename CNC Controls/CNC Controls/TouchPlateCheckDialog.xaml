@@ -1,0 +1,26 @@
+<Window x:Class="CNC.Controls.TouchPlateCheckDialog"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+        xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+        mc:Ignorable="d"
+        d:DesignHeight="200" d:DesignWidth="520"
+        SizeToContent="WidthAndHeight" ResizeMode="NoResize"
+        WindowStartupLocation="CenterOwner" ShowInTaskbar="False" Title="ioSender" Icon="App.ico">
+    <DockPanel Margin="16" Width="480">
+        <StackPanel DockPanel.Dock="Bottom" Orientation="Horizontal" HorizontalAlignment="Right" Margin="0,16,0,0">
+            <Button x:Uid="btn_plateCheckOk" x:Name="btnOk" Content="Continue" Click="btnOk_Click" IsEnabled="False" MinWidth="90" MinHeight="28" Padding="10,2"/>
+            <Button x:Uid="btn_plateCheckCancel" x:Name="btnCancel" Content="Cancel" IsCancel="True" MinWidth="90" MinHeight="28" Padding="10,2" Margin="8,0,0,0"/>
+        </StackPanel>
+        <Ellipse x:Name="lamp" DockPanel.Dock="Left" Width="28" Height="28" VerticalAlignment="Top" Margin="0,2,14,0" Fill="#FFD0D0D0" Stroke="#FF808080"/>
+        <!-- Grid, not a StackPanel: the three messages share one cell, so the window does not change size. -->
+        <Grid>
+            <TextBlock x:Uid="txt_plateCheckTouch" x:Name="txtTouch" TextWrapping="Wrap" FontSize="17"
+                       Text="Touch the plate to the tool. This checks that the plate, its wire and its magnet are connected. The machine stays still."/>
+            <TextBlock x:Uid="txt_plateCheckRelease" x:Name="txtRelease" TextWrapping="Wrap" FontSize="17" Visibility="Hidden"
+                       Text="Contact. Now take the plate away from the tool. If nothing is touching it, there is a short in the wiring."/>
+            <TextBlock x:Uid="txt_plateCheckReady" x:Name="txtReady" TextWrapping="Wrap" FontSize="17" Visibility="Hidden"
+                       Text="The touch plate works. Put it in place on the stock, then press Continue."/>
+        </Grid>
+    </DockPanel>
+</Window>

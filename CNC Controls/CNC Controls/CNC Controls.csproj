@@ -199,6 +199,9 @@
     <Compile Include="AppMessageBox.xaml.cs">
       <DependentUpon>AppMessageBox.xaml</DependentUpon>
     </Compile>
+    <Compile Include="TouchPlateCheckDialog.xaml.cs">
+      <DependentUpon>TouchPlateCheckDialog.xaml</DependentUpon>
+    </Compile>
     <Compile Include="SecretPromptDialog.xaml.cs">
       <DependentUpon>SecretPromptDialog.xaml</DependentUpon>
     </Compile>
@@ -666,6 +669,10 @@
       <Generator>MSBuild:Compile</Generator>
     </Page>
     <Page Include="AppMessageBox.xaml">
+      <SubType>Designer</SubType>
+      <Generator>MSBuild:Compile</Generator>
+    </Page>
+    <Page Include="TouchPlateCheckDialog.xaml">
       <SubType>Designer</SubType>
       <Generator>MSBuild:Compile</Generator>
     </Page>

@@ -109,6 +109,7 @@ namespace CNC.Controls
             cfg.AutoSaveGrblSettings = d.AutoSaveGrblSettings;
             cfg.PromptOnGrblSave = d.PromptOnGrblSave;
             cfg.SafeGotoZ = d.SafeGotoZ;
+            cfg.CheckTouchPlate = d.CheckTouchPlate;
             // Not BlockSpindle: it protects the machine, so only its own checkbox may lift it.
 
             // Force the bound controls to re-read (covers any plain auto-properties that don't notify).
