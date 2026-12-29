@@ -573,7 +573,8 @@ namespace CNC.GCode
 
             gcValues.N++;
             motionModeChanged = false;
-            isComment = block[0] == '(' && block.LastIndexOf(')') == block.Length - 1 && !isMessage(block);
+            // The FIRST ')' has to be the last character: "(rough) G1 X5 (pass 2)" is a move, not a comment.
+            isComment = block[0] == '(' && block.IndexOf(')') == block.Length - 1 && !isMessage(block);
 
             int pos = blockDelete ? 1 : 0, ppos = 0;
 

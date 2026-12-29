@@ -2636,7 +2636,7 @@ namespace GCode_Sender
             double plunge = rec.PlungeFeed.Recommended ?? 300d;
 
             var b = new StringBuilder();
-            void L(string s) { b.Append(SanitizeParens(s)).Append('\n'); }
+            void L(string s) { b.Append(MacroRunner.SanitizeParens(s)).Append('\n'); }
 
             L(string.Format(CultureInfo.InvariantCulture,
                 "(Scribe square - a {0}mm-deep rectangle inset {1}mm from the measured frame, cut with the {2}.)", N(depth), N(inset), vbit.Name));
@@ -2766,7 +2766,7 @@ namespace GCode_Sender
             double fx = WX(2);                                       // FR work X (front-edge length, positive)
             double ly = WY(3);                                       // BL work Y (signed)
             var b = new StringBuilder();
-            void L(string s) { b.Append(SanitizeParens(s)).Append('\n'); }
+            void L(string s) { b.Append(MacroRunner.SanitizeParens(s)).Append('\n'); }
 
             // Visit one work-coord point: inset toward the stock centre by the tip radius, cross to it at MACHINE
             // TOP, then either probe down or just pause to be looked at. Handedness-agnostic: the inset direction
@@ -3024,7 +3024,7 @@ namespace GCode_Sender
             //    unparsed-forward path keys off the line starting with 'O'. Leave these unnumbered.
             void L(string s)
             {
-                s = SanitizeParens(s);   // grblHAL ends a comment at the FIRST ')', so neutralise interior parens
+                s = MacroRunner.SanitizeParens(s);   // grblHAL ends a comment at the FIRST ')', so neutralise interior parens
                 string t = s.TrimStart();
                 bool oword = t.Length > 1 && (t[0] == 'O' || t[0] == 'o') && t[1] == '<';
                 // A leading N-word on a $-command (e.g. $TLR) is invalid - $ must be the line's first character.
@@ -3538,7 +3538,7 @@ namespace GCode_Sender
             int lineNo = 0;
             void L(string s)
             {
-                s = SanitizeParens(s);
+                s = MacroRunner.SanitizeParens(s);
                 string t = s.TrimStart();
                 bool oword = t.Length > 1 && (t[0] == 'O' || t[0] == 'o') && t[1] == '<';
                 if (s.Length > 0 && s[0] != '(' && !oword)
@@ -3795,7 +3795,7 @@ namespace GCode_Sender
             int lineNo = 0;
             void L(string s)
             {
-                s = SanitizeParens(s);
+                s = MacroRunner.SanitizeParens(s);
                 string t = s.TrimStart();
                 bool oword = t.Length > 1 && (t[0] == 'O' || t[0] == 'o') && t[1] == '<';
                 if (s.Length > 0 && s[0] != '(' && !oword)
@@ -4063,25 +4063,6 @@ namespace GCode_Sender
             L("M2");
 
             return b.ToString();
-        }
-
-        // grblHAL ends a g-code comment at the FIRST ')', so any '(' or ')' INSIDE a (comment) corrupts
-        // the block: the text after the inner ')' is parsed as g-code. E.g. "(corner 1 = FL (origin): x)"
-        // closes at ")" after "origin", then ": x" parses as g-code -> "error:1" on the stray ':'.
-        // Replace parens between the outer '(' .. ')' with '[' .. ']' so a comment is always well-formed.
-        private static string SanitizeParens(string s)
-        {
-            int open = s.IndexOf('(');
-            int close = s.LastIndexOf(')');
-            if (open < 0 || close <= open + 1)
-                return s;
-
-            var sb = new StringBuilder(s.Length);
-            sb.Append(s, 0, open + 1);
-            for (int i = open + 1; i < close; i++)
-                sb.Append(s[i] == '(' ? '[' : s[i] == ')' ? ']' : s[i]);
-            sb.Append(s, close, s.Length - close);
-            return sb.ToString();
         }
 
         private static string Name(Corner c)

@@ -213,25 +213,6 @@ namespace CNC.Core
         // ("{seq}: {name} (T{tool})", the format the add-in wraps). Recognized during a plain Load File parse.
         private static readonly Regex rxSectionMarker = new Regex(@"^\(---\s*(.+?)\s*---\)$");
 
-        // Neutralise interior parens in a comment line so it survives as ONE well-formed comment regardless of
-        // what's inside it (grblHAL-style parsers end a comment at the first ')'). Keeps the outer ( and last )
-        // intact; only content strictly between them is affected. Same idiom as StartJobView's SanitizeParens,
-        // applied here on the READ side (incoming files) rather than when generating NGC.
-        private static string SanitizeCommentParens(string s)
-        {
-            int open = s.IndexOf('(');
-            int close = s.LastIndexOf(')');
-            if (open < 0 || close <= open + 1)
-                return s;
-
-            var sb = new System.Text.StringBuilder(s.Length);
-            sb.Append(s, 0, open + 1);
-            for (int i = open + 1; i < close; i++)
-                sb.Append(s[i] == '(' ? '[' : s[i] == ')' ? ']' : s[i]);
-            sb.Append(s, close, s.Length - close);
-            return sb.ToString();
-        }
-
         // Parser.Tokens is a CUMULATIVE, whole-file list (Parser.Reset() clears it once per file load, not
         // per ParseBlock() call - CarveView/Viewer/GCodeRotate/GCodeWrap/GCodeCompress/GCodeTransform/
         // ArcsToLines/StartJobView etc. all rely on it staying that way). The two helpers below must only
@@ -653,17 +634,10 @@ namespace CNC.Core
                 {
                     block = block.Trim();
 
-                    // A comment may itself contain parens (e.g. the Fusion add-in's malformed, pre-fix
-                    // (--- seq: name (Tn) ---) section markers) - grblHAL-style parsers end a comment at the
-                    // FIRST ')', so a nested one leaves garbage behind that fails as G-code. Neutralise interior
-                    // parens ( -> [, ) -> ] ) so a single well-formed comment survives regardless of what's
-                    // inside it; a no-op for ordinary comments (STOCK/TOOL lines have no interior parens).
-                    if (block.Length > 1 && block[0] == '(')
-                    {
-                        t0 = System.Diagnostics.Stopwatch.GetTimestamp();
-                        block = SanitizeCommentParens(block);
-                        tSanitize += System.Diagnostics.Stopwatch.GetTimestamp() - t0;
-                    }
+                    // Parens inside a comment, or a comment that is never closed, stop the job (error 93).
+                    t0 = System.Diagnostics.Stopwatch.GetTimestamp();
+                    block = MacroRunner.SanitizeParens(block);
+                    tSanitize += System.Diagnostics.Stopwatch.GetTimestamp() - t0;
 
                     // O-word / #-expression / $-command passthrough, ported from AddBlock (which had it
                     // all along for GENERATED programs - Load File never did, so a FILE with a #-line
@@ -748,7 +722,7 @@ namespace CNC.Core
 
             long freq = System.Diagnostics.Stopwatch.Frequency / 1000;   // ticks per ms
             DebugLog.Write("load", string.Format(
-                "    ParseFileLines split: ReadLine {0} ms, SanitizeCommentParens {1} ms, ParseBlock {2} ms, AddStamped+GetRange {3} ms",
+                "    ParseFileLines split: ReadLine {0} ms, SanitizeParens {1} ms, ParseBlock {2} ms, AddStamped+GetRange {3} ms",
                 tRead / freq, tSanitize / freq, tParse / freq, tStamp / freq));
 
             return ok;
@@ -793,7 +767,7 @@ namespace CNC.Core
                 // control instead of being forced onto the MDI path.
                 // Constants first, for the same reason as ParseFileLines: isParamLine and the
                 // passthrough test below must see the line as it will be parsed and streamed.
-                block = ResolveConstants(block, (int)LineNumber + 1);
+                block = ResolveConstants(MacroRunner.SanitizeParens(block), (int)LineNumber + 1);
 
                 string ts = block.TrimStart();
                 bool isOword = ts.Length > 1 && (ts[0] == 'o' || ts[0] == 'O') && ts[1] == '<';

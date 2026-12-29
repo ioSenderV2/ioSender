@@ -157,13 +157,15 @@ namespace CNC.Core
         // Public since Step 7: MacroProcessor.Run applies it per line at LOAD time (skipping directive rows,
         // which the pump consumes and never sends) - the same protection the retired streaming loop gave.
         /// <summary>
-        /// Replace any '(' / ')' BETWEEN the outer parentheses with '[' / ']'.
+        /// Make every comment on a line a single well-formed one: parentheses inside a comment become
+        /// '[' / ']', and a comment that is never closed is closed. G-code around the comments is untouched.
         /// </summary>
         /// <remarks>
         /// Split out of <see cref="SanitizeComment"/> 2026-09-14 because it turned out to be needed on
         /// lines the length limit must NOT touch - see SanitizeProgram. The rule it enforces is the
         /// controller's: grblHAL ends a comment at the FIRST ')', so an inner one ends the comment early
-        /// and everything after it is parsed as g-code.
+        /// and everything after it is parsed as g-code. Since December 2026 it refuses a '(' inside a
+        /// comment, and an unclosed comment, with error 93, which stops the job.
         ///
         /// It is not only the controller that reads it that way. GCodeParser.TrimBlock tracks the same
         /// first-')' comment state to decide which spaces to keep, so a nested paren makes it strip every
@@ -172,31 +174,58 @@ namespace CNC.Core
         /// </remarks>
         public static string SanitizeParens(string s)
         {
-            int open = s.IndexOf('(');
-            int close = s.LastIndexOf(')');
-            if (open < 0 || close <= open + 1)
+            if (string.IsNullOrEmpty(s) || s.IndexOf('(') < 0 || s.TrimStart().StartsWith("$"))
                 return s;
 
-            var sb = new StringBuilder(s.Length);
-            sb.Append(s, 0, open + 1);
-            for (int i = open + 1; i < close; i++)
-                sb.Append(s[i] == '(' ? '[' : s[i] == ')' ? ']' : s[i]);
-            sb.Append(s, close, s.Length - close);
-            return sb.ToString();
+            var sb = new StringBuilder(s.Length + 1);
+            int depth = 0;
+            for (int i = 0; i < s.Length; i++)
+            {
+                char c = s[i];
+                if (depth == 0)
+                {
+                    if (c == ';')
+                        return sb.Append(s, i, s.Length - i).ToString();
+                    if (c == '(')
+                        depth = 1;
+                }
+                else if (c == '(')
+                {
+                    depth++;
+                    c = '[';
+                }
+                else if (c == ')' && (depth > 1 || StrayClose(s, i)))
+                {
+                    if (depth > 1)
+                        depth--;
+                    c = ']';
+                }
+                else if (c == ')')
+                    depth = 0;
+                sb.Append(c);
+            }
+
+            return depth > 0 ? sb.Append(')').ToString() : sb.ToString();
         }
+
+        // Is the ')' at pos text rather than the end of its comment, as in "(1) mount the tool)"? It is when
+        // another ')' follows with no '(' first - unless g-code follows it, which must never be hidden in a comment.
+        private static bool StrayClose(string s, int pos)
+        {
+            int next = s.IndexOfAny(new[] { '(', ')' }, pos + 1);
+            return next > 0 && s[next] == ')' && !gcodeWord.IsMatch(s.Substring(pos + 1, next - pos - 1));
+        }
+
+        private static readonly System.Text.RegularExpressions.Regex gcodeWord =
+            new System.Text.RegularExpressions.Regex(@"^\s*(;|[#$]|O<|[A-Z]\s*[-+.\d#\[])", System.Text.RegularExpressions.RegexOptions.IgnoreCase);
 
         public static string SanitizeComment(string s)
         {
-            int open = s.IndexOf('(');
-            int close = s.LastIndexOf(')');
-            if (open < 0 || close <= open + 1)
-                return s;
-
             string result = SanitizeParens(s);
-            if (result.Length > MaxCommentLineLength && open == 0 && close == result.Length - 1)
+            if (result.Length > MaxCommentLineLength && result[0] == '(' && result.IndexOf(')') == result.Length - 1)
             {
-                int keep = MaxCommentLineLength - (open + 1) - 4;   // total = "(" + keep + "...)"
-                result = result.Substring(0, open + 1) + result.Substring(open + 1, keep) + "...)";
+                int keep = MaxCommentLineLength - 5;   // total = "(" + keep + "...)"
+                result = result.Substring(0, 1 + keep) + "...)";
             }
             return result;
         }
