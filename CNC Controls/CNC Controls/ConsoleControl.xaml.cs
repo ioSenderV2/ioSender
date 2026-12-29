@@ -381,7 +381,10 @@ namespace CNC.Controls
             if (IsVisible)
             {
                 FlushLog(true);   // catch up on whatever arrived while hidden
-                Dispatcher.BeginInvoke(new System.Action(() => txtInput.Focus()), DispatcherPriority.Input);
+                // Not with a touch screen: focus in a text box opens the Windows keyboard over the page, on every
+                // switch to the Job tab. Tapping the box, or the MDI Console button, still puts the cursor there.
+                if (Tablet.TabletDevices.Count == 0)
+                    Dispatcher.BeginInvoke(new System.Action(() => txtInput.Focus()), DispatcherPriority.Input);
             }
         }
 
