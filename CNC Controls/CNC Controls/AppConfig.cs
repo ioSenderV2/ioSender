@@ -2107,6 +2107,8 @@ namespace CNC.Controls
         // list" idiom as the Layout-tree fixups in ApplyOneTimeFixups. Reads the SAME template payload the
         // absent-section path already falls back to, rather than duplicating the tool list here. Returns
         // whether anything was added (caller resaves to make it durable).
+        private const int LastOriginalToolId = 13;
+
         private static bool MergeFactoryDefaultTools()
         {
             try
@@ -2123,11 +2125,22 @@ namespace CNC.Controls
                 var haveIds = new HashSet<int>(CustomTools.SectionConfig.Entries.Select(t => t.Id));
                 bool added = false;
                 foreach (var t in template.Entries)
-                    if (!haveIds.Contains(t.Id))
+                {
+                    // Shipped after operators had tools of their own (the 30 and 60 degree V-bits), so the number
+                    // may be somebody else's here: skip it if there is a V-bit of that angle, else take a free one.
+                    if (t.Id > LastOriginalToolId)
+                    {
+                        if (CustomTools.SectionConfig.Entries.Any(o => o.Kind == t.Kind && Math.Abs(o.IncludedAngleDeg - t.IncludedAngleDeg) < 0.01d))
+                            continue;
+                        if (haveIds.Contains(t.Id))
+                            t.Id = CustomTools.NextId();
+                    }
+                    if (haveIds.Add(t.Id))
                     {
                         CustomTools.SectionConfig.Entries.Add(t);
                         added = true;
                     }
+                }
                 return added;
             }
             catch { return false; }

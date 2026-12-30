@@ -147,6 +147,8 @@ namespace CNC.Controls
                 case WorkOrderGeometryKind.Circle:
                     return OddJobsGeometry.CirclePoints(cx, cy, Math.Max(0.1d, tp.Diameter / 2d - inset), CircleSegments);
                 case WorkOrderGeometryKind.Oval:
+                    if (inset < 0d)
+                        return OddJobsGeometry.EllipseOutsidePoints(cx, cy, tp.Width / 2d, tp.Depth / 2d, -inset, CircleSegments);
                     return OddJobsGeometry.EllipsePoints(cx, cy, Math.Max(0.1d, tp.Width / 2d - inset), Math.Max(0.1d, tp.Depth / 2d - inset), CircleSegments);
                 case WorkOrderGeometryKind.Square:
                     return OddJobsGeometry.RectPoints(cx, cy, Math.Max(0.1d, tp.Size / 2d - inset), Math.Max(0.1d, tp.Size / 2d - inset), SegmentMm, reach);
@@ -164,9 +166,18 @@ namespace CNC.Controls
         // which could be a hole's rim or a part's outer edge - treated as internal here since breaking a
         // hole/counterbore's top edge is Odd Jobs' actual motivating use case, not a profile's; an operator
         // chamfering an external edge can compensate by picking the opposite Direction setting.
-        private static bool IsInternalFeature(WorkOrderOpKind kind)
+        // A Contour set to cut INSIDE the line counts as external too, although its finished wall is outside
+        // the path: that is how it has always cut, and saved work orders keep their direction.
+        private static bool IsInternalFeature(WorkOrderToolpath tp, WorkOrderOperation op)
         {
-            return kind != WorkOrderOpKind.Contour;
+            return op.Kind != WorkOrderOpKind.Contour && !(op.Kind == WorkOrderOpKind.SideFinish && WorkOrderRules.CutsOutside(tp));
+        }
+
+        // How far in from the line the bit's center runs - negative, so outward, when the shape's contour
+        // cuts outside the line.
+        private static double WallInset(WorkOrderToolpath tp, double offset)
+        {
+            return !tp.IsClosed ? 0d : WorkOrderRules.CutsOutside(tp) ? -offset : offset;
         }
 
         // Which way the spindle ACTUALLY turns when this compiler's g-code runs it - AppendToolStart always
@@ -183,10 +194,10 @@ namespace CNC.Controls
         // physical spindle direction into a raw CW/CCW orbit: climb means "same direction as the spindle" for
         // an internal feature and "opposite the spindle" for an external one (see IsInternalFeature) - so
         // this is CW only when that relationship, evaluated against PhysicalSpindleIsCW, lands on CW.
-        private static bool WantsCWOrbit(WorkOrderOperation op)
+        private static bool WantsCWOrbit(WorkOrderToolpath tp, WorkOrderOperation op)
         {
             bool climb = op.Direction == WorkOrderCutDirection.Climb;
-            bool orbitMatchesSpindle = IsInternalFeature(op.Kind) ? climb : !climb;
+            bool orbitMatchesSpindle = IsInternalFeature(tp, op) ? climb : !climb;
             bool spindleCW = PhysicalSpindleIsCW();
             return orbitMatchesSpindle ? spindleCW : !spindleCW;
         }
@@ -200,7 +211,7 @@ namespace CNC.Controls
         // speak of, so Direction is a no-op there.
         private static List<double[]> OrderForDirection(List<double[]> path, WorkOrderToolpath tp, WorkOrderOperation op)
         {
-            if (!tp.IsClosed || !WantsCWOrbit(op))
+            if (!tp.IsClosed || !WantsCWOrbit(tp, op))
                 return path;
 
             var reversed = new List<double[]>(path);
@@ -211,9 +222,9 @@ namespace CNC.Controls
         // Bore is always an internal feature (a hole). On a standard CW spindle this is G2 for Climb, G3 for
         // Conventional - G2 was also this method's long-standing unconditional behavior before Direction
         // existed. Both use the same I/J center offset; only the arc word changes.
-        private static string BoreArcCommand(WorkOrderOperation op)
+        private static string BoreArcCommand(WorkOrderToolpath tp, WorkOrderOperation op)
         {
-            return WantsCWOrbit(op) ? "G2" : "G3";
+            return WantsCWOrbit(tp, op) ? "G2" : "G3";
         }
 
         // Concentric interior clearing rings, innermost (nearest center) first, stopping short of the wall
@@ -686,7 +697,7 @@ namespace CNC.Controls
         private static List<string> BuildContour(WorkOrderToolpath tp, WorkOrderOperation op, double cx, double cy)
         {
             var lines = new List<string>();
-            var path = OrderForDirection(Outline(tp, cx, cy, tp.IsClosed ? op.BitDiameter / 2d + WallLeave(tp) : 0d), tp, op);
+            var path = OrderForDirection(Outline(tp, cx, cy, WallInset(tp, op.BitDiameter / 2d + WallLeave(tp))), tp, op);
             var depths = PassDepths(RoughDepth(tp, op), op.DepthOfCut);
 
             double previousZ = 0d;
@@ -1451,7 +1462,7 @@ namespace CNC.Controls
                 }
                 else
                 {
-                    string arc = BoreArcCommand(op);
+                    string arc = BoreArcCommand(tp, op);
                     while (z < depth - 1e-6)
                     {
                         z = Math.Min(z + step, depth);
@@ -1473,8 +1484,8 @@ namespace CNC.Controls
             var rough = WorkOrderRules.RoughingOp(tp);
             // This pass leaves the final wall, so it is the one that carries the corner reliefs (see
             // BuildPocket, which stands down whenever a Side finish is present to do it).
-            var path = OrderForDirection(Outline(tp, cx, cy, tp.IsClosed ? op.BitDiameter / 2d : 0d,
-                                                 tp.IsClosed ? op.BitDiameter / 2d : 0d), tp, op);
+            var path = OrderForDirection(Outline(tp, cx, cy, WallInset(tp, op.BitDiameter / 2d),
+                                                 tp.IsClosed && !WorkOrderRules.CutsOutside(tp) ? op.BitDiameter / 2d : 0d), tp, op);
             var depths = PassDepths(rough != null ? RoughDepth(tp, rough) : op.TotalDepth, rough?.DepthOfCut ?? 2d);
 
             double previousZ = 0d;
@@ -2052,6 +2063,10 @@ namespace CNC.Controls
         // plain sort by tool number would happily put a T1 chamfer ahead of the T2 pocket it's meant to
         // chamfer. Instead this walks a cursor per toolpath and keeps taking whichever operations the CURRENT
         // tool can legally do next, only changing tool when none can - a greedy topological grouping.
+        //
+        // Cut-outs go last, grouped or not and even at the cost of a tool change: a piece hanging on its tabs
+        // is no place to do more work. Openings before parts, because an opening is usually IN a part. Whatever
+        // follows the cut-out on the same shape (its finishing pass, its chamfer) waits with it.
         private static List<KeyValuePair<WorkOrderToolpath, WorkOrderOperation>> Schedule(WorkOrder wo)
         {
             var order = new List<KeyValuePair<WorkOrderToolpath, WorkOrderOperation>>();
@@ -2062,16 +2077,39 @@ namespace CNC.Controls
             var ops = wo.Toolpaths.ToDictionary(t => t, t => wo.EnabledOperations(t).ToList());
             var live = wo.Toolpaths.Where(t => ops[t].Count > 0).ToList();
 
-            if (!wo.GroupByTool)
+            var stages = live.ToDictionary(t => t, t => Stages(t, ops[t]));
+            int currentTool = int.MinValue;
+            for (int stage = 0; stage <= LastStage; stage++)
+            {
+                var now = live.ToDictionary(t => t, t => ops[t].Where((op, i) => stages[t][i] == stage).ToList());
+                var laterTools = new HashSet<int>(live.SelectMany(t => ops[t].Where((op, i) => stages[t][i] > stage)).Select(ToolNumberFor));
+                ScheduleStage(order, live.Where(t => now[t].Count > 0).ToList(), now, laterTools, wo.GroupByTool, ref currentTool);
+            }
+            return order;
+        }
+
+        private const int LastStage = 2;
+
+        // 0 = ordinary cuts, 1 = from an opening's cut-out on, 2 = from a part's cut-out on.
+        private static int[] Stages(WorkOrderToolpath tp, List<WorkOrderOperation> ops)
+        {
+            int stage = 0;
+            return ops.Select(op => stage = Math.Max(stage, !WorkOrderRules.SupportsTabs(tp, op) ? 0 : op.Side == WorkOrderContourSide.Outside ? 2 : 1)).ToArray();
+        }
+
+        private static void ScheduleStage(List<KeyValuePair<WorkOrderToolpath, WorkOrderOperation>> order, List<WorkOrderToolpath> live,
+                                          Dictionary<WorkOrderToolpath, List<WorkOrderOperation>> ops, HashSet<int> laterTools,
+                                          bool groupByTool, ref int currentTool)
+        {
+            if (!groupByTool)
             {
                 foreach (var tp in live)
                     foreach (var op in ops[tp])
                         order.Add(new KeyValuePair<WorkOrderToolpath, WorkOrderOperation>(tp, op));
-                return order;
+                return;
             }
 
             var cursor = live.ToDictionary(t => t, t => 0);
-            int currentTool = int.MinValue;
 
             while (live.Any(t => cursor[t] < ops[t].Count))
             {
@@ -2081,17 +2119,17 @@ namespace CNC.Controls
                                 .ToList();
 
                 // Stay on the tool already in the spindle if anything can use it.
-                var pick = ready.FirstOrDefault(kv => ToolNumberFor(kv.Value) == currentTool);
+                int fitted = currentTool;
+                var pick = ready.FirstOrDefault(kv => ToolNumberFor(kv.Value) == fitted);
                 if (pick.Key == null)
                 {
-                    currentTool = NextTool(ready, live, ops, cursor);
-                    pick = ready.First(kv => ToolNumberFor(kv.Value) == currentTool);
+                    int next = currentTool = NextTool(ready, live, ops, cursor, laterTools);
+                    pick = ready.First(kv => ToolNumberFor(kv.Value) == next);
                 }
 
                 order.Add(pick);
                 cursor[pick.Key]++;
             }
-            return order;
         }
 
         // Which tool to change to, when nothing left can be done with the one in the spindle.
@@ -2111,7 +2149,7 @@ namespace CNC.Controls
         private static int NextTool(List<KeyValuePair<WorkOrderToolpath, WorkOrderOperation>> ready,
                                     List<WorkOrderToolpath> live,
                                     Dictionary<WorkOrderToolpath, List<WorkOrderOperation>> ops,
-                                    Dictionary<WorkOrderToolpath, int> cursor)
+                                    Dictionary<WorkOrderToolpath, int> cursor, HashSet<int> laterTools)
         {
             int best = ToolNumberFor(ready[0].Value), bestStranded = int.MaxValue, bestIndex = int.MaxValue;
 
@@ -2130,7 +2168,8 @@ namespace CNC.Controls
                         }
                 }
 
-                int stranded = live.Sum(tp => ops[tp].Skip(sim[tp]).Count(op => ToolNumberFor(op) == tool));
+                int stranded = live.Sum(tp => ops[tp].Skip(sim[tp]).Count(op => ToolNumberFor(op) == tool))
+                             + (laterTools.Contains(tool) ? 1 : 0);     // the cut-outs still need it: fit it last if it's a tie
                 int treeIndex = ready.Where(kv => ToolNumberFor(kv.Value) == tool).Min(kv => live.IndexOf(kv.Key));
 
                 if (stranded < bestStranded || (stranded == bestStranded && treeIndex < bestIndex))
@@ -2309,7 +2348,8 @@ namespace CNC.Controls
                             desc = string.Format("pocket, {0:0.0} mm deep", RoughDepth(tp, op));
                             break;
                         case WorkOrderOpKind.Contour:
-                            desc = string.Format("contour, {0:0.0} mm deep{1}", RoughDepth(tp, op), op.Through ? " (through)" : string.Empty);
+                            desc = string.Format("contour{2}, {0:0.0} mm deep{1}", RoughDepth(tp, op), op.Through ? " (through)" : string.Empty,
+                                                 !tp.IsClosed ? string.Empty : WorkOrderRules.CutsOutside(tp) ? " outside the line" : " inside the line");
                             break;
                         case WorkOrderOpKind.Drill:
                             desc = string.Format("drill Ø{0:0.###} mm, {1:0.0} mm deep{2}", op.HoleDiameter, TrueDepth(op), op.Through ? " (through)" : string.Empty);

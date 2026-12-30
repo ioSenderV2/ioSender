@@ -115,6 +115,10 @@ namespace CNC.Controls
                 pick = entries.FirstOrDefault(t => t.Kind == CustomToolKind.Surfacing);
             else if (operation == "chamfer")
                 pick = entries.FirstOrDefault(t => t.Kind == CustomToolKind.VBitOrChamfer);
+            else if (operation == "engraving")
+                // 60 degrees, the usual lettering bit: a 90 is too shallow to give letters any depth.
+                pick = entries.FirstOrDefault(t => t.Kind == CustomToolKind.VBitOrChamfer && t.IncludedAngleDeg == 60d)
+                    ?? entries.FirstOrDefault(t => t.Kind == CustomToolKind.VBitOrChamfer);
             else if (operation == "finishing")
                 pick = entries.FirstOrDefault(t => t.Kind == CustomToolKind.BallEnd);
             else if (operation == "drilling")

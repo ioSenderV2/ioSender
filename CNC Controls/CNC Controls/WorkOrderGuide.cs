@@ -68,8 +68,8 @@ namespace CNC.Controls
         {
             switch (kind)
             {
-                case WorkOrderGeometryKind.Rect: return "Cut an opening, pocket a recess, chamfer an edge.";
-                case WorkOrderGeometryKind.Circle: return "Drill or bore a hole, counterbore it, cut a big opening.";
+                case WorkOrderGeometryKind.Rect: return "Cut out a part or an opening, pocket a recess.";
+                case WorkOrderGeometryKind.Circle: return "Drill or bore a hole, counterbore it, cut out a disc.";
                 case WorkOrderGeometryKind.Square: return "Like a rectangle, with one size to set.";
                 case WorkOrderGeometryKind.Oval: return "Cut a handle hole, pocket a recess.";
                 case WorkOrderGeometryKind.Line: return "Cut a slot or groove at any angle.";
@@ -112,7 +112,7 @@ namespace CNC.Controls
             {
                 case WorkOrderOpKind.Drill: return "Drill: pecks straight down with a drill bit of that size.";
                 case WorkOrderOpKind.Bore: return "Bore: an end mill spirals down, for any size you have no drill for.";
-                case WorkOrderOpKind.Contour: return closed ? "Contour: all the way through, just inside the line, with tabs. The opening is exact; the piece is smaller."
+                case WorkOrderOpKind.Contour: return closed ? "Contour: all the way through, just outside the line, held by tabs. The part is the size you typed. For an opening, change it to Inside."
                                                             : "Contour: follows the line, one bit wide, to the depth you set.";
                 case WorkOrderOpKind.Pocket: return "Pocket: clears everything inside the shape to the depth you set.";
                 case WorkOrderOpKind.Surface: return "Surface: one skim pass over the whole area.";

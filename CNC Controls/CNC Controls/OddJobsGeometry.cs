@@ -40,6 +40,20 @@ namespace CNC.Controls
             return pts;
         }
 
+        // The path that stays exactly `offset` outside an ellipse. An ellipse with the offset added to both
+        // radii is not that path: between the axes it runs too close, and would cut into the part.
+        public static List<double[]> EllipseOutsidePoints(double cx, double cy, double rx, double ry, double offset, int segments)
+        {
+            var pts = new List<double[]>();
+            for (int i = 0; i <= segments; i++)
+            {
+                double a = 2d * Math.PI * i / segments;
+                double nx = ry * Math.Cos(a), ny = rx * Math.Sin(a), n = Math.Sqrt(nx * nx + ny * ny);
+                pts.Add(new[] { cx + rx * Math.Cos(a) + offset * nx / n, cy + ry * Math.Sin(a) + offset * ny / n });
+            }
+            return pts;
+        }
+
         // An OPEN path: a straight line of the given length centered on (cx,cy), rotated angleDeg from +X.
         // Subdivided so a caller walking it gets intermediate points rather than one long move.
         public static List<double[]> LinePoints(double cx, double cy, double length, double angleDeg, double maxSegmentLength)

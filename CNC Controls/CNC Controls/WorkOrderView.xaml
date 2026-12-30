@@ -40,7 +40,7 @@
                 <DockPanel>
                     <Button x:Uid="btn_woclose" x:Name="btnWorkOrderClose" DockPanel.Dock="Right" Content="&#x2715;" FontSize="14" Width="38" Visibility="Collapsed"
                             Background="Transparent" BorderThickness="0" Click="MenuCloseWorkOrder_Click"
-                            ToolTip="Close this work order. Asks to save it if it has changed."/>
+                            ToolTip="Close this work order. Asks whether to save it, under this name or a new one."/>
                     <TextBlock x:Name="txtWorkOrderName" FontSize="14" FontWeight="SemiBold" VerticalAlignment="Center" Padding="8,6" Background="Transparent"
                                Text="(untitled)" ToolTip="Not yet saved" TextTrimming="CharacterEllipsis">
                         <TextBlock.ContextMenu>
@@ -124,7 +124,7 @@
                                    Text="Learn by example: the functional_test work order has nine kinds of cut on seven shapes. Open it, then click any row in the list on the left to see its settings. Feeds and Speeds shows the tool it uses."/>
                         <Button x:Uid="btn_woopenexample" x:Name="btnOpenExample" Content="Open the example" FontSize="14" MinHeight="34" Padding="14,4" HorizontalAlignment="Left" Click="btnOpenExample_Click"/>
                         <TextBlock x:Uid="txt_woguideorder" FontSize="13" Foreground="#4A525A" TextWrapping="Wrap" Margin="0,8,0,0"
-                                   Text="Cutting order: the list on the left, top to bottom. With Group operations by tool checked, each tool makes all the cuts it can, going down the list, before the next tool goes in. The cuts on one shape always stay in their own order. Right-click a row to move it up or down."/>
+                                   Text="Cutting order: the list on the left, top to bottom. With Group operations by tool checked, each tool makes all the cuts it can, going down the list, before the next tool goes in. Cut-outs always wait until everything else is done: openings first, then parts. The cuts on one shape always stay in their own order. Right-click a row to move it up or down."/>
                         <TextBlock x:Name="txtGuideEdit" x:Uid="txt_woguideedit" FontSize="13" Foreground="#4A525A" TextWrapping="Wrap" Margin="0,8,0,0"
                                    Text="To change something you already have, click it in the list on the left."/>
                     </StackPanel>
@@ -312,6 +312,16 @@
                             <CheckBox x:Uid="chk_wothrough" x:Name="chkThrough" Content="Through" VerticalAlignment="Center" Click="chkThrough_Click"
                                       ToolTip="Cut all the way through the stock (thickness + 0.5 mm overcut) instead of to a set depth."/>
                         </StackPanel>
+                        <!-- Contour on a closed shape only. Order matches WorkOrderContourSide. -->
+                        <StackPanel x:Name="pnlContourSide" Orientation="Horizontal" Margin="0,2,0,2">
+                            <Label x:Uid="lbl_wocontourside" Content="Cut:" Width="150" Padding="0,0,4,0" HorizontalContentAlignment="Right" VerticalAlignment="Center"/>
+                            <ComboBox x:Uid="cbx_wocontourside" x:Name="cbxContourSide" MinWidth="180" MinHeight="26" VerticalAlignment="Center" SelectionChanged="cbxContourSide_SelectionChanged"
+                                      ToolTip="Which side of the shape's line the bit runs on. Inside for an opening, outside for a part.">
+                                <ComboBoxItem x:Uid="cbi_wosideinside" Content="Inside the line"/>
+                                <ComboBoxItem x:Uid="cbi_wosideoutside" Content="Outside the line"/>
+                            </ComboBox>
+                        </StackPanel>
+                        <TextBlock x:Name="txtContourSide" Foreground="#586069" Margin="154,0,0,4" TextWrapping="Wrap" Visibility="Collapsed"/>
                         <!-- Drill/Bore carry their own hole size, concentric with the toolpath's center - so one
                              centerline can hold a wide shallow counterbore and a narrow through hole. -->
                         <local:NumericField x:Uid="fld_wohole" x:Name="fldHoleDiameter" Label="Hole diameter:" ColonAt="150" Format="###0.0##" Unit="mm"

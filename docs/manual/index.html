@@ -1550,8 +1550,9 @@
     cut?</strong> and offers the shapes as buttons. Pick one and it goes on the stock; under its size and
     position the panel then asks <strong>What do you want to do with it?</strong> and offers the cuts that fit
     that shape: drill, bore, cut it out, make a recess, chamfer the edge and so on. <strong>Cut it out</strong>
-    sets the contour to go all the way through, with tabs. It cuts just inside the line, so the opening is
-    the size you set and the piece that comes out is smaller. The list on the left does the same with
+    sets the contour to go all the way through, with tabs, and to cut <strong>outside the line</strong>, so the
+    part comes out the size you set. For an opening, change its <strong>Cut</strong> setting to
+    <strong>Inside the line</strong>. The list on the left does the same with
     <strong>+ Add toolpath</strong> and <strong>+ Add operation</strong>, which is also where the finishing
     passes are.</p>
     <p><strong>Learning by example.</strong> A new install comes with one work order,
@@ -1590,9 +1591,13 @@
       minimum number of real tool changes — the compiler tracks what's already in the spindle rather than
       revisiting a tool because of where it happened to sit in the tree. <strong>Group operations by
       tool</strong> is on for a new work order; untick it to cut strictly in list order. Either way the
-      operations on one toolpath keep their own order.</li>
-      <li><strong>Close</strong> — the ✕ beside the work order's name. If there are unsaved changes it asks
-      whether to save them first, as do New and Load.</li>
+      operations on one toolpath keep their own order, and <strong>cut-outs go last</strong>: a contour that goes
+      all the way through a closed shape waits until everything else is done, openings first and then parts, even
+      if that takes one more tool change. A piece held only by its tabs is no place for more work.</li>
+      <li><strong>Close</strong> — the ✕ beside the work order's name. It always asks: <strong>Save</strong>,
+      <strong>Don't save</strong> or <strong>Cancel</strong>, whatever the auto-save settings are. The file name is
+      filled in; change it to save a copy under another name and leave the original as it was last saved. New and
+      Load ask only when there are unsaved changes.</li>
       <li><strong>Run</strong> — sends the generated program to the <a href="#job">Job</a> tab as the actual
       loaded job (see below), then streams it through the normal run pipeline.</li>
     </ul>
@@ -1803,7 +1808,8 @@
     </ul>
 
     <h3>Your own tools</h3>
-    <p>The tool list isn't fixed. Add your own cutters alongside the built-ins from the
+    <p>The tool list isn't fixed. The built-ins include 30&deg; and 60&deg; V-bits for lettering, and a new
+    Engrave starts with the 60&deg; one. Add your own cutters alongside the built-ins from the
     <strong>Feeds &amp; Speeds</strong> dialog's tool editor — an added tool behaves identically to a built-in
     one, including in the advisor and the tool-ordering pass. Operations record the tool by <em>name</em>, so
     a saved work order stays readable, and reconciles itself on load if the list has changed underneath it

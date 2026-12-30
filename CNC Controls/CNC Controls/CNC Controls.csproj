@@ -428,6 +428,9 @@
     <Compile Include="KeypadImportDialog.xaml.cs">
       <DependentUpon>KeypadImportDialog.xaml</DependentUpon>
     </Compile>
+    <Compile Include="WorkOrderCloseDialog.xaml.cs">
+      <DependentUpon>WorkOrderCloseDialog.xaml</DependentUpon>
+    </Compile>
     <Compile Include="TextPromptDialog.xaml.cs">
       <DependentUpon>TextPromptDialog.xaml</DependentUpon>
     </Compile>
@@ -692,6 +695,10 @@
       <Generator>MSBuild:Compile</Generator>
     </Page>
     <Page Include="KeypadImportDialog.xaml">
+      <SubType>Designer</SubType>
+      <Generator>MSBuild:Compile</Generator>
+    </Page>
+    <Page Include="WorkOrderCloseDialog.xaml">
       <SubType>Designer</SubType>
       <Generator>MSBuild:Compile</Generator>
     </Page>

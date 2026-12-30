@@ -95,6 +95,10 @@ namespace CNC.Controls
     // between an internal feature like a pocket/bore and an external one like a Contour cut).
     public enum WorkOrderCutDirection { Conventional, Climb }
 
+    // Which side of a closed shape's line a Contour runs on. Inside: the opening is the typed size, and the
+    // piece that comes out is two bit widths smaller. Outside: the piece is the typed size.
+    public enum WorkOrderContourSide { Inside, Outside }
+
     // A machine-level fact, not a per-work-order one - lives in AppConfig.Config.SpindleDirectionCapability
     // (Settings:App > Work Order), read by WorkOrderCompiler to get Climb/Conventional's raw CW/CCW orbit
     // math right for hardware that can't actually run bidirectional. Some VFD/spindle setups only have a
@@ -110,6 +114,10 @@ namespace CNC.Controls
     public class WorkOrderOperation
     {
         public WorkOrderOpKind Kind = WorkOrderOpKind.Contour;
+
+        // Contour on a closed shape only. The default has to stay Inside: every work order saved before this
+        // existed cut inside the line, and a file without the element reads as whatever is written here.
+        public WorkOrderContourSide Side = WorkOrderContourSide.Inside;
 
         // Unchecked in the tree = authored but held back from Generate, so a subset can be run on its own
         // (the "I forgot the finishing passes" case - re-run just those without recutting the pocket).
@@ -1376,6 +1384,13 @@ namespace CNC.Controls
             return op.Kind == WorkOrderOpKind.Contour && op.Through && tp.IsClosed;
         }
 
+        // The shape's contour runs outside its line, so the typed size is the part's and the finishing pass
+        // follows it round the outside.
+        public static bool CutsOutside(WorkOrderToolpath tp)
+        {
+            return tp.IsClosed && tp.Operations.Any(o => o.Kind == WorkOrderOpKind.Contour && o.Side == WorkOrderContourSide.Outside);
+        }
+
         // The operation whose depth the finishing passes follow.
         public static WorkOrderOperation RoughingOp(WorkOrderToolpath tp)
         {
@@ -1504,7 +1519,7 @@ namespace CNC.Controls
             }
 
             yield return WorkOrderOpKind.SideFinish;
-            if (tp.IsClosed)
+            if (tp.IsClosed && !CutsOutside(tp))      // it clears everything inside the line, which is the part
                 yield return WorkOrderOpKind.BottomFinish;
             yield return WorkOrderOpKind.Chamfer;
             // A marking line along the outline - the tip on the line, width from the bit's angle.
@@ -1686,7 +1701,9 @@ namespace CNC.Controls
                 var allowed = AvailableOperations(tp).ToList();
                 foreach (var op in tp.Operations)
                 {
-                    if (!allowed.Contains(op.Kind) && !(op.Kind == WorkOrderOpKind.Pocket || op.Kind == WorkOrderOpKind.Contour))
+                    if (op.Kind == WorkOrderOpKind.BottomFinish && CutsOutside(tp))
+                        warnings.Add(label + "a bottom finishing pass clears everything inside the line, which here is the part. Remove it, or set the Contour to cut inside the line.");
+                    else if (!allowed.Contains(op.Kind) && !(op.Kind == WorkOrderOpKind.Pocket || op.Kind == WorkOrderOpKind.Contour))
                         warnings.Add(label + OpLabel(op.Kind) + " is not possible on this geometry.");
 
                     // Clear floor follows the Engrave's V-bit and cap for its depth, so without one there is
@@ -1847,8 +1864,9 @@ namespace CNC.Controls
                 case WorkOrderOpKind.Pocket:
                     return string.Format("Pocket - {0}, Ø{1:0.##} bit, {2:0}% stepover", depth, op.BitDiameter, op.Stepover);
                 case WorkOrderOpKind.Contour:
-                    return string.Format("Contour - {0}, Ø{1:0.##} bit{2}", depth, op.BitDiameter,
-                        op.Through ? string.Format(", {0:0} tabs", op.NumTabs) : string.Empty);
+                    return string.Format("Contour - {0}{3}, Ø{1:0.##} bit{2}", depth, op.BitDiameter,
+                        op.Through ? string.Format(", {0:0} tabs", op.NumTabs) : string.Empty,
+                        op.Side == WorkOrderContourSide.Outside ? ", outside the line" : string.Empty);
                 case WorkOrderOpKind.Drill:
                     return string.Format("Drill Ø{0:0.###} - {1}, {2:0.#} mm peck", op.HoleDiameter, depth, op.PeckDepth);
                 case WorkOrderOpKind.Bore:

@@ -1,7 +1,7 @@
 /*
  * CustomTool.cs - part of CNC Controls library
  *
- * Every Work Order tool - both the factory-default set (seeded into Default-App.config at Id 0-13, promoted
+ * Every Work Order tool - both the factory-default set (seeded into Default-App.config at Id 0-15, promoted
  * into an existing App.config the same way any other new default-config key is - see
  * ConfigStore.ReadDocument's template-fallback path) and anything the operator adds from Settings:App > Work
  * Order (OddJobsSettingsControl, "+" button / CustomToolEditDialog). There is no separate hardcoded tool

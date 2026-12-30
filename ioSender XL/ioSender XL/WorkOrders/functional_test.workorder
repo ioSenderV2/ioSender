@@ -794,8 +794,8 @@
         <WorkOrderOperation>
           <Kind>Mark</Kind>
           <Enabled>true</Enabled>
-          <Tool>5</Tool>
-          <ToolName>45 deg V-bit (chamfer)</ToolName>
+          <Tool>14</Tool>
+          <ToolName>30 deg V-bit</ToolName>
           <BitDiameter>6.35</BitDiameter>
           <HoleDiameter>6</HoleDiameter>
           <TotalDepth>10</TotalDepth>
@@ -871,8 +871,8 @@
         <WorkOrderOperation>
           <Kind>Engrave</Kind>
           <Enabled>true</Enabled>
-          <Tool>5</Tool>
-          <ToolName>45 deg V-bit (chamfer)</ToolName>
+          <Tool>15</Tool>
+          <ToolName>60 deg V-bit</ToolName>
           <BitDiameter>6.35</BitDiameter>
           <HoleDiameter>6</HoleDiameter>
           <TotalDepth>10</TotalDepth>

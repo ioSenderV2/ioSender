@@ -309,7 +309,10 @@ namespace CNC.Controls
                     var op = NewOperation(kind, tp);
                     // "Cut it out" means through the stock, held by its tabs.
                     if (kind == WorkOrderOpKind.Contour && tp.IsClosed)
+                    {
                         op.Through = true;
+                        op.Side = WorkOrderContourSide.Outside;
+                    }
                     AddOperation(tp, op);
                 });
         }
@@ -354,11 +357,10 @@ namespace CNC.Controls
                     op.Feed = 500d;
                     break;
                 case WorkOrderOpKind.Engrave:
-                    // Same tool class as a chamfer - both cut with the point of a V-bit - so it reuses that
-                    // suggestion rather than inventing a second lookup that would drift from it. Without
-                    // this the operation kept the generic 2-flute end mill, and then the depth readout was
-                    // computed against a tool that has no included angle at all.
-                    op.Tool = OddJobsFeedsSpeedsDialog.SuggestTool("chamfer", material);
+                    // A V-bit like a chamfer's, but a narrower one if there is one. Without this the
+                    // operation kept the generic 2-flute end mill, and then the depth readout was computed
+                    // against a tool that has no included angle at all.
+                    op.Tool = OddJobsFeedsSpeedsDialog.SuggestTool("engraving", material);
                     op.Feed = 500d;
                     break;
                 case WorkOrderOpKind.Countersink:
@@ -1194,6 +1196,14 @@ namespace CNC.Controls
             fldCountersinkDiameter.Value = op.CountersinkDiameter;
             chkThrough.IsChecked = op.Through;
 
+            bool hasSide = op.Kind == WorkOrderOpKind.Contour && selectedToolpath != null && selectedToolpath.IsClosed;
+            Show(pnlContourSide, hasSide);
+            Show(txtContourSide, hasSide);
+            cbxContourSide.SelectedIndex = (int)op.Side;
+            txtContourSide.Text = op.Side == WorkOrderContourSide.Outside
+                ? "The part that comes out is the size you typed."
+                : "The opening is the size you typed. The piece that comes out is smaller.";
+
             bool supportsThrough = WorkOrderRules.SupportsThrough(op.Kind);
             // Finishing passes and the chamfer follow the roughing operation's depth rather than setting their
             // own, so they show no depth field at all.
@@ -1921,6 +1931,15 @@ namespace CNC.Controls
             OnWorkOrderChanged();
         }
 
+        private void cbxContourSide_SelectionChanged(object sender, SelectionChangedEventArgs e)
+        {
+            if (loadingFields || selectedOp == null || cbxContourSide.SelectedIndex < 0)
+                return;
+            selectedOp.Side = (WorkOrderContourSide)cbxContourSide.SelectedIndex;
+            LoadFields();
+            OnWorkOrderChanged();
+        }
+
         private void chkThrough_Click(object sender, RoutedEventArgs e)
         {
             if (loadingFields || selectedOp == null)
@@ -2236,7 +2255,7 @@ namespace CNC.Controls
             int tps = workOrder.Toolpaths.Count(t => workOrder.ContributedOperationCount(t) > 0);
             string summary = workOrder.Toolpaths.Count == 0
                 ? "Nothing on the stock yet."
-                : string.Format("{0} toolpath{1}, {2} operation{3} - runs as one program in the order listed.",
+                : string.Format("{0} toolpath{1}, {2} operation{3} - runs as one program.",
                     tps, tps == 1 ? "" : "s", ops, ops == 1 ? "" : "s");
 
             // Says so plainly rather than leaving the operator to notice the tree is partly unticked - the
@@ -2345,13 +2364,13 @@ namespace CNC.Controls
 
         private void canvasDiagram_SizeChanged(object sender, SizeChangedEventArgs e) { DrawDiagram(); }
 
-        // How far OUTSIDE its nominal outline a toolpath actually removes material. Pocket, Contour (on closed
-        // geometry) and the finishing passes all run with the tool center inset by its radius, so they cut only
-        // up to the nominal line - nothing beyond it. A chamfer's V-bit spreads outward by roughly its depth. A
+        // How far OUTSIDE its nominal outline a toolpath actually removes material. Pocket, Contour and the
+        // finishing passes run with the tool center inset by its radius, so they cut only up to the nominal
+        // line - unless the Contour is set to cut outside it. A chamfer's V-bit spreads outward by roughly its depth. A
         // countersink's target diameter can likewise extend past the hole's own nominal circle.
         private static double OutsideReachMm(WorkOrderToolpath tp)
         {
-            double extra = 0d;
+            double extra = WorkOrderRules.CutsOutside(tp) ? WallReachMm(tp) : 0d;
             foreach (var op in tp.Operations)
             {
                 if (op.Kind == WorkOrderOpKind.Chamfer)
@@ -2939,6 +2958,11 @@ namespace CNC.Controls
         // that leave away with its own bit. The envelope wants the union, so this takes the deepest.
         private static double InsideReachMm(WorkOrderToolpath tp)
         {
+            return WorkOrderRules.CutsOutside(tp) ? 0d : WallReachMm(tp);
+        }
+
+        private static double WallReachMm(WorkOrderToolpath tp)
+        {
             double reach = 0d;
             double wallLeave = tp.Operations
                                  .Where(o => o.Kind == WorkOrderOpKind.SideFinish)
@@ -3014,12 +3038,13 @@ namespace CNC.Controls
                 return;
             }
 
-            double inside = IsPerimeterOnly(tp) ? InsideReachMm(tp) : 0d;
+            bool perimeterOnly = IsPerimeterOnly(tp);
+            double inside = perimeterOnly ? InsideReachMm(tp) : 0d;
 
             // Once the band is as deep as the shape's narrowest half-span there is no interior left for it
             // to spare - a 8 mm circle contoured with a 6.35 mm bit really does remove the lot - so it goes
             // back to being drawn filled rather than as a ring turned inside out.
-            if (inside > 0d && inside < tp.MinSpan / 2d)
+            if ((inside > 0d || (perimeterOnly && WorkOrderRules.CutsOutside(tp))) && inside < tp.MinSpan / 2d)
             {
                 // Drawn as a thick STROKE along the band's centreline rather than as a filled ring. Same
                 // picture, and it survives the trip into the saved drawing: WorkOrderDrawing's canvas
@@ -4226,8 +4251,18 @@ namespace CNC.Controls
         // something-would-be-lost gate (a saved, clean work order closes silently - its file has it all).
         private void MenuCloseWorkOrder_Click(object sender, RoutedEventArgs e)
         {
-            if (OkToLeaveWorkOrder("closing it"))
-                ResetToBlankWorkOrder();
+            // Always asks, whatever the auto-save settings say: they are for leaving the tab and for Generate.
+            // Asks even with nothing changed, because this is also how to save a copy under another name.
+            if (workOrder.Toolpaths.Count > 0 || currentFilePath != null)
+            {
+                var dlg = new WorkOrderCloseDialog(currentFilePath != null ? System.IO.Path.GetDirectoryName(currentFilePath) : WorkOrdersFolder(),
+                                                   currentFilePath, SuggestedFileName()) { Owner = Window.GetWindow(this) };
+                if (dlg.ShowDialog() != true || (dlg.SaveAs != null && !WriteWorkOrderFile(dlg.SaveAs)))
+                    return;
+                if (dlg.SaveAs != null && model != null)
+                    model.Message = "Work order saved to " + dlg.SaveAs;
+            }
+            ResetToBlankWorkOrder();
         }
 
         // Delete = remove the .workorder file from disk AND close it on the tab. One confirm covers both
