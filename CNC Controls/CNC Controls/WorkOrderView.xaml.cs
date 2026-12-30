@@ -3281,11 +3281,11 @@ namespace CNC.Controls
             return exitUnderWay || MacroProcessor.IsHandingOffFrom(ViewType.WorkOrder) || SaveBeforeLeaving(WorkOrderLeaving.Tab);
         }
 
-        // Leaving ioSender with this tab showing. Asked BEFORE anything is torn down or any other program is
+        // Leaving ioSender, from whichever tab. Asked BEFORE anything is torn down or any other program is
         // started, so Cancel really does stay: MainWindow.Window_Closing asks, and so does whatever starts an
         // installer or a new ioSender first (update, roll back, restart). Those ask ahead of the close, so the
         // answer is kept for the closing that follows rather than asked for twice.
-        private static WorkOrderView showing;
+        private static WorkOrderView loaded;
         private static bool exitAnswered;
         private static bool exitUnderWay;
 
@@ -3293,13 +3293,29 @@ namespace CNC.Controls
         {
             if (!exitAnswered)
                 dontSave = false;
-            bool ok = exitAnswered || showing == null || showing.SaveBeforeLeaving(WorkOrderLeaving.App);
+            var view = loaded ?? NotOpenedYet();
+            bool ok = exitAnswered || view == null || view.SaveBeforeLeaving(WorkOrderLeaving.App);
             exitAnswered = ok && !closing;
             exitUnderWay = ok && closing;
             if (exitUnderWay && dontSave)
-                showing?.DropUnsavedChanges();
+                view?.DropUnsavedChanges();
             return ok;
         }
+
+        // The tab hasn't been opened since ioSender started, so nothing has loaded what was left on it: a
+        // stand-in that has, just to ask about it. Null = nothing was left.
+        private static WorkOrderView NotOpenedYet()
+        {
+            if (SectionConfig == null || SectionConfig.Toolpaths.Count == 0)
+                return null;
+            var view = new WorkOrderView();
+            view.ApplyConfig(SectionConfig);
+            return view;
+        }
+
+        // Closed by a tool that starts ioSender again (build.ps1): nobody is there to answer, so don't ask.
+        // The work order is still on the tab at the next start.
+        public static void KeepForNextStart() { exitAnswered = true; dontSave = false; }
 
         // "Don't save" on the way out. The tab's content is kept between runs, so without this the changes
         // just declined would be back at the next start. Only once ioSender really is closing: an update or a
@@ -3316,6 +3332,9 @@ namespace CNC.Controls
             else if (ReadWorkOrderFile(currentFilePath, out saved, out error))
                 ShowSavedWorkOrder(saved);
             // else the saved copy can't be read, and what is on the tab is the only one there is: keep it.
+
+            Config = workOrder;
+            AppConfig.Settings.Save();
         }
 
         // The close that was asked about didn't happen: the next one asks again.
@@ -3347,7 +3366,13 @@ namespace CNC.Controls
         private bool AskToSave(WorkOrderLeaving leaving, out string path)
         {
             var dlg = new WorkOrderCloseDialog(currentFilePath != null ? System.IO.Path.GetDirectoryName(currentFilePath) : WorkOrdersFolder(),
-                                               currentFilePath, SuggestedFileName(), leaving) { Owner = Window.GetWindow(this) };
+                                               currentFilePath, SuggestedFileName(), leaving);
+            // Another tab may be showing, or the window this one was in may be gone.
+            var owner = Window.GetWindow(this);
+            if (owner == null || !owner.IsVisible)
+                owner = Application.Current?.MainWindow;
+            if (owner != null && owner.IsVisible)
+                dlg.Owner = owner;
             bool ok = dlg.ShowDialog() == true;
             path = ok ? dlg.SaveAs : null;
             return ok;
@@ -3383,7 +3408,6 @@ namespace CNC.Controls
         public void Activate(bool activate)
         {
             isActiveTab = activate;
-            showing = activate ? this : showing == this ? null : showing;
             if (activate)
             {
                 // Step 6: this tab's run-bar button is ALWAYS "Generate" - IsProgramGenerated is never
@@ -3885,37 +3909,6 @@ namespace CNC.Controls
         public const string ProgramName = "Work Order";
 
         public static WorkOrder SectionConfig;
-
-        // App-exit safety net (MainWindow.Window_Closing) - separate from OkToLeaveWorkOrder/Activate(false)
-        // because those are INSTANCE methods on the tab, and MainWindow only calls Activate(false) on
-        // whichever tab is CURRENTLY showing at shutdown. If the operator closes the app from a different
-        // tab, Work Order's own Activate(false) never runs, so an AutoSaveWorkOrderOnExit operator would
-        // still get no save-to-named-file even though they turned that setting on specifically to avoid
-        // needing to think about it. The live content itself is never actually at risk either way (Persist()
-        // already keeps it in the auto-persisted App.config section on every edit) - this only makes sure the
-        // NAMED FILE catches up too. Static and driven off AppConfig.Base (LastWorkOrderFilePath/
-        // WorkOrderDirty) rather than an instance's currentFilePath, since a WorkOrderView instance may not
-        // even exist if the tab was never opened this session. Always silent (ignores
-        // PromptBeforeAutoSaveWorkOrder) - a confirm dialog for a tab that isn't even on screen, on the way
-        // out the door, would be a surprise rather than a courtesy.
-        public static void AutoSaveOnAppExit()
-        {
-            if (!AppConfig.Settings.Base.AutoSaveWorkOrderOnExit || !AppConfig.Settings.Base.WorkOrderDirty)
-                return;
-            string path = AppConfig.Settings.Base.LastWorkOrderFilePath;
-            var wo = SectionConfig;
-            if (path == null || wo == null || wo.Toolpaths.Count == 0)
-                return;
-            try
-            {
-                var serializer = new System.Xml.Serialization.XmlSerializer(typeof(WorkOrder));
-                using (var writer = new System.IO.StreamWriter(path))
-                    serializer.Serialize(writer, wo);
-                AppConfig.Settings.Base.WorkOrderDirty = false;
-                AppConfig.Settings.Save();
-            }
-            catch { /* best-effort on the way out - never block shutdown over a save failure */ }
-        }
 
         #region ConfigPanel<WorkOrder> overrides
 
@@ -4467,6 +4460,7 @@ namespace CNC.Controls
 
         protected override void OnConfigReady()
         {
+            loaded = this;
             if (model == null)
                 model = DataContext as GrblViewModel;
             loadingFields = true;

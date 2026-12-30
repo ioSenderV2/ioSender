@@ -1605,12 +1605,6 @@ namespace GCode_Sender
                 AppConfig.Settings.Save();
             }
 
-            // Safety net for AutoSaveWorkOrderOnExit when Work Order ISN'T the tab on screen at exit -
-            // when it is, OkToExit above has already asked or saved, and saving here would override a
-            // "Don't save".
-            if (!(UIViewModel.CurrentView is CNC.Controls.WorkOrderView))
-                CNC.Controls.WorkOrderView.AutoSaveOnAppExit();
-
             UIViewModel.CurrentView.Activate(false, ViewType.Shutdown);
 
             if (UIViewModel.Console != null)
@@ -3601,6 +3595,7 @@ namespace GCode_Sender
             {
                 t.Stop();
                 notice.Close();
+                CNC.Controls.WorkOrderView.KeepForNextStart();
                 Close();
             };
             t.Start();
