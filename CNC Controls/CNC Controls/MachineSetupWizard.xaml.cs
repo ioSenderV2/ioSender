@@ -2568,11 +2568,19 @@ namespace CNC.Controls
                 // where the work Z and the machine Z are the same number. Moving this program to G53 moves
                 // (correct in itself - it stopped leaving G59.3 active) left the READ in an arbitrary frame.
                 // The print is still the success signal; it is no longer the stored value.
+                double fixtureRef = AppConfig.Settings.Base.FixtureTloReference;
+                if (fixtureRef == 0d)
+                    fixtureRef = AppConfig.Settings.Base.TloRefBaseline;   // read BEFORE it is replaced below
+                bool moved = TloReferenceMoved(fixtureRef, model.ProbePosition.Z);
+
                 AppConfig.Settings.Base.TloSurfaceZ = model.ProbePosition.Z;
                 AppConfig.Settings.Base.TloRefBaseline = model.ProbePosition.Z;
+                AppConfig.Settings.Base.FixtureTloReference = moved ? model.ProbePosition.Z : fixtureRef;
                 AppConfig.Settings.Save();
 
-                // RE-TEACHING THE REFERENCE INVALIDATES EVERY FIXTURE. A fixture's position is a machine
+                // A REFERENCE THAT MOVED INVALIDATES EVERY FIXTURE (more than TloReferenceMovedMm; a repeat
+                // reading of the same surface does not - 0.045 mm once cost a re-test of all of them,
+                // 2026-12-29). A fixture's position is a machine
                 // coordinate captured against the bed as it was that day; re-probing the tool-length
                 // reference is what happens when that bed has changed - a new spoilboard, a resurfaced
                 // one, the table itself moved. The fixtures cannot have survived it, and nothing else
@@ -2592,7 +2600,7 @@ namespace CNC.Controls
                 // to start from and re-teaching is a correction rather than a re-entry from nothing.
                 int invalidated = 0;
                 foreach (var fx in Fixtures.Items)
-                    if (fx.PositionValidated)
+                    if (moved && fx.PositionValidated)
                     {
                         fx.PositionValidated = false;
                         invalidated++;
@@ -2602,6 +2610,8 @@ namespace CNC.Controls
                     Fixtures.Save();
                     DebugLog.Write("run", string.Format("tool-length reference re-taught - {0} fixture position(s) marked unvalidated", invalidated));
                 }
+                DebugLog.Write("run", string.Format(CultureInfo.InvariantCulture,
+                    "tool-length reference Z{0:0.0##}, fixtures' reference was Z{1:0.0##} - {2}", model.ProbePosition.Z, fixtureRef, moved ? "moved" : "unchanged, fixtures kept"));
 
                 UpdateTloRefValueDisplay();
                 UpdateReferencePositions();
@@ -2625,6 +2635,17 @@ namespace CNC.Controls
             }
         }
 
+
+        private const double TloReferenceMovedMm = 1d;
+
+        /// <summary>
+        /// Has the tool-length reference moved enough that fixture positions can no longer be trusted?
+        /// An unknown previous reading (machine Z is negative; 0 = never captured) counts as moved.
+        /// </summary>
+        internal static bool TloReferenceMoved(double before, double now)
+        {
+            return !(before < 0d) || !(Math.Abs(now - before) <= TloReferenceMovedMm);
+        }
 
         /// <summary>
         /// How far the tool-length probe should search downward from the G59.3 origin, or 0 to say "cannot

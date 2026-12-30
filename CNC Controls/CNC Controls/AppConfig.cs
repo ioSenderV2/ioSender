@@ -502,6 +502,13 @@ namespace CNC.Controls
         private double _tloRefBaseline = 0d;
 
         /// <summary>
+        /// The tool-length reference the fixtures' validated marks belong to, 0 = not recorded yet. Separate
+        /// from TloRefBaseline, which "Reference TLO" also moves without looking at the fixtures: comparing
+        /// against that one would hide a real change, and would let small moves add up unnoticed.
+        /// </summary>
+        public double FixtureTloReference { get; set; } = 0d;
+
+        /// <summary>
         /// Which defined probe measures tool length at the G59.3 position, asked in Machine Setup step 5
         /// AFTER the operator has described the probes they actually own.
         ///
