@@ -1011,6 +1011,31 @@ namespace GCode_Sender
             return true;
         }
 
+        /// <summary>How far above work Z0 the fast descent to the first point ends, and its feed. At that
+        /// feed the tool needs about 2 mm to stop if it does touch something.</summary>
+        private const double ApproachHeight = 30d, ApproachFeed = 2000d;
+
+        /// <summary>
+        /// How far down from machine Z0 the first point can be approached quickly, or 0 when the height of the
+        /// surface is not known. From the $# reply GridIsReachable has just read.
+        /// </summary>
+        private double StockApproach(double searchZ)
+        {
+            var cs = Area == AreaSource.Program ? GrblWorkParameters.GetCoordinateSystem(model.WorkCoordinateSystem) : null;
+            if (cs == null || model.HomedState != HomedState.Homed)
+                return 0d;
+
+            double top = cs.Z;
+            var g92 = GrblWorkParameters.GetCoordinateSystem("G92");
+            if (g92 != null && !double.IsNaN(g92.Z))
+                top += g92.Z;
+            if (!double.IsNaN(GrblWorkParameters.ToolLengtOffset.Z))
+                top += GrblWorkParameters.ToolLengtOffset.Z;
+
+            double down = -(top + ApproachHeight);
+            return down >= 1d && down < searchZ ? Math.Floor(down) : 0d;    // false for NaN too
+        }
+
         private void StartProbing(int fromPoint = 1)
         {
             if (model == null)
@@ -1210,8 +1235,17 @@ namespace GCode_Sender
             // unusable from the top of that travel.
             double searchZ = Math.Max(1d, -(WorkSurface.TravelMin(2) + WorkSurface.Inset()));
 
+            // Over the stock, Setup's work Z0 says where the surface is: come down quickly to a little above it
+            // and search only the rest. The search stops short of driving the tool into bare stock when the
+            // plate is missing, by the same allowance as at every later point.
+            double approach = StockApproach(searchZ);
+            if (approach > 0d)
+                searchZ = Math.Min(searchZ - approach, Math.Max(1d, ApproachHeight - PlateThickness() + DropAllowance));
+
             CNC.Core.DebugLog.Write("heightmap", string.Format(CultureInfo.InvariantCulture,
-                "run: {0} points ({1}x{2}), first probe searches {3:0.###} mm from machine Z0 (Z travel {4:0.###}, inset {5:0.###}), " +
+                "first point: fast descent {0:0.###} mm, then search {1:0.###} mm", approach, searchZ));
+            CNC.Core.DebugLog.Write("heightmap", string.Format(CultureInfo.InvariantCulture,
+                "run: {0} points ({1}x{2}), first probe searches {3:0.###} mm (Z travel {4:0.###}, inset {5:0.###}), " +
                 "later probes {6:0.###} mm with {7:0.###} mm retract, feed {8:0.###}",
                 map.TotalPoints, map.SizeX, map.SizeY, searchZ, WorkSurface.AxisTravel(2), WorkSurface.Inset(),
                 probeDrop, hover, pr.ProbeFeedRate));
@@ -1288,6 +1322,10 @@ namespace GCode_Sender
                     pr.Program.Add("G4P0");     // answered once the move is finished: no asking for a hand under a moving tool
                     pr.Program.AddPause();
                 }
+
+                // After the hold, so the plate is already there to stop it if the origin is wrong.
+                if (i == startIndex && approach > 0d)
+                    pr.Program.AddGuardedDescent(approach, ApproachFeed);
 
                 // AddProbingAction composes the distance into the program text as it is added, so setting
                 // ProbeDistance here varies it PER POINT even though it is a single view-model property.
@@ -1456,6 +1494,8 @@ namespace GCode_Sender
                     sb.AppendLine("(HOLD - reposition the touch plate, then press Continue)");
                 else if (line.StartsWith("!"))
                     sb.AppendLine(line.Substring(1) + " (retract between the fast probe and the slow re-touch)");
+                else if (line.StartsWith("^"))
+                    sb.AppendLine(line.Substring(1) + " (quick descent to above the stock - stops if it touches anything)");
                 else
                     sb.AppendLine(line);
             }
@@ -1767,7 +1807,12 @@ namespace GCode_Sender
                 // what GrblViewModel.IsProbeSuccess carries. Reported 2026-09-18, after a magnetic probe
                 // lead fell off at point 7 of 77.
                 string why;
-                if (!model.IsProbeSuccess)
+                if (probing.Program.DescentHitSomething)
+                    why = string.Format(CultureInfo.CurrentCulture,
+                        "{0}{0}The tool touched something on the way down to point {1}, more than {2:0} mm above where Setup found the stock, so it stopped."
+                        + "{0}{0}Check what is under the tool. If the stock or the tool has changed, run Setup again.",
+                        Environment.NewLine, readings.Count + 1, ApproachHeight);
+                else if (!model.IsProbeSuccess)
                     why = string.Format(CultureInfo.CurrentCulture,
                         "{2}{2}Point {0} never made contact - the probe did not trigger within its search distance."
                         + "{2}{2}Check the probe is plugged in and its lead is not snagged; for a touch plate, that it is"

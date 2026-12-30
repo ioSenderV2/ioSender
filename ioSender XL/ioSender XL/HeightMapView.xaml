@@ -162,7 +162,7 @@
                     <Run Text=" Park Z a few mm above the surface - the probe descends from there and retracts back to it between points. Probe depth is how far DOWN to search (at least the clearance plus the surface variation). Probe feed is the gentle approach speed; Settle dwell pauses before each probe for a fragile probe to release."/>
                     <LineBreak/>
                     <Run FontWeight="Bold" Text="4. Start."/>
-                    <Run Text=" Probes the grid one point at a time (Stop cancels); the surface draws here when it finishes."/>
+                    <Run Text=" Comes down quickly to 30 mm above the stock Setup measured, then probes the grid one point at a time (Stop cancels); the surface draws here when it finishes."/>
                     <LineBreak/>
                     <Run FontWeight="Bold" Text="5. Apply / Save."/>
                     <Run Text=" Apply rewrites the loaded program to follow the surface. Save stores the map (.map) to reuse later (Load)."/>

@@ -75,6 +75,8 @@ namespace CNC.Controls.Probing
         private bool probeProtect = false;
         private volatile bool probeAsserted = false, probeConnected = false;
         private volatile bool _isComplete = false, isRunning = false, cancelling = false, hasPause = false, probeOnCycleStart = false;
+        // The step on the wire is a guarded descent (AddGuardedDescent), where NO contact is the good outcome.
+        private volatile bool guardedDescent = false;
         private int step = 0;
         private ConcurrentQueue<string> cmd_response = new ConcurrentQueue<string>();
         private CancellationToken cancellationToken = new CancellationToken();
@@ -91,6 +93,9 @@ namespace CNC.Controls.Probing
 
         public bool IsCancelled { get; set; }
 
+        /// <summary>The last run ended because a guarded descent touched something on the way down.</summary>
+        public bool DescentHitSomething { get; private set; }
+
         private void Completed(bool success)
         {
             if (probing.Macro.SelectedMacro != null) {
@@ -106,7 +111,15 @@ namespace CNC.Controls.Probing
             switch (e.PropertyName)
             {
                 case nameof(GrblViewModel.IsProbeSuccess):
-                    if (Grbl.IsProbeSuccess)
+                    if (guardedDescent)
+                    {
+                        if (Grbl.IsProbeSuccess)
+                        {
+                            DescentHitSomething = true;
+                            ResponseReceived("contact");
+                        }
+                    }
+                    else if (Grbl.IsProbeSuccess)
                         probing.Positions.Add(new Position(Grbl.ProbePosition, Grbl.UnitFactor));
                     else
                         ResponseReceived("fail");
@@ -235,6 +248,7 @@ namespace CNC.Controls.Probing
             bool? res = null;
 
             IsCancelled = false;
+            DescentHitSomething = guardedDescent = false;
             probing.Message = string.Empty;
 
             Grbl.Poller.SetState(0);  // Disable status polling during initialization
@@ -308,6 +322,15 @@ namespace CNC.Controls.Probing
                 _program.Add("!G0" + axisLetter + (negative ? "" : "-") + probing.LatchDistance.ToInvariantString());
                 _program.Add(probing.SlowProbe + axisLetter + (negative ? "-" : "") + Math.Max((probing.LatchDistance * 1.5d), 2d / probing.Grbl.UnitFactor).ToInvariantString());
             }
+        }
+
+        /// <summary>
+        /// Come down quickly through air that should be empty. Sent as a probe move, so touching anything
+        /// stops the tool there and ends the run. '^' marks the step and never reaches the controller.
+        /// </summary>
+        public void AddGuardedDescent(double distance, double feed)
+        {
+            _program.Add(string.Format("^G38.3F{0}Z-{1}", feed.ToInvariantString(), distance.ToInvariantString(probing.Grbl.Format)));
         }
 
         public void AddMessage(string msg)
@@ -481,6 +504,9 @@ namespace CNC.Controls.Probing
                                     _program[step] = _program[step].Substring(1);
                                     probing.RemoveLastPosition();
                                 }
+
+                                if ((guardedDescent = _program[step].StartsWith("^")))
+                                    _program[step] = _program[step].Substring(1);
 
                                 if (_program[step] == "pause")
                                 {
