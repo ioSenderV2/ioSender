@@ -160,7 +160,7 @@ at runtime; the <a href="#features-and-fixes">full changelog</a> follows below &
 
 <section id="features-and-fixes">
 <h1>Features &amp; Fixes</h1>
-<div class="sub">Fork <code>stevenrwood/ioSender</code> &nbsp;·&nbsp; base branch <code>master</code> &nbsp;·&nbsp; <strong>483 improvements in the <code>integration</code> build.</strong> The fork ships as one all-in-one build &mdash; every change below is already in the <code>integration</code> branch and consumed wholesale. &nbsp;·&nbsp; all LF-normalized (<code>.gitattributes</code> <code>* text=auto eol=lf</code>).</div>
+<div class="sub">Fork <code>stevenrwood/ioSender</code> &nbsp;·&nbsp; base branch <code>master</code> &nbsp;·&nbsp; <strong>485 improvements in the <code>integration</code> build.</strong> The fork ships as one all-in-one build &mdash; every change below is already in the <code>integration</code> branch and consumed wholesale. &nbsp;·&nbsp; all LF-normalized (<code>.gitattributes</code> <code>* text=auto eol=lf</code>).</div>
 
 <div class="feat">
 <div class="foot" style="margin:0 0 8px"><strong>Features at a glance</strong> &mdash; grouped by area. <span class="t-new">NEW</span> new capability, <span class="t-chg">CHG</span> changes existing behaviour, <span class="t-fix">FIX</span> bug fix. Numbers link to the detail below.</div>
@@ -329,6 +329,8 @@ at runtime; the <a href="#features-and-fixes">full changelog</a> follows below &
 <tr><td>Check for updates compares firmware by date instead of by commit number.</td><td class="tag"><span class="t-chg">CHG</span></td><td class="prs"><a href="#pr481">481</a></td></tr>
 <tr><td>Before it flashes, ioSender checks that the firmware file is for your controller board.</td><td class="tag"><span class="t-new">NEW</span></td><td class="prs"><a href="#pr482">482</a></td></tr>
 <tr><td>Firmware updates and hang reports now use the ioSenderV2 repositories on GitHub.</td><td class="tag"><span class="t-chg">CHG</span></td><td class="prs"><a href="#pr483">483</a></td></tr>
+<tr><td>Up to date, update, roll back and finished all name your controller and the firmware you have, in the same words.</td><td class="tag"><span class="t-chg">CHG</span></td><td class="prs"><a href="#pr484">484</a></td></tr>
+<tr><td>Paste one line to get the firmware source and everything needed to build it, on Windows, macOS or Linux.</td><td class="tag"><span class="t-new">NEW</span></td><td class="prs"><a href="#pr485">485</a></td></tr>
 </table>
 
 <h3>Commissioning &amp; workflow tools</h3>
@@ -1203,7 +1205,9 @@ at runtime; the <a href="#features-and-fixes">full changelog</a> follows below &
 <tr><td class="n">481</td><td><a href="#pr481">Firmware updates and roll back show dates</a></td><td class="sz"><span class="k">Files:</span> <span class="chg">4</span> <span class="del">0</span> <span class="add">+0</span><br><span class="k">Lines:</span> <span class="add">+68</span> <span class="del">-30</span></td></tr>
 <tr><td class="n">482</td><td><a href="#pr482">Firmware for a different controller is refused</a></td><td class="sz"><span class="k">Files:</span> <span class="chg">2</span> <span class="del">0</span> <span class="add">+0</span><br><span class="k">Lines:</span> <span class="add">+87</span> <span class="del">-39</span></td></tr>
 <tr><td class="n">483</td><td><a href="#pr483">Controller firmware moved to the ioSenderV2 organization</a></td><td class="sz"><span class="k">Files:</span> <span class="chg">3</span> <span class="del">0</span> <span class="add">+0</span><br><span class="k">Lines:</span> <span class="add">+7</span> <span class="del">-7</span></td></tr>
-<tr class="tot"><td class="n"></td><td>Totals (483 changes)</td><td class="sz"><span class="k">Files:</span> <span class="chg">3742</span> <span class="del">34</span> <span class="add">+338</span><br><span class="k">Lines:</span> <span class="add">+149011</span> <span class="del">-33531</span></td></tr>
+<tr><td class="n">484</td><td><a href="#pr484">Every firmware message names the controller</a></td><td class="sz"><span class="k">Files:</span> <span class="chg">2</span> <span class="del">0</span> <span class="add">+0</span><br><span class="k">Lines:</span> <span class="add">+8</span> <span class="del">-5</span></td></tr>
+<tr><td class="n">485</td><td><a href="#pr485">Set up to build the controller firmware with one line</a></td><td class="sz"><span class="k">Files:</span> <span class="chg">1</span> <span class="del">0</span> <span class="add">+0</span><br><span class="k">Lines:</span> <span class="add">+6</span> <span class="del">-12</span></td></tr>
+<tr class="tot"><td class="n"></td><td>Totals (485 changes)</td><td class="sz"><span class="k">Files:</span> <span class="chg">3745</span> <span class="del">34</span> <span class="add">+338</span><br><span class="k">Lines:</span> <span class="add">+149025</span> <span class="del">-33548</span></td></tr>
 </table>
 </div>
 
@@ -8349,6 +8353,25 @@ G92.1</pre><ul><li><strong>It is a rapid, not <code>G92 X#&lt;x_org&gt; Y#&lt;y_
 <tr><td class="mono">tools/GetLatestFirmware.ps1</td><td class="num add">2</td><td class="num del">2</td></tr>
 </table>
 <div class="desc"><p>The firmware source and its releases now sit beside ioSender on GitHub, under <strong>ioSenderV2</strong>. ioSender looks for updates there and files controller hang reports there. Earlier copies of ioSender still find updates, because GitHub forwards the old addresses.</p></div>
+</div>
+<!-- ===== #484 ===== -->
+<div class="pr">
+<h2 id="pr484"><span class="badge">#484</span>Every firmware message names the controller</h2>
+<table class="files">
+<tr><th>File</th><th style="text-align:right">+</th><th style="text-align:right">&minus;</th></tr>
+<tr><td class="mono">CNC Controls/FirmwareRollbackDialog.xaml.cs</td><td class="num add">5</td><td class="num del">2</td></tr>
+<tr><td class="mono">CNC Controls/MachineSetupWizard.xaml.cs</td><td class="num add">3</td><td class="num del">3</td></tr>
+</table>
+<div class="desc"><p>The update message named your controller, but <strong>Up to date</strong> and the roll back list did not. Now they all do. The roll back list is titled <strong>Available firmware for the RP23U5XBB controller</strong>, or whichever controller you have, and each screen shows the firmware you have after <strong>You have:</strong>.</p></div>
+</div>
+<!-- ===== #485 ===== -->
+<div class="pr">
+<h2 id="pr485"><span class="badge">#485</span>Set up to build the controller firmware with one line</h2>
+<table class="files">
+<tr><th>File</th><th style="text-align:right">+</th><th style="text-align:right">&minus;</th></tr>
+<tr><td class="mono">docs/playbooks/build_teensy_firmware.md</td><td class="num add">6</td><td class="num del">12</td></tr>
+</table>
+<div class="desc"><p>The firmware for the RP23U5XBB and T41U5XBB controllers can now be built without installing the tools by hand. Paste the line from the project's page into a terminal: it gets the source, VS Code, the compiler and the libraries. Then run the build script, or press Ctrl+Shift+B in VS Code. Paste the line again at any time to update.</p><ul><li>The options for your machine go in one file, in place of edits spread over the source. The build script can write that file for any board the firmware supports, with every option explained.</li><li>The build stops and says which line is wrong if an option is misspelt or the board does not have it.</li></ul><p class="foot">The pages are <a href="https://github.com/ioSenderV2/RP2040">ioSenderV2/RP2040</a> and <a href="https://github.com/ioSenderV2/iMXRT1062">ioSenderV2/iMXRT1062</a>. A Raspberry Pi needs the 64-bit system.</p></div>
 </div>
 </section>
 
