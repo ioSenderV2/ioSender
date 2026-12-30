@@ -1,31 +1,25 @@
 # Build the grblHAL Teensy 4.1 firmware
 
 **When:** building/flashing the iMXRT1062 (Teensy 4.x) firmware.
-**Repo:** `c:\github\iMXRT1062`. **Toolchain:** PlatformIO CLI.
-**Memory context:** `firmware-build-teensy.md`, `firmware-fork-pr-model.md`.
-
-`pio.exe` is installed (bundled by the VSCode PlatformIO extension) but **not on PATH**:
-`C:\Users\steve\.platformio\penv\Scripts\pio.exe` (call by full path).
+**Repo:** `c:\github\iMXRT1062`. **Memory context:** `firmware-build-teensy.md`, `firmware-fork-pr-model.md`.
 
 ## Ready commands
 
 ```powershell
-$pio = "C:\Users\steve\.platformio\penv\Scripts\pio.exe"
-& $pio run -d "C:\github\iMXRT1062\grblHAL_Teensy4" -e teensy41           # build
+pwsh -File C:\github\iMXRT1062\setup.ps1      # once, and again any time: installs or updates the tools
+pwsh -File C:\github\iMXRT1062\build.ps1      # -> C:\github\iMXRT1062\build\grblHAL.hex
 ```
 
 **Flashing: GUI only, not `-t upload`.** `upload_protocol = teensy-cli` is configured but this box's
 `tool-teensy` package only ships the GUI loader (`teensy.exe`) — no `teensy_loader_cli.exe` anywhere on
 the system, so `-t upload` fails with "not recognized". Flash manually: open the Teensy Loader GUI app,
-point it at `firmware.hex` (path below), press the button on the Teensy. Don't re-attempt `-t upload`
+point it at `build\grblHAL.hex`, press the button on the Teensy. Don't re-attempt `-t upload`
 expecting it to suddenly work — it's a missing-tool gap, not a fluke.
 
 ## Notes
 
-- `platformio.ini` is in the **`grblHAL_Teensy4\`** subdir, not the repo root. Env = **`teensy41`**
-  (default; `teensy40` also exists).
-- Output: `grblHAL_Teensy4\.pio\build\teensy41\firmware.hex` (+ `firmware.elf`).
-- Canonical build branch = `ioSenderV2/iMXRT1062 @ srw/local-build-config` (carries `my_machine.h`,
+- The board and the options are in `machines\mega-v.ini`; other machines get their own file and folder.
+- Canonical build branch = `ioSenderV2/iMXRT1062 @ srw/local-build-config` (carries `machines/mega-v.ini`,
   build-stamp pre-script, and the grbl `srw/combined` overlay with the WCS/G53-rotation fixes).
 - First build downloads the platform + ARM toolchain + lib_deps (~3.5 min); rebuilds are fast.
 - **Identify firmware on a board:** run `$I`. A `[BUILD:...]` line (gated on `build_stamp.h`) means it
