@@ -1204,6 +1204,8 @@ namespace GCode_Sender
             // added. Register the shortcut dispatcher before hooking, so no window can see a key first.
             CNC.Controls.GlobalKeys.ShortcutDispatcher = dispatchGlobalShortcut;
             CNC.Controls.GlobalKeys.Hook();
+            CNC.Controls.Keypads.ShowView = showBoundView;
+            CNC.Controls.Keypads.Update();
             registerTabShortcuts();
 
             // UI-zoom shortcuts (assignable in Keyboard & Controller, "UI zoom" group) - seed real defaults

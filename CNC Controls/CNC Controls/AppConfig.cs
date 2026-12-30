@@ -1048,6 +1048,9 @@ namespace CNC.Controls
                 () => KeypressHandler.SectionConfig, v => KeypressHandler.SectionConfig = v, "KeyMap0.xml", () => KeypressHandler.ReadLegacyFile());
             KeypressHandler.PersistHook = () => Save();
 
+            // Imported keypads: their keys, names and assignments.
+            ConfigStore.Register(new XmlObjectSection<List<Keypad>>("Keypads", () => Keypads.Items, v => Keypads.Items = v));
+
             // Tool/wizard parameter blobs (were their own .xml files). These live in CNC.Controls so they save
             // via AppConfig directly; each keeps a static holder the section reads.
             // The "SurfaceSpoilboard" section is gone with its wizard (2026-08-02, replaced by the Work Order

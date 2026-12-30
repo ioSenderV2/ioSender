@@ -77,6 +77,8 @@ namespace CNC.Controls
         // come back as a different device instance - which is invisible from here without this, and looks
         // exactly like "the remote stopped sending" (which is what it looked like on 2026-09-21).
         private const int RIDEV_DEVNOTIFY = 0x00002000;
+        // Hotkeys other programs registered (Print Screen for the Snipping Tool) do not fire while we are in front.
+        private const int RIDEV_NOHOTKEYS = 0x00000200;
         private const int WM_INPUT_DEVICE_CHANGE = 0x00FE;
         private const int RIDI_DEVICEINFO = 0x2000000b;
         private const int RIM_TYPEKEYBOARD = 1;
@@ -467,6 +469,35 @@ namespace CNC.Controls
         /// </summary>
         public static void Start()
         {
+            remoteWants = true;
+            Begin();
+        }
+
+        // Two users share the one registration a process may have: the shutter remote and imported keypads.
+        private static bool remoteWants, keypadsWant, noHotkeys;
+
+        /// <summary>Imported keypads need the events too (or no longer do).</summary>
+        public static void SetKeypads(bool want, bool blockHotkeys)
+        {
+            keypadsWant = want;
+            bool flagsChanged = noHotkeys != blockHotkeys;
+            noHotkeys = blockHotkeys;
+
+            if (!want)
+            {
+                if (!remoteWants)
+                    Detach();
+                else if (flagsChanged && source != null)
+                    Register(source.Handle);
+            }
+            else if (source == null)
+                Begin();
+            else if (flagsChanged)
+                Register(source.Handle);
+        }
+
+        private static void Begin()
+        {
             if (source != null)
                 return;
 
@@ -478,6 +509,7 @@ namespace CNC.Controls
             if (handle == IntPtr.Zero)
             {
                 // No HWND yet (startup). Come back when there is one rather than failing silently forever.
+                window.SourceInitialized -= OnSourceInitialized;
                 window.SourceInitialized += OnSourceInitialized;
                 return;
             }
@@ -491,6 +523,7 @@ namespace CNC.Controls
             {
                 w.SourceInitialized -= OnSourceInitialized;
                 Attach(new WindowInteropHelper(w).Handle);
+                Keypads.Update();
             }
         }
 
@@ -505,6 +538,14 @@ namespace CNC.Controls
 
             source.AddHook(WndProc);
 
+            if (Register(handle))
+                LogDeviceList();
+            else
+                Detach();
+        }
+
+        private static bool Register(IntPtr handle)
+        {
             // ---- on NOT being able to stop the volume moving ----
             //
             // A press on the bound remote also moves the system volume, and nothing here can prevent it.
@@ -524,7 +565,7 @@ namespace CNC.Controls
             // flag that looks like it should work.
             var devices = new[]
             {
-                new RAWINPUTDEVICE { UsagePage = 0x01, Usage = 0x06, Flags = RIDEV_INPUTSINK | RIDEV_DEVNOTIFY, Target = handle },
+                new RAWINPUTDEVICE { UsagePage = 0x01, Usage = 0x06, Flags = RIDEV_INPUTSINK | RIDEV_DEVNOTIFY | (noHotkeys ? RIDEV_NOHOTKEYS : 0), Target = handle },
                 new RAWINPUTDEVICE { UsagePage = 0x0C, Usage = 0x01, Flags = RIDEV_INPUTSINK | RIDEV_DEVNOTIFY, Target = handle }
             };
 
@@ -533,15 +574,18 @@ namespace CNC.Controls
             DebugLog.Write("remote", ok
                 ? "device watch: registered for raw input (keyboard 01/06 + consumer 0C/01, INPUTSINK)"
                 : "device watch: RegisterRawInputDevices FAILED, error " + Marshal.GetLastWin32Error());
-
-            if (ok)
-                LogDeviceList();
-            else
-                Stop();
+            return ok;
         }
 
         /// <summary>Stop watching. Safe to call when not started.</summary>
         public static void Stop()
+        {
+            remoteWants = false;
+            if (!keypadsWant)
+                Detach();
+        }
+
+        private static void Detach()
         {
             if (source == null)
                 return;
@@ -562,6 +606,12 @@ namespace CNC.Controls
                     "DEVICE {0}: {1}", change == 2 ? "REMOVED" : "ARRIVED", NameOf(lParam)));
                 if (change == 2)
                     names.Remove(lParam);
+                return IntPtr.Zero;
+            }
+
+            if (msg == KeyBlocker.Message)
+            {
+                Keypads.OnBlocked((int)wParam, lParam != IntPtr.Zero);
                 return IntPtr.Zero;
             }
 
@@ -600,6 +650,8 @@ namespace CNC.Controls
                     bool up = (flags & 0x01) != 0;
                     string kbName = NameOf(device);
 
+                    Keypads.OnKeyboard(kbName, (ushort)Marshal.ReadInt16(buffer, HeaderSize), (flags & 0x02) != 0, vkey, up, at);
+
                     // VOLUME KEYS ONLY. INPUTSINK delivers every key typed in EVERY application, so logging
                     // them all wrote passwords typed elsewhere to disk in plain text (found 2026-12-27).
                     // Not even "a key was pressed" is logged for the rest: the timing alone says something.
@@ -623,6 +675,14 @@ namespace CNC.Controls
                     // which button is down - 0 when they are all up. Measured on the PICO 2026-09-21:
                     //     03 10  primary down     03 20  secondary down     03 00  released
                     int reportSize = Marshal.ReadInt32(buffer, HeaderSize);
+                    int reports = Marshal.ReadInt32(buffer, HeaderSize + 4);
+                    for (int r = 0; reportSize > 0 && r < reports && HeaderSize + 8 + (r + 1) * reportSize <= size; r++)
+                    {
+                        var report = new byte[reportSize];
+                        Marshal.Copy(IntPtr.Add(buffer, HeaderSize + 8 + r * reportSize), report, 0, reportSize);
+                        Keypads.OnReport(name, report, at);
+                    }
+
                     int code = 0;
                     for (int i = 1; i < reportSize && i < 16; i++)
                         code |= Marshal.ReadByte(buffer, HeaderSize + 8 + i);

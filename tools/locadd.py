@@ -73,6 +73,7 @@ TARGETS = [
     ('CNC Controls/CNC Controls/UiRemoteConfigControl.xaml', 'CNC.Controls.WPF'),
     ('CNC Controls/CNC Controls/UiSoundConfigControl.xaml', 'CNC.Controls.WPF'),
     ('CNC Controls/CNC Controls/TextPromptDialog.xaml', 'CNC.Controls.WPF'),
+    ('CNC Controls/CNC Controls/KeypadImportDialog.xaml', 'CNC.Controls.WPF'),
     ('CNC Controls/CNC Controls/OddJobsSettingsControl.xaml', 'CNC.Controls.WPF'),
     ('CNC Controls/CNC Controls/CustomToolEditDialog.xaml', 'CNC.Controls.WPF'),
     ('CNC Controls/CNC Controls/KbdDefaultSpeedControl.xaml', 'CNC.Controls.WPF'),

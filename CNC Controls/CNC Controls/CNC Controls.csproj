@@ -49,6 +49,7 @@
     <Reference Include="System.Drawing" />
     <Reference Include="System.Windows.Forms" />
     <Reference Include="System.Xml" />
+    <Reference Include="System.Speech" />   <!-- naming keypad keys by voice -->
     <Reference Include="Microsoft.CSharp" />
     <Reference Include="System.Core" />
     <Reference Include="System.Xml.Linq" />
@@ -96,6 +97,7 @@
     <Compile Include="RemoteActions.cs" />
     <Compile Include="ShutterRemote.cs" />
     <Compile Include="RemoteDevices.cs" />
+    <Compile Include="Keypads.cs" />
     <Compile Include="RemoteFunctions.cs" />
     <Compile Include="TabOrderConfig.cs" />
     <Compile Include="SvgLaserSettings.cs" />
@@ -422,6 +424,9 @@
     <Compile Include="UiSoundConfigControl.xaml.cs">
       <DependentUpon>UiSoundConfigControl.xaml</DependentUpon>
     </Compile>
+    <Compile Include="KeypadImportDialog.xaml.cs">
+      <DependentUpon>KeypadImportDialog.xaml</DependentUpon>
+    </Compile>
     <Compile Include="TextPromptDialog.xaml.cs">
       <DependentUpon>TextPromptDialog.xaml</DependentUpon>
     </Compile>
@@ -681,6 +686,10 @@
       <Generator>MSBuild:Compile</Generator>
     </Page>
     <Page Include="NumberPad.xaml">
+      <SubType>Designer</SubType>
+      <Generator>MSBuild:Compile</Generator>
+    </Page>
+    <Page Include="KeypadImportDialog.xaml">
       <SubType>Designer</SubType>
       <Generator>MSBuild:Compile</Generator>
     </Page>

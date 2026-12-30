@@ -136,10 +136,10 @@ namespace CNC.Core
         };
 
         // Whole App.config sections on the User Interface node that a preset does not carry, same reasoning.
-        // KeyMap is the keyboard bindings; Controller is the gamepad map (folded in from the old standalone
+        // KeyMap is the keyboard bindings; Keypads is one machine's hardware; Controller is the gamepad map (folded in from the old standalone
         // ControllerMap.xml, so a section-level rule would otherwise sweep it in unnoticed). Macros are
         // CONTENT - g-code the operator wrote - and live under that node only because the editor does.
-        public static readonly string[] UiLayoutExcludedSections = { "KeyMap", "Controller", "Macros" };
+        public static readonly string[] UiLayoutExcludedSections = { "KeyMap", "Controller", "Macros", "Keypads" };
 
         // True if the document looks like something Apply can consume: a v2 <AppConfig> root with at
         // least one keyed <section>. (A legacy v1 <Config> document has no sections to layer.)

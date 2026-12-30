@@ -68,6 +68,14 @@ namespace GCode_Sender
         // set by OnStartup's arg parse, read from here since HandleFatal can fire from any thread/method.
         public static bool Headless = false;
 
+        // The second process that keeps Windows' hands off an imported keypad's special keys. Decided here,
+        // before anything of the application itself is created - see CNC.Controls.KeyBlocker.
+        static App()
+        {
+            if (CNC.Controls.KeyBlocker.RunIfAsked(Environment.GetCommandLineArgs()))
+                Environment.Exit(0);
+        }
+
         public App()
         {
             // Pin the resource assembly to this exe BEFORE InitializeComponent loads App.xaml (the first

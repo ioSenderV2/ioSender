@@ -277,13 +277,10 @@ namespace CNC.Controls
             get { return Comms.com != null && !grbl.IsLinkDown && grbl.GrblState.State != GrblStates.Unknown; }
         }
 
-        private bool CanJog
+        private static bool CanJog(GrblViewModel grbl)
         {
-            get
-            {
-                var s = grbl.GrblState.State;
-                return s == GrblStates.Idle || s == GrblStates.Jog || s == GrblStates.Tool;
-            }
+            var s = grbl.GrblState.State;
+            return s == GrblStates.Idle || s == GrblStates.Jog || s == GrblStates.Tool;
         }
 
         private void OnButtonPressed(object sender, ControllerButtonEventArgs e)
@@ -369,9 +366,15 @@ namespace CNC.Controls
 
         private void JogStep(string axis, int dir)
         {
-            if (!CanJog)
+            StepJog(grbl, axis, dir);
+        }
+
+        /// <summary>One jog step, by the distance and speed selected in the Jog panel. Also an imported keypad's jog.</summary>
+        public static void StepJog(GrblViewModel grbl, string axis, int dir)
+        {
+            if (!CanJog(grbl))
             {
-                grbl.Message = string.Format("Controller jog ignored - state is {0} (needs Idle/Jog).", grbl.GrblState.State);
+                grbl.Message = string.Format("Jog ignored - state is {0} (needs Idle/Jog).", grbl.GrblState.State);
                 return;
             }
 
@@ -545,9 +548,9 @@ namespace CNC.Controls
 
             double mag = Math.Max(Math.Abs(x), Math.Max(Math.Abs(y), Math.Abs(z)));
 
-            if (!Enabled || !IsConnected || !CanJog || mag <= 0d)
+            if (!Enabled || !IsConnected || !CanJog(grbl) || mag <= 0d)
             {
-                StopAnalogJog(!Enabled ? "mapper disabled" : !IsConnected ? "machine link down" : !CanJog ? "machine state refuses jog" : "stick released");
+                StopAnalogJog(!Enabled ? "mapper disabled" : !IsConnected ? "machine link down" : !CanJog(grbl) ? "machine state refuses jog" : "stick released");
                 return;
             }
 

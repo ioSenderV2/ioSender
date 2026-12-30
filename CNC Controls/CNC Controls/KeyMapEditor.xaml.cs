@@ -75,6 +75,7 @@ namespace CNC.Controls
             LoadController();   // builds the row data only; the live dispatch-pause + controller event hooks
                                 // happen in KeyMapEditor_Loaded/_Unloaded so they apply only while this tab is shown.
 
+            ShowKeypads(null);
             PreviewKeyDown += KeyMapEditor_PreviewKeyDown;
             Loaded += KeyMapEditor_Loaded;
             Unloaded += KeyMapEditor_Unloaded;
@@ -171,6 +172,12 @@ namespace CNC.Controls
                     ShortcutKey.TryParse(s.Key, out b.Key, out b.Modifiers);   // TryParse leaves Key.None on an explicit empty (cleared) row
                 Add(new BindingRow(b, z.Label) { IsZoomAction = true, ActionGroup = z.Group, Description = z.Description ?? z.Label });
             }
+
+            // Macros have F1-F12 of their own (set in the macro editor); here they can go on a keypad key.
+            if (Keypads.Items.Count > 0 && AppConfig.Settings.Macros != null)
+                foreach (var m in AppConfig.Settings.Macros.Where(m => !m.IsSession))
+                    Add(new BindingRow(new KeypressHandler.KeyBinding { Method = Keypads.MacroPrefix + m.Id, Context = "null" }, m.Name)
+                        { IsMacro = true, FixedKey = m.FKey > 0 ? "F" + m.FKey : null, Description = "Run this macro. Press a keypad key to assign it; F1-F12 are set in the macro editor." });
 
             AddJogPresetRow();
             AddCarveMouseRows();
@@ -369,6 +376,13 @@ namespace CNC.Controls
             if (capturing == null)
                 return;   // the find-by-shortcut route comes through GlobalKeys.Intercept, not here
 
+            if (capturing.IsMacro)
+            {
+                e.Handled = true;
+                ShowKeypads("Press a keypad key for a macro. F1-F12 are set in the macro editor.");
+                return;
+            }
+
             Key key = e.Key == Key.System ? e.SystemKey : e.Key;
             if (modifierKeys.Contains(key))
                 return; // wait for a non-modifier key
@@ -378,6 +392,7 @@ namespace CNC.Controls
             capturing.Model.Key = key;
             capturing.Model.Modifiers = capturing.IsJog ? ModifierKeys.None : Keyboard.Modifiers;
             capturing.Capturing = false;
+            CancelKeypadNote();
             capturing.Refresh();   // update changed-state + group indicator
             capturing = null;
 
@@ -470,6 +485,73 @@ namespace CNC.Controls
             }), System.Windows.Threading.DispatcherPriority.Loaded);
         }
 
+        // ---- imported keypads ---------------------------------------------------------------------
+        // A pad key is a binding OF ITS OWN, beside the keyboard shortcut rather than instead of it: the
+        // assignment is stored on the pad's key, so it saves at once like the dropdown rows.
+
+        private void ImportKeypad_Click(object sender, RoutedEventArgs e)
+        {
+            if (capturing != null)
+            {
+                capturing.Capturing = false;
+                capturing = null;
+            }
+
+            var names = rows.Where(r => r.ActionId != null).ToList();
+            var dlg = new KeypadImportDialog(
+                action => names.FirstOrDefault(r => r.ActionId == action)?.Label ?? action,
+                names.Select(r => r.Label)) { Owner = Window.GetWindow(this) };
+
+            if (dlg.ShowDialog() == true)
+            {
+                Commit();       // LoadRows starts over from the saved bindings
+                LoadRows();
+            }
+            Keypads.Update();
+            ShowKeypads(null);
+        }
+
+        private void KeypadPressed(Keypad pad, KeypadKey key)
+        {
+            string name = pad.Name + ": " + key.Label;
+
+            if (capturing != null)
+            {
+                var row = capturing;
+                row.Capturing = false;
+                capturing = null;
+                string before = key.Action;
+                key.Action = row.ActionId;
+                AppConfig.Settings.Save();
+                Keypads.Update();
+                row.Refresh();
+                var moved = before == null || before == row.ActionId ? null : rows.FirstOrDefault(r => r.ActionId == before);
+                moved?.Refresh();
+                ShowKeypads(name + " is now " + row.Label + (moved == null ? "." : ", no longer " + moved.Label + "."));
+                return;
+            }
+
+            var hit = key.IsAssigned ? rows.FirstOrDefault(r => r.ActionId == key.Action) : null;
+            if (hit != null)
+                ShowRow(hit);
+            ShowKeypads(hit != null ? name + " is " + hit.Label + "." : name + " isn't assigned. Click a binding, then press the key.");
+        }
+
+        private bool keypadNote;
+
+        private void CancelKeypadNote()
+        {
+            if (keypadNote)
+                ShowKeypads(null);
+        }
+
+        private void ShowKeypads(string note)
+        {
+            keypadNote = note != null;
+            lblKeypads.Text = note ?? string.Join("     ", Keypads.Items.Select(p =>
+                string.Format("{0}: {1} keys, {2} assigned", p.Name, p.Keys.Count, p.Keys.Count(k => k.IsAssigned))));
+        }
+
         private void Binding_Click(object sender, RoutedEventArgs e)
         {
             var row = (sender as Button)?.Tag as BindingRow;
@@ -503,6 +585,13 @@ namespace CNC.Controls
             row.Capturing = false;
             row.Model.Key = Key.None;
             row.Model.Modifiers = ModifierKeys.None;
+            if (row.ActionId != null && Keypads.KeysFor(row.ActionId) != null)
+            {
+                Keypads.ClearAction(row.ActionId);
+                AppConfig.Settings.Save();
+                Keypads.Update();
+                ShowKeypads(null);
+            }
             row.Refresh();
 
             UpdateConflicts();
@@ -680,6 +769,9 @@ namespace CNC.Controls
             // all. GlobalKeys is a CLASS handler on Window.PreviewKeyDown, so it sees Ctrl+M before this
             // editor does and switches tabs - which is exactly what happened.
             SuspendGlobalKeys(true);
+            Keypads.PressIntercept = KeypadPressed;
+            Keypads.Update();
+            ShowKeypads(null);
 
             // Re-sync every time the tab is shown so bindings made via a tab's right-click "Bind to Key" (which
             // write straight to Config.TabShortcuts) are reflected here, even though this editor is built once.
@@ -706,6 +798,8 @@ namespace CNC.Controls
             // Also above the early return, and unconditional: leaving this set would silently kill every
             // jog key, macro and shortcut in the whole application for the rest of the session.
             SuspendGlobalKeys(false);
+            Keypads.PressIntercept = null;
+            Keypads.Update();
 
             if (!_controllerHooked)
                 return;
@@ -980,6 +1074,7 @@ namespace CNC.Controls
         private static void Categorize(BindingRow r)
         {
             if (r.IsJog) { r.Set("Jog", 0); return; }
+            if (r.IsMacro) { r.Set("Macros", 11); return; }
             // ActionKeyBinder rows carry their own group where they want one (the main-menu commands name
             // TopLevelGroup); the original zoom/OBS entries predate that field and default to "UI zoom".
             // An ActionKeyBinder row carries its own group where it wants one (the main-menu commands name
@@ -1026,6 +1121,7 @@ namespace CNC.Controls
             { ActionKeyBinder.CarveGroup, "The 3D view: mouse assignments for orbit/pan/zoom (with a Presets row - Classic or Fusion 360 - that sets all five), camera view keys, playback (Play/Pause/Stop - the keyboard's media keys are natural choices, if yours arrive as key presses) and draw toggles. Keys all unbound by default. Reset view and View options stay buttons on the view itself." },
             { MenuGroup, "The built-in main-menu commands - Connect, File and Help. These are not views and cannot be placed on the tab strip. All unbound by default; a menu command that is greyed out does nothing when its key is pressed." },
             { TopLevelGroup, "The views that can sit on the top-level tab strip. A key reaches its target wherever that target currently lives - as a tab, or on the menu that hosts it when it is off the bar - so moving something in Settings > Top-level tabs never costs it its shortcut. All unbound by default." },
+            { "Macros", "Your macros, for a key on an imported keypad." },
             { "Other", "Additional actions." }
         };
 
@@ -1266,6 +1362,19 @@ namespace CNC.Controls
             public string Description { get; set; }
             public bool IsTabSwitch { get; set; }
             public bool IsZoomAction { get; set; }
+            public bool IsMacro { get; set; }
+            public string FixedKey { get; set; }      // a key set elsewhere, shown but not editable here (a macro's F key)
+
+            /// <summary>What an imported keypad's key stores to mean this row. Null for a dropdown row.</summary>
+            public string ActionId
+            {
+                get
+                {
+                    return IsChoice ? null
+                         : IsJog || IsTabSwitch || IsZoomAction || IsMacro ? Model.Method
+                         : Model.Method + "|" + (Model.Context ?? "null");
+                }
+            }
             public string ActionGroup { get; set; }   // ActionKeyBinder.ActionInfo.Group, when the entry names one
             public bool IsJog { get { return Model.IsJog; } }
 
@@ -1333,7 +1442,7 @@ namespace CNC.Controls
             }
 
             /// <summary>True when a key is assigned (so Clear is meaningful).</summary>
-            public bool IsBound { get { return Model.Key != Key.None; } }
+            public bool IsBound { get { return Model.Key != Key.None || Keypads.KeysFor(ActionId) != null; } }
 
             public void ResetToDefault()
             {
@@ -1355,7 +1464,9 @@ namespace CNC.Controls
                 {
                     if (capturing)
                         return "Press keys…";
-                    return Model.Key == Key.None ? "—" : ShortcutKey.ToDisplayString(Model.Key, Model.Modifiers);
+                    string key = Model.Key != Key.None ? ShortcutKey.ToDisplayString(Model.Key, Model.Modifiers) : FixedKey;
+                    string pad = Keypads.KeysFor(ActionId);
+                    return key == null ? pad ?? "—" : pad == null ? key : key + ",  " + pad;
                 }
             }
 

@@ -455,6 +455,41 @@ namespace CNC.Controls
             return list;
         }
 
+        /// <summary>
+        /// Run a binding by its identity rather than by a keypress - an imported keypad's key. A jog is ONE STEP:
+        /// a pad that drops off Bluetooth never sends the release a held jog would need to stop.
+        /// Null when it ran, otherwise why it did not.
+        /// </summary>
+        public string InvokeBinding(string action, Func<UserControl, bool> isUsable)
+        {
+            if (action.StartsWith("Jogkey."))
+            {
+                var jog = GetJogBindings().FirstOrDefault(b => b.Method == action);
+                if (jog == null)
+                    return "this machine doesn't have that axis.";
+                if (Comms.com == null || grbl.IsLinkDown || grbl.GrblState.State == GrblStates.Unknown)
+                    return "not connected.";
+                string command = jogKeys[jog.JogIndex].Command;
+                ControllerMapper.StepJog(grbl, command.Substring(0, 1), command.Contains('-') ? -1 : 1);
+                return null;
+            }
+
+            int bar = action.LastIndexOf('|');
+            string method = bar < 0 ? action : action.Substring(0, bar), context = bar < 0 ? "null" : action.Substring(bar + 1);
+            var fn = functions.FirstOrDefault(f => f.Method == method && f.Context == context);
+            if (fn == null)
+                return "not available on this machine.";
+
+            // Stopping the machine is never refused for being on the wrong tab.
+            if (fn.context != null && method != "JobControl.FeedHold" && method != "JobControl.StopJob" && !isUsable(fn.context))
+                return "only works while its own tab is showing.";
+            if (Comms.com == null)
+                return "not connected.";
+
+            fn.Call(Key.None);
+            return null;
+        }
+
         /// <summary>Apply edited action bindings back onto the live handler list.</summary>
         public void ApplyActionBindings(IEnumerable<KeyBinding> bindings)
         {

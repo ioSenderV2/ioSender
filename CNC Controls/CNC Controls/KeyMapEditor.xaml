@@ -73,6 +73,11 @@
                                Text="Click a binding to set it, then press the key combination. Use Clear to unbind. Jog keys are single keys (modifiers are applied live: Ctrl = step, Shift = fast)."/>
 
                     <StackPanel Grid.Row="1" Margin="2,0,2,6">
+                        <WrapPanel Margin="0,0,0,6">
+                            <Button x:Uid="btn_importKeypad" Content="Import keypad..." Click="ImportKeypad_Click" Padding="10,4" Margin="0,0,10,0"
+                                    ToolTip="Use a separate number pad or small keyboard as extra buttons. Press its keys, name them, then assign them here. Open it again to rename keys or remove the keypad."/>
+                            <TextBlock x:Name="lblKeypads" VerticalAlignment="Center" TextWrapping="Wrap" Foreground="#FF505050"/>
+                        </WrapPanel>
                         <TextBlock x:Uid="txt_groupedHelp" Foreground="#FF707070" TextWrapping="Wrap"
                                    Text="Grouped by function. Right-click a group header for expand/collapse/reset; right-click a row to reset it. Changed bindings are highlighted. A Presets row at the top of a group sets every row under it at once."/>
                         <!-- Its own paragraph, in the operator's own words. This is an invisible mode

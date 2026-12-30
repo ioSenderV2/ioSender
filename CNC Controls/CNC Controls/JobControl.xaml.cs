@@ -469,6 +469,7 @@ namespace CNC.Controls
                 // from what the keyboard binding of the same name does.
                 RemoteActions.ResetAndUnlock = () => ResetAndUnlock(Key.None);
                 RemoteActions.Sync();
+                Keypads.Update();
 
                 // Keyboard is the portable JogController unless the host registered the WPF handler
                 // (see KeypressHandler.Register) - no handler, no key bindings to register.
