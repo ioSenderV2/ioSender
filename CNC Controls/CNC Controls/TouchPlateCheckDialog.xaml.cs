@@ -26,6 +26,10 @@ namespace CNC.Controls
             DialogScaling.Apply(this);
             this.model = model;
 
+            // The contact only arrives in a status report, and polling is turned off when the Job tab is left:
+            // 2026-12-29, straight from there to a fixture's Test, two good plates were never seen.
+            model.Poller.SetState(AppConfig.Settings.Base.PollInterval);
+
             // With a tool setter the reported pin is whichever input is selected, and an interrupted tool
             // change can leave the setter's. Readings are ignored until the switch has had time to be reported.
             if (GrblInfo.HasToolSetter)

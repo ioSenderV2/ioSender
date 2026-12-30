@@ -42,6 +42,8 @@ namespace CNC.Controls
         {
             if (activate)
             {
+                // Leaving the Job tab turns status polling off, and the pages here show and use the live state.
+                (DataContext as GrblViewModel)?.Poller.SetState(AppConfig.Settings.Base.PollInterval);
                 BuildTree();
             }
 

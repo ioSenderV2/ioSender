@@ -40,6 +40,8 @@ namespace CNC.Controls
             UIUtils.ActivateOwnerOnClose(this);
             DataContext = fixture;
             this.model = model;
+            // Set and Test work from the live position and state; polling may be off (see MachineSetupView).
+            model?.Poller.SetState(AppConfig.Settings.Base.PollInterval);
 
             rbFxProbe3d.Checked += (s, e) => OnProbeSelectionChanged(ProbeType.ThreeDProbe);
             rbFxProbeTouch.Checked += (s, e) => OnProbeSelectionChanged(ProbeType.TouchPlate);
