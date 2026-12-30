@@ -160,7 +160,7 @@ at runtime; the <a href="#features-and-fixes">full changelog</a> follows below &
 
 <section id="features-and-fixes">
 <h1>Features &amp; Fixes</h1>
-<div class="sub">Fork <code>stevenrwood/ioSender</code> &nbsp;·&nbsp; base branch <code>master</code> &nbsp;·&nbsp; <strong>485 improvements in the <code>integration</code> build.</strong> The fork ships as one all-in-one build &mdash; every change below is already in the <code>integration</code> branch and consumed wholesale. &nbsp;·&nbsp; all LF-normalized (<code>.gitattributes</code> <code>* text=auto eol=lf</code>).</div>
+<div class="sub">Fork <code>stevenrwood/ioSender</code> &nbsp;·&nbsp; base branch <code>master</code> &nbsp;·&nbsp; <strong>493 improvements in the <code>integration</code> build.</strong> The fork ships as one all-in-one build &mdash; every change below is already in the <code>integration</code> branch and consumed wholesale. &nbsp;·&nbsp; all LF-normalized (<code>.gitattributes</code> <code>* text=auto eol=lf</code>).</div>
 
 <div class="feat">
 <div class="foot" style="margin:0 0 8px"><strong>Features at a glance</strong> &mdash; grouped by area. <span class="t-new">NEW</span> new capability, <span class="t-chg">CHG</span> changes existing behaviour, <span class="t-fix">FIX</span> bug fix. Numbers link to the detail below.</div>
@@ -232,6 +232,7 @@ at runtime; the <a href="#features-and-fixes">full changelog</a> follows below &
 <tr><td>The Xbox controller's battery level shows as an icon beside the run strip's jog pad and as text under the Job tab's, with a percentage over Bluetooth LE</td><td class="tag"><span class="t-new">NEW</span></td><td class="prs"><a href="#pr454">454</a></td></tr>
 <tr><td>A Tool offset line under TLO ref, kept up to date through tool changes and G49.</td><td class="tag"><span class="t-new">NEW</span></td><td class="prs"><a href="#pr463">463</a></td></tr>
 <tr><td>Sizes set with the number pad now change the setting, not just the number in the box. Setup's stock labels are clearer.</td><td class="tag"><span class="t-fix">FIX</span></td><td class="prs"><a href="#pr467">467</a></td></tr>
+<tr><td>A controller message that arrives while the screen saver or lock screen is up is drawn again when you come back.</td><td class="tag"><span class="t-fix">FIX</span></td><td class="prs"><a href="#pr487">487</a></td></tr>
 </table>
 
 <h3>Machine setup &amp; settings</h3>
@@ -485,6 +486,12 @@ at runtime; the <a href="#features-and-fixes">full changelog</a> follows below &
 <tr><td>A stopped height map over the stock can be picked up from the point where it stopped.</td><td class="tag"><span class="t-fix">FIX</span></td><td class="prs"><a href="#pr478">478</a></td></tr>
 <tr><td>The grid size follows the stock size, and a size you type is no longer replaced by 5 mm.</td><td class="tag"><span class="t-chg">CHG</span></td><td class="prs"><a href="#pr479">479</a></td></tr>
 <tr><td>After Setup, the first point no longer searches slowly all the way from the top of Z.</td><td class="tag"><span class="t-chg">CHG</span></td><td class="prs"><a href="#pr480">480</a></td></tr>
+<tr><td>Shapes as buttons, then what to do with the shape, with a picture and a plain sentence for each.</td><td class="tag"><span class="t-chg">CHG</span></td><td class="prs"><a href="#pr488">488</a></td></tr>
+<tr><td>A new install comes with a work order that has nine kinds of cut on seven shapes, one tap from the Work Order page.</td><td class="tag"><span class="t-new">NEW</span></td><td class="prs"><a href="#pr489">489</a></td></tr>
+<tr><td>A Contour can run outside the line, so a part you cut out is the size you typed.</td><td class="tag"><span class="t-new">NEW</span></td><td class="prs"><a href="#pr490">490</a></td></tr>
+<tr><td>A part is cut free only after everything else is done, and a new work order groups its cuts by tool.</td><td class="tag"><span class="t-chg">CHG</span></td><td class="prs"><a href="#pr491">491</a></td></tr>
+<tr><td>An X closes the work order, and Cancel on the way out of ioSender now really stays in ioSender.</td><td class="tag"><span class="t-chg">CHG</span></td><td class="prs"><a href="#pr492">492</a></td></tr>
+<tr><td>Two narrower V-bits for lettering, and a new Engrave starts with the 60 degree one.</td><td class="tag"><span class="t-new">NEW</span></td><td class="prs"><a href="#pr493">493</a></td></tr>
 </table>
 
 <h3>Files, SD card &amp; ATC</h3>
@@ -606,6 +613,7 @@ at runtime; the <a href="#features-and-fixes">full changelog</a> follows below &
 <tr><td>Every status log opens with one line naming the version, assembly, commit, configuration and bitness it came from.</td><td class="tag"><span class="t-new">NEW</span></td><td class="prs"><a href="#pr414">414</a></td></tr>
 <tr><td>A 3D view group in the Keyboard editor: Play/Pause/Stop and draw toggles on bindable keys (media keys welcome), camera view snaps and ortho toggle, and the orbit/pan/zoom mouse drags assigned like keys from dropdowns - with a Presets row (Classic / Fusion 360) that rewrites them all at once.</td><td class="tag"><span class="t-new">NEW</span></td><td class="prs"><a href="#pr433">433</a></td></tr>
 <tr><td>Home and the jog buttons come back on their own after a macro fails, and the macro's own reason is shown.</td><td class="tag"><span class="t-fix">FIX</span></td><td class="prs"><a href="#pr466">466</a></td></tr>
+<tr><td>Import a USB or Bluetooth keypad: press each key once, name it, and choose what it does, apart from the same key on the keyboard.</td><td class="tag"><span class="t-new">NEW</span></td><td class="prs"><a href="#pr486">486</a></td></tr>
 </table>
 
 <h3>Polish, onboarding &amp; docs</h3>
@@ -1207,7 +1215,15 @@ at runtime; the <a href="#features-and-fixes">full changelog</a> follows below &
 <tr><td class="n">483</td><td><a href="#pr483">Controller firmware moved to the ioSenderCNC organization</a></td><td class="sz"><span class="k">Files:</span> <span class="chg">3</span> <span class="del">0</span> <span class="add">+0</span><br><span class="k">Lines:</span> <span class="add">+7</span> <span class="del">-7</span></td></tr>
 <tr><td class="n">484</td><td><a href="#pr484">Every firmware message names the controller</a></td><td class="sz"><span class="k">Files:</span> <span class="chg">2</span> <span class="del">0</span> <span class="add">+0</span><br><span class="k">Lines:</span> <span class="add">+8</span> <span class="del">-5</span></td></tr>
 <tr><td class="n">485</td><td><a href="#pr485">Set up to build the controller firmware with one line</a></td><td class="sz"><span class="k">Files:</span> <span class="chg">1</span> <span class="del">0</span> <span class="add">+0</span><br><span class="k">Lines:</span> <span class="add">+6</span> <span class="del">-12</span></td></tr>
-<tr class="tot"><td class="n"></td><td>Totals (485 changes)</td><td class="sz"><span class="k">Files:</span> <span class="chg">3745</span> <span class="del">34</span> <span class="add">+338</span><br><span class="k">Lines:</span> <span class="add">+149025</span> <span class="del">-33548</span></td></tr>
+<tr><td class="n">486</td><td><a href="#pr486">Add a keypad and give its keys their own names and jobs</a></td><td class="sz"><span class="k">Files:</span> <span class="chg">5</span> <span class="del">0</span> <span class="add">+3</span><br><span class="k">Lines:</span> <span class="add">+1503</span> <span class="del">-86</span></td></tr>
+<tr><td class="n">487</td><td><a href="#pr487">A message that opened behind the screen saver could be blank</a></td><td class="sz"><span class="k">Files:</span> <span class="chg">1</span> <span class="del">0</span> <span class="add">+1</span><br><span class="k">Lines:</span> <span class="add">+152</span> <span class="del">-0</span></td></tr>
+<tr><td class="n">488</td><td><a href="#pr488">Work Order starts by asking what you want to cut</a></td><td class="sz"><span class="k">Files:</span> <span class="chg">2</span> <span class="del">0</span> <span class="add">+1</span><br><span class="k">Lines:</span> <span class="add">+417</span> <span class="del">-81</span></td></tr>
+<tr><td class="n">489</td><td><a href="#pr489">An example work order to learn from</a></td><td class="sz"><span class="k">Files:</span> <span class="chg">3</span> <span class="del">0</span> <span class="add">+1</span><br><span class="k">Lines:</span> <span class="add">+1014</span> <span class="del">-4</span></td></tr>
+<tr><td class="n">490</td><td><a href="#pr490">Cut inside or outside the line</a></td><td class="sz"><span class="k">Files:</span> <span class="chg">5</span> <span class="del">0</span> <span class="add">+0</span><br><span class="k">Lines:</span> <span class="add">+127</span> <span class="del">-26</span></td></tr>
+<tr><td class="n">491</td><td><a href="#pr491">Cut-outs go last, and cuts are grouped by tool</a></td><td class="sz"><span class="k">Files:</span> <span class="chg">2</span> <span class="del">0</span> <span class="add">+0</span><br><span class="k">Lines:</span> <span class="add">+44</span> <span class="del">-8</span></td></tr>
+<tr><td class="n">492</td><td><a href="#pr492">Save, Don't save or Cancel when you close a work order or leave</a></td><td class="sz"><span class="k">Files:</span> <span class="chg">3</span> <span class="del">0</span> <span class="add">+2</span><br><span class="k">Lines:</span> <span class="add">+243</span> <span class="del">-56</span></td></tr>
+<tr><td class="n">493</td><td><a href="#pr493">30 and 60 degree V-bits in the tool list</a></td><td class="sz"><span class="k">Files:</span> <span class="chg">3</span> <span class="del">0</span> <span class="add">+0</span><br><span class="k">Lines:</span> <span class="add">+35</span> <span class="del">-2</span></td></tr>
+<tr class="tot"><td class="n"></td><td>Totals (493 changes)</td><td class="sz"><span class="k">Files:</span> <span class="chg">3769</span> <span class="del">34</span> <span class="add">+346</span><br><span class="k">Lines:</span> <span class="add">+152560</span> <span class="del">-33811</span></td></tr>
 </table>
 </div>
 
@@ -8372,6 +8388,102 @@ G92.1</pre><ul><li><strong>It is a rapid, not <code>G92 X#&lt;x_org&gt; Y#&lt;y_
 <tr><td class="mono">docs/playbooks/build_teensy_firmware.md</td><td class="num add">6</td><td class="num del">12</td></tr>
 </table>
 <div class="desc"><p>The firmware for the RP23U5XBB and T41U5XBB controllers can now be built without installing the tools by hand. Paste the line from the project's page into a terminal: it gets the source, VS Code, the compiler and the libraries. Then run the build script, or press Ctrl+Shift+B in VS Code. Paste the line again at any time to update.</p><ul><li>The options for your machine go in one file, in place of edits spread over the source. The build script can write that file for any board the firmware supports, with every option explained.</li><li>The build stops and says which line is wrong if an option is misspelt or the board does not have it.</li></ul><p class="foot">The pages are <a href="https://github.com/ioSenderCNC/RP2040">ioSenderCNC/RP2040</a> and <a href="https://github.com/ioSenderCNC/iMXRT1062">ioSenderCNC/iMXRT1062</a>. A Raspberry Pi needs the 64-bit system.</p></div>
+</div>
+<!-- ===== #486 ===== -->
+<div class="pr">
+<h2 id="pr486"><span class="badge">#486</span>Add a keypad and give its keys their own names and jobs</h2>
+<table class="files">
+<tr><th>File</th><th style="text-align:right">+</th><th style="text-align:right">&minus;</th></tr>
+<tr><td class="mono">CNC Controls/Keypads.cs</td><td class="num add">746</td><td class="num">0</td></tr>
+<tr><td class="mono">CNC Controls/KeypadImportDialog.xaml.cs</td><td class="num add">341</td><td class="num del">30</td></tr>
+<tr><td class="mono">CNC Controls/KeypadImportDialog.xaml</td><td class="num add">83</td><td class="num del">11</td></tr>
+<tr><td class="mono">CNC Controls/KeyMapEditor.xaml.cs</td><td class="num add">178</td><td class="num del">28</td></tr>
+<tr><td class="mono">CNC Controls/RemoteDevices.cs</td><td class="num add">60</td><td class="num del">12</td></tr>
+<tr><td class="mono">CNC Controls/KeyMapEditor.xaml</td><td class="num add">40</td><td class="num del">2</td></tr>
+<tr><td class="mono">CNC Controls/KeypressHandler.cs</td><td class="num add">35</td><td class="num">0</td></tr>
+<tr><td class="mono">CNC Controls/ControllerMapper.cs</td><td class="num add">20</td><td class="num del">3</td></tr>
+</table>
+<div class="desc"><p>A small Bluetooth or USB keypad can be a control panel for the machine. In <strong>Settings &gt; Keyboard</strong>, choose <strong>Add keypad</strong> and press each key once. Name each one whatever you like, and choose what it does.</p><ul><li>The keypad's keys are separate from the keyboard's, so <strong>7</strong> on the keypad can do one thing and <strong>7</strong> on the keyboard another.</li><li>Windows doesn't act on the keypad's keys while ioSender is in front, so a search or calculator key can be used too.</li><li>Your keypads are listed there, to edit or remove at any time.</li></ul></div>
+</div>
+<!-- ===== #487 ===== -->
+<div class="pr">
+<h2 id="pr487"><span class="badge">#487</span>A message that opened behind the screen saver could be blank</h2>
+<table class="files">
+<tr><th>File</th><th style="text-align:right">+</th><th style="text-align:right">&minus;</th></tr>
+<tr><td class="mono">CNC Controls/ScreenReturnRedraw.cs</td><td class="num add">151</td><td class="num">0</td></tr>
+<tr><td class="mono">ioSender XL/App.xaml.cs</td><td class="num add">1</td><td class="num">0</td></tr>
+</table>
+<div class="desc"><p>If the controller sent a message while the screen saver was on, the box could be empty when you came back: a title bar, with no text or buttons. ioSender now redraws any window that opened behind the screen saver or the lock screen as soon as the screen returns.</p></div>
+</div>
+<!-- ===== #488 ===== -->
+<div class="pr">
+<h2 id="pr488"><span class="badge">#488</span>Work Order starts by asking what you want to cut</h2>
+<table class="files">
+<tr><th>File</th><th style="text-align:right">+</th><th style="text-align:right">&minus;</th></tr>
+<tr><td class="mono">CNC Controls/WorkOrderGuide.cs</td><td class="num add">247</td><td class="num del">3</td></tr>
+<tr><td class="mono">CNC Controls/WorkOrderView.xaml</td><td class="num add">50</td><td class="num del">18</td></tr>
+<tr><td class="mono">CNC Controls/WorkOrderView.xaml.cs</td><td class="num add">120</td><td class="num del">60</td></tr>
+</table>
+<div class="desc"><p>An empty Work Order tab used to be an empty page. Now it asks <strong>What do you want to cut?</strong> and shows the shapes as buttons. Pick one and it asks <strong>What do you want to do with it?</strong>: drill it, bore it, cut it out, make a recess, chamfer the edge. The page also explains the order things are cut in.</p><p>With no work order open, tap the empty list on the left to open a saved one.</p></div>
+</div>
+<!-- ===== #489 ===== -->
+<div class="pr">
+<h2 id="pr489"><span class="badge">#489</span>An example work order to learn from</h2>
+<table class="files">
+<tr><th>File</th><th style="text-align:right">+</th><th style="text-align:right">&minus;</th></tr>
+<tr><td class="mono">ioSender XL/WorkOrders/functional_test.workorder</td><td class="num add">948</td><td class="num">0</td></tr>
+<tr><td class="mono">CNC Controls/WorkOrderView.xaml.cs</td><td class="num add">50</td><td class="num del">4</td></tr>
+<tr><td class="mono">CNC Controls/AppConfig.cs</td><td class="num add">10</td><td class="num">0</td></tr>
+<tr><td class="mono">CNC Common/Resources.cs</td><td class="num add">6</td><td class="num">0</td></tr>
+</table>
+<div class="desc"><p>Press <strong>Open the example</strong> on the Work Order page, then click any row on the left to see how it is set up. <strong>Feeds and Speeds</strong> shows the tool it uses. It only uses tools that come with ioSender, so it is ready to Generate.</p><p>Opening any work order now matches its tools by name, so a file from another computer can't end up with a different bit.</p></div>
+</div>
+<!-- ===== #490 ===== -->
+<div class="pr">
+<h2 id="pr490"><span class="badge">#490</span>Cut inside or outside the line</h2>
+<table class="files">
+<tr><th>File</th><th style="text-align:right">+</th><th style="text-align:right">&minus;</th></tr>
+<tr><td class="mono">CNC Controls/WorkOrderCompiler.cs</td><td class="num add">40</td><td class="num del">15</td></tr>
+<tr><td class="mono">CNC Controls/WorkOrderModel.cs</td><td class="num add">26</td><td class="num del">3</td></tr>
+<tr><td class="mono">CNC Controls/WorkOrderView.xaml.cs</td><td class="num add">35</td><td class="num del">8</td></tr>
+<tr><td class="mono">CNC Controls/OddJobsGeometry.cs</td><td class="num add">14</td><td class="num">0</td></tr>
+<tr><td class="mono">CNC Controls/WorkOrderView.xaml</td><td class="num add">12</td><td class="num">0</td></tr>
+</table>
+<div class="desc"><p>A Contour on a closed shape always cut just inside the line. That is right for an opening, but a part came out two bit widths too small. Its new <strong>Cut</strong> setting has <strong>Inside the line</strong> for an opening and <strong>Outside the line</strong> for a part.</p><ul><li><strong>Cut it out</strong> on the Work Order page uses Outside.</li><li>The side finishing pass and the preview follow the setting.</li><li>Work orders you already have still cut inside.</li></ul></div>
+</div>
+<!-- ===== #491 ===== -->
+<div class="pr">
+<h2 id="pr491"><span class="badge">#491</span>Cut-outs go last, and cuts are grouped by tool</h2>
+<table class="files">
+<tr><th>File</th><th style="text-align:right">+</th><th style="text-align:right">&minus;</th></tr>
+<tr><td class="mono">CNC Controls/WorkOrderCompiler.cs</td><td class="num add">42</td><td class="num del">6</td></tr>
+<tr><td class="mono">CNC Controls/WorkOrderModel.cs</td><td class="num add">2</td><td class="num del">2</td></tr>
+</table>
+<div class="desc"><p>Grouping cuts by tool could free a part early, then come back to work on it while it hung on its tabs. A contour that goes all the way through a closed shape now waits until everything else is done: openings first, then parts. This happens with grouping on or off, even if it takes one more tool change. Anything after the cut-out on the same shape, such as a chamfer, waits with it.</p><p><strong>Group operations by tool</strong> is now on for a new work order.</p></div>
+</div>
+<!-- ===== #492 ===== -->
+<div class="pr">
+<h2 id="pr492"><span class="badge">#492</span>Save, Don't save or Cancel when you close a work order or leave</h2>
+<table class="files">
+<tr><th>File</th><th style="text-align:right">+</th><th style="text-align:right">&minus;</th></tr>
+<tr><td class="mono">CNC Controls/WorkOrderCloseDialog.xaml.cs</td><td class="num add">99</td><td class="num">0</td></tr>
+<tr><td class="mono">CNC Controls/WorkOrderCloseDialog.xaml</td><td class="num add">18</td><td class="num">0</td></tr>
+<tr><td class="mono">CNC Controls/WorkOrderView.xaml.cs</td><td class="num add">110</td><td class="num del">50</td></tr>
+<tr><td class="mono">ioSender XL/MainWindow.xaml.cs</td><td class="num add">14</td><td class="num del">5</td></tr>
+<tr><td class="mono">CNC Controls/GrblConfigView.xaml.cs</td><td class="num add">2</td><td class="num del">1</td></tr>
+</table>
+<div class="desc"><p>There is now an <strong>X</strong> beside the work order's name to close it. It asks <strong>Save</strong>, <strong>Don't save</strong> or <strong>Cancel</strong>, with the file name filled in. Change the name to save a copy and leave the original alone. ioSender asks before replacing another work order.</p><p>Leaving ioSender from the Work Order tab with unsaved changes used to offer only yes or no, and either one closed it. It now asks the same three things, and <strong>Cancel</strong> stays. Updating, rolling back and restarting ask first too.</p></div>
+</div>
+<!-- ===== #493 ===== -->
+<div class="pr">
+<h2 id="pr493"><span class="badge">#493</span>30 and 60 degree V-bits in the tool list</h2>
+<table class="files">
+<tr><th>File</th><th style="text-align:right">+</th><th style="text-align:right">&minus;</th></tr>
+<tr><td class="mono">ioSender XL/Default-App.config</td><td class="num add">18</td><td class="num">0</td></tr>
+<tr><td class="mono">CNC Controls/AppConfig.cs</td><td class="num add">13</td><td class="num del">2</td></tr>
+<tr><td class="mono">CNC Controls/OddJobsFeedsSpeedsDialog.xaml.cs</td><td class="num add">4</td><td class="num">0</td></tr>
+</table>
+<div class="desc"><p>The only V-bits in the list were 90 degrees, too shallow to carve good lettering. The list now has a 30 and a 60 degree bit, and a new Engrave starts with the 60. If your own list already has a V-bit of that angle, yours is kept and nothing is added.</p></div>
 </div>
 </section>
 
