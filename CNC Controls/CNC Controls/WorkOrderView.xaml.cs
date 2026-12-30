@@ -2115,7 +2115,7 @@ namespace CNC.Controls
             DiscardProgram();
             // Diverged from LastWorkOrderFilePath on disk (if any) - Persist() below saves this alongside the
             // content itself in the same App.config write. See AppConfig.Base.WorkOrderDirty's own comment and
-            // Activate(false), which prompts to save when leaving with this set.
+            // SaveBeforeLeaving, which asks to save when leaving with this set.
             AppConfig.Settings.Base.WorkOrderDirty = true;
             UpdateTitleBar();
             Persist();
@@ -3271,10 +3271,14 @@ namespace CNC.Controls
 
         public ViewType ViewType { get { return ViewType.WorkOrder; } }
         public bool CanEnable { get { return DataContext is GrblViewModel ? (DataContext as GrblViewModel).SystemCommandsAllowed : true; } }
-        public void Activate(bool activate, ViewType chgMode)
+        public void Activate(bool activate, ViewType chgMode) { Activate(activate); }
+
+        // Leaving this tab. Asked before the switch is acted on, so Cancel keeps the tab: the main window's
+        // tab bar asks, and so does this view's own window when it is not on the bar. Not asked while Generate
+        // hands its program to the Job tab (Generate asked first), nor on the way out of ioSender (OkToExit did).
+        public bool OkToLeaveTab()
         {
-            exiting = !activate && chgMode == ViewType.Shutdown;    // OkToExit has already asked
-            Activate(activate);
+            return exitUnderWay || MacroProcessor.IsHandingOffFrom(ViewType.WorkOrder) || SaveBeforeLeaving(WorkOrderLeaving.Tab);
         }
 
         // Leaving ioSender with this tab showing. Asked BEFORE anything is torn down or any other program is
@@ -3283,19 +3287,20 @@ namespace CNC.Controls
         // answer is kept for the closing that follows rather than asked for twice.
         private static WorkOrderView showing;
         private static bool exitAnswered;
-        private bool exiting;
+        private static bool exitUnderWay;
 
         public static bool OkToExit(bool closing = false)
         {
-            bool ok = exitAnswered || showing == null || showing.SaveForExit();
+            bool ok = exitAnswered || showing == null || showing.SaveBeforeLeaving(WorkOrderLeaving.App);
             exitAnswered = ok && !closing;
+            exitUnderWay = ok && closing;
             return ok;
         }
 
         // The close that was asked about didn't happen: the next one asks again.
         public static void ExitAbandoned() { exitAnswered = false; }
 
-        private bool SaveForExit()
+        private bool SaveBeforeLeaving(WorkOrderLeaving leaving)
         {
             if (workOrder.Toolpaths.Count == 0 || (currentFilePath != null && !AppConfig.Settings.Base.WorkOrderDirty))
                 return true;
@@ -3303,7 +3308,7 @@ namespace CNC.Controls
             string path = currentFilePath;
             if (path == null || !AppConfig.Settings.Base.AutoSaveWorkOrderOnExit || AppConfig.Settings.Base.PromptBeforeAutoSaveWorkOrder)
             {
-                if (!AskToSave(true, out path))
+                if (!AskToSave(leaving, out path))
                     return false;
                 if (path == null)
                     return true;
@@ -3315,7 +3320,7 @@ namespace CNC.Controls
         }
 
         // Save / Don't save / Cancel. False = cancelled; path = where to save, null for not at all.
-        private bool AskToSave(bool leaving, out string path)
+        private bool AskToSave(WorkOrderLeaving leaving, out string path)
         {
             var dlg = new WorkOrderCloseDialog(currentFilePath != null ? System.IO.Path.GetDirectoryName(currentFilePath) : WorkOrdersFolder(),
                                                currentFilePath, SuggestedFileName(), leaving) { Owner = Window.GetWindow(this) };
@@ -3395,39 +3400,7 @@ namespace CNC.Controls
             }
             else
             {
-                // An untitled work order (no file association at all) is dirty by default, same as one that's
-                // been edited since its last save - see AppConfig.Base.WorkOrderDirty's own comment. Guarded on
-                // Toolpaths.Count so a genuinely empty work order (nothing entered, nothing to lose) never
-                // prompts - only content actually worth saving does.
-                bool needsSave = !exiting && workOrder.Toolpaths.Count > 0
-                    && (currentFilePath == null || AppConfig.Settings.Base.WorkOrderDirty);
-                if (needsSave)
-                {
-                    // Says up front that Yes overwrites the existing file (when there is one) - so SaveToDisk's
-                    // SaveFileDialog can turn off its own native "replace it?" prompt (OverwritePrompt=false)
-                    // without silently skipping that warning, just moving it here instead of a second, redundant
-                    // confirm right on top of this one.
-                    string overwriteNote = currentFilePath != null
-                        ? string.Format(" This overwrites {0}.", System.IO.Path.GetFileName(currentFilePath))
-                        : string.Empty;
-
-                    // Default (off): today's unconditional prompt, unchanged - the safety net for anyone who
-                    // never touches the new Settings:App > Odd Jobs toggle. On: save without asking, unless
-                    // PromptBeforeAutoSaveWorkOrder also wants a confirm first (same prompt, just opt-in).
-                    bool doSave;
-                    if (!AppConfig.Settings.Base.AutoSaveWorkOrderOnExit)
-                        doSave = AppDialogs.Show("This work order has unsaved changes. Save before leaving?" + overwriteNote,
-                            "Work order", MessageBoxButton.YesNo, MessageBoxImage.Question) == MessageBoxResult.Yes;
-                    else if (AppConfig.Settings.Base.PromptBeforeAutoSaveWorkOrder)
-                        doSave = AppDialogs.Show("Save these work order changes now?" + overwriteNote,
-                            "Work order", MessageBoxButton.YesNo, MessageBoxImage.Question) == MessageBoxResult.Yes;
-                    else
-                        doSave = true;
-
-                    if (doSave)
-                        SaveToDisk();
-                }
-
+                // Saving was settled before the switch: OkToLeaveTab, OkToExit.
                 MacroProcessor.ActiveRun = null;
                 MacroProcessor.SupportsGenerateMode = false;
                 MacroProcessor.AllowRunModesWhenGenerated = false;
@@ -3806,11 +3779,14 @@ namespace CNC.Controls
             // current on every Generate (not just gated behind AutoSaveWorkOrderOnExit, and regardless of
             // PromptBeforeAutoSaveWorkOrder - Generate is already an explicit, deliberate action, not a
             // background/leaving-the-tab moment) so the file on disk always matches what was actually output.
-            // Untitled (never named/saved at all) is left alone here - nothing to keep in sync with yet, and
-            // forcing a Save As on every Generate click for a work order still being drafted would be a
-            // bigger interruption than the problem this solves.
             if (currentFilePath != null)
                 SaveToDisk();
+            // Never saved: the hand-off below leaves this tab, so ask now, while Cancel can still stop it.
+            else if (!SaveBeforeLeaving(WorkOrderLeaving.Tab))
+            {
+                DiscardProgram();
+                return;
+            }
 
             string toLoad = program;
             string stats = MacroProcessor.ActiveProgramStats;
@@ -4163,7 +4139,7 @@ namespace CNC.Controls
             UpdateTitleBar();
             OnWorkOrderChanged();
             // Not diverged from a saved file since there's nothing in it yet (OnWorkOrderChanged above just set
-            // this true, same as any other content change) - Activate(false)'s prompt still treats "untitled"
+            // this true, same as any other content change) - SaveBeforeLeaving still treats "untitled"
             // (currentFilePath == null) as needing a save on its own once real content exists, so this doesn't
             // mean New can never prompt, just that an empty new work order alone doesn't.
             AppConfig.Settings.Base.WorkOrderDirty = false;
@@ -4308,7 +4284,7 @@ namespace CNC.Controls
             if (workOrder.Toolpaths.Count > 0 || currentFilePath != null)
             {
                 string path;
-                if (!AskToSave(false, out path) || (path != null && !WriteWorkOrderFile(path)))
+                if (!AskToSave(WorkOrderLeaving.Closing, out path) || (path != null && !WriteWorkOrderFile(path)))
                     return;
                 if (path != null && model != null)
                     model.Message = "Work order saved to " + path;

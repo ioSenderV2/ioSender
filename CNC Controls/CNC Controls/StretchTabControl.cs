@@ -92,6 +92,34 @@ namespace CNC.Controls
         /// happens. Activating a view in that window crashed the app - see MainWindow.TabMode_SelectionChanged.</summary>
         public bool IsReordering { get { return dragging; } }
 
+        /// <summary>True while MayLeave has its question up. The host ignores SelectionChanged until then.</summary>
+        public bool IsAsking { get; private set; }
+
+        /// <summary>For the host's SelectionChanged: ask whether tab 'from' may be left for tab 'to', and leave the
+        /// right one selected. A box shown in the middle of a tap hands the keyboard focus back to the old tab as
+        /// it closes, and a tab that gets the focus selects itself - so whatever the answer, the selection is put
+        /// right here. The focus is put right once the tap is over: a tab that already has it ignores taps.</summary>
+        public bool MayLeave(TabItem from, TabItem to, Func<bool> ask)
+        {
+            bool ok;
+
+            IsAsking = true;
+            try
+            {
+                ok = ask();
+                SelectedItem = ok ? to : from;
+            }
+            finally { IsAsking = false; }
+
+            Dispatcher.BeginInvoke(DispatcherPriority.Input, new Action(() =>
+            {
+                if (Keyboard.FocusedElement is TabItem focused && focused != SelectedItem && Items.Contains(focused))
+                    (SelectedItem as TabItem)?.Focus();
+            }));
+
+            return ok;
+        }
+
         // Raised true when a header drag starts, false when it ends. This control can only Clip its OWN
         // visual subtree (see the Clip in OnReorderMouseMove) - it has no way to reach a SIBLING element
         // elsewhere in the host window, e.g. MainWindow's pinned sidebar flyout icons docked next to the

@@ -3629,6 +3629,10 @@ namespace GCode_Sender
             if (!Equals(e.OriginalSource, sender) || e.AddedItems.Count != 1)
                 return;
 
+            // A question is up about leaving the current tab. MayLeave settles which tab is selected.
+            if (tabMode.IsAsking)
+                return;
+
             ICNCView nextView = getView((TabItem)e.AddedItems[0]);
 
             // The sidebar flyouts only act on the Job tab, so only show them when it's selected (done
@@ -3654,6 +3658,15 @@ namespace GCode_Sender
             if ((DataContext as GrblViewModel).IsReady &&
                 UIViewModel.CurrentView != null && nextView != null && nextView != UIViewModel.CurrentView)
             {
+                // "Save this work order?": Cancel leaves the Work Order tab selected and nothing is switched.
+                if (UIViewModel.CurrentView is CNC.Controls.WorkOrderView workOrder &&
+                    !tabMode.MayLeave(getTab(ViewType.WorkOrder), (TabItem)e.AddedItems[0], workOrder.OkToLeaveTab))
+                {
+                    if (!tabReorderDragging)
+                        sidebarCanvas.Visibility = Visibility.Collapsed;
+                    return;
+                }
+
                 ICNCView prevView = UIViewModel.CurrentView;
                 UIViewModel.CurrentView = nextView;
                 prevView.Activate(false, nextView.ViewType);
@@ -4090,6 +4103,8 @@ namespace GCode_Sender
                 if (next == null)
                     return;   // nothing else selectable - leave it open rather than show an empty window
                 tabMode.SelectedItem = next;
+                if (tabMode.SelectedItem == tab)
+                    return;   // the view said no: Cancel on "save this work order?"
             }
 
             tabMode.Items.Remove(tab);

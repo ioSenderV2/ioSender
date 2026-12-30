@@ -585,7 +585,7 @@ namespace CNC.Controls
         // content has diverged from LastWorkOrderFilePath on disk (or was never saved to a file at all, if
         // that's null too). Persisted (not just an in-memory flag) so the warning survives a restart - the
         // live content itself always comes back via the auto-persisted fragment either way, this only tracks
-        // whether the NAMED FILE is stale. Checked by WorkOrderView.Activate(false) to prompt for a save when
+        // whether the NAMED FILE is stale. Checked by WorkOrderView.SaveBeforeLeaving to prompt for a save when
         // leaving Odd Jobs with unsaved changes.
         public bool WorkOrderDirty { get; set; } = false;
         // Run bar labels: default is grbl's own terminology (Cycle Start/Feed Hold) - accurate to what the
@@ -951,7 +951,7 @@ namespace CNC.Controls
         public bool PromptOnGrblSave { get { return _promptOnGrblSave; } set { _promptOnGrblSave = value; OnPropertyChanged(); } }
         // Odd Jobs Work Order autosave on leaving that tab (opt-in, default off - preserves the legacy
         // unconditional "save before leaving?" prompt). When on, PromptBeforeAutoSaveWorkOrder decides whether
-        // that save happens silently or still asks first - see WorkOrderView.Activate(false).
+        // that save happens silently or still asks first - see WorkOrderView.SaveBeforeLeaving.
         public bool AutoSaveWorkOrderOnExit { get { return _autoSaveWorkOrderOnExit; } set { _autoSaveWorkOrderOnExit = value; OnPropertyChanged(); } }
         public bool PromptBeforeAutoSaveWorkOrder { get { return _promptBeforeAutoSaveWorkOrder; } set { _promptBeforeAutoSaveWorkOrder = value; OnPropertyChanged(); } }
         // Read by WorkOrderCompiler (Climb/Conventional's CW/CCW orbit math) and SpindleControl (hides

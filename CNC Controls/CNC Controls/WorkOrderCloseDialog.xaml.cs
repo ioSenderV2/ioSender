@@ -1,8 +1,8 @@
 /*
  * WorkOrderCloseDialog.xaml.cs - part of CNC Controls library
  *
- * What the X beside a work order's name asks, and what leaving ioSender with unsaved changes asks: save,
- * don't save, or stay. The file name is right there to change, so this is also how a work order is saved as
+ * What the X beside a work order's name asks, and what leaving the tab or ioSender with unsaved changes
+ * asks: save, don't save, or stay. The file name is right there to change, so this is also how a work order is saved as
  * a copy under another name.
  */
 
@@ -13,6 +13,8 @@ using System.Windows.Controls;
 
 namespace CNC.Controls
 {
+    public enum WorkOrderLeaving { Closing, Tab, App }
+
     public partial class WorkOrderCloseDialog : Window
     {
         private const string Extension = ".workorder";
@@ -21,17 +23,17 @@ namespace CNC.Controls
         // Where to save it; null = close without saving. Only meaningful when ShowDialog returned true.
         public string SaveAs { get; private set; }
 
-        public WorkOrderCloseDialog(string folder, string openFile, string suggestedName, bool exiting = false)
+        public WorkOrderCloseDialog(string folder, string openFile, string suggestedName, WorkOrderLeaving leaving)
         {
             this.folder = folder;
             this.openFile = openFile;
             InitializeComponent();
             DialogScaling.Apply(this);
-            if (exiting)
+            if (leaving != WorkOrderLeaving.Closing)
             {
-                Title = "ioSender";
+                Title = leaving == WorkOrderLeaving.App ? "ioSender" : "Work Order";
                 txtCloseQuestion.Visibility = Visibility.Collapsed;
-                txtExitQuestion.Visibility = Visibility.Visible;
+                (leaving == WorkOrderLeaving.App ? txtExitQuestion : txtTabQuestion).Visibility = Visibility.Visible;
             }
             txtFileName.Text = suggestedName;
             UpdateNote();

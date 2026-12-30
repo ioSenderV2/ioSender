@@ -2147,3 +2147,4 @@ CNC.Controls.WPF.g.en-US.resources:workorderclosedialog.baml,btn_woclosesave:Sys
 CNC.Controls.WPF.g.en-US.resources:workorderclosedialog.baml,btn_woclosedont:System.Windows.Controls.ContentControl.Content,Button,True,True,,Don't save
 CNC.Controls.WPF.g.en-US.resources:workorderclosedialog.baml,btn_woclosecancel:System.Windows.Controls.ContentControl.Content,Button,True,True,,Cancel
 CNC.Controls.WPF.g.en-US.resources:workorderclosedialog.baml,txt_woexitask:System.Windows.Controls.TextBlock.Text,Text,True,True,,Save this work order before leaving ioSender?
+CNC.Controls.WPF.g.en-US.resources:workorderclosedialog.baml,txt_wotabask:System.Windows.Controls.TextBlock.Text,Text,True,True,,Save this work order before leaving this tab?

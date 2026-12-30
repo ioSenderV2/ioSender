@@ -200,6 +200,13 @@ namespace CNC.Controls
             base.OnPreviewKeyDown(e);
         }
 
+        protected override void OnClosing(System.ComponentModel.CancelEventArgs e)
+        {
+            base.OnClosing(e);
+            if (!e.Cancel && !((_view as WorkOrderView)?.OkToLeaveTab() ?? true))
+                e.Cancel = true;
+        }
+
         protected override void OnClosed(EventArgs e)
         {
             if (_view != null)
