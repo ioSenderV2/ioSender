@@ -139,16 +139,25 @@ namespace CNC.Controls.Probing
             }
         }
 
+        /// <summary>
+        /// Surface height at a point. Outside the grid it is the height at the nearest edge of the grid: the
+        /// outer points are probed in from the stock's edges (see InsetArea), so a cut along an edge is
+        /// always a few mm outside. This used to return MaxHeight there, which would lift the tool to the
+        /// board's highest point all the way round.
+        /// </summary>
         public double InterpolateZ(double x, double y)
         {
-            if (x > Max.X || x < Min.X || y > Max.Y || y < Min.Y)
-                return MaxHeight;
+            x = Math.Max(Min.X, Math.Min(Max.X, x));
+            y = Math.Max(Min.Y, Math.Min(Max.Y, y));
 
             x -= Min.X;
             y -= Min.Y;
 
             x /= GridX;
             y /= GridY;
+
+            x = Math.Min(x, SizeX - 1);     // rounding can land a hair past the last row
+            y = Math.Min(y, SizeY - 1);
 
             int iLX = (int)Math.Floor(x);   //lower integer part
             int iLY = (int)Math.Floor(y);
@@ -163,6 +172,24 @@ namespace CNC.Controls.Probing
             double linLower = Points[iHX, iLY].Value * fX + Points[iLX, iLY].Value * (1 - fX);
 
             return linUpper * fY + linLower * (1 - fY) + ZOffset;     //bilinear result
+        }
+
+        // Beyond the tip radius: stock is not perfectly square to the axes. 1.3 mm over 600 was measured
+        // 2026-12-29, enough to hang a pin placed exactly one radius in off the far corner.
+        public const double EdgeMargin = 2d;
+
+        /// <summary>
+        /// Shrink an area so a tip of this diameter, centred on the area's edge points, is wholly over the
+        /// stock - a pin overhanging an edge reads wrong, and tips a loose touch plate.
+        /// </summary>
+        public static void InsetArea(ref Vector2 min, ref Vector2 max, double tipDiameter)
+        {
+            double inset = (tipDiameter > 0d ? tipDiameter / 2d : 0d) + EdgeMargin;
+            // Never more than a quarter of the span, so a narrow strip keeps two distinct rows.
+            double ix = Math.Min(inset, Math.Abs(max.X - min.X) / 4d), iy = Math.Min(inset, Math.Abs(max.Y - min.Y) / 4d);
+            double x0 = Math.Min(min.X, max.X), x1 = Math.Max(min.X, max.X), y0 = Math.Min(min.Y, max.Y), y1 = Math.Max(min.Y, max.Y);
+            min = new Vector2(x0 + ix, y0 + iy);
+            max = new Vector2(x1 - ix, y1 - iy);
         }
 
         public Vector2 GetCoordinates(int x, int y)

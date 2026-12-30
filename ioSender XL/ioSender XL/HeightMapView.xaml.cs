@@ -459,6 +459,12 @@ namespace GCode_Sender
 
         // ---- preview: show the planned grid (points + boundary) before probing ----
 
+        private double TipDiameter()
+        {
+            var p = cbxProbe?.SelectedItem as ProbeDefinition;
+            return p == null ? 0d : p.ProbeDiameter;
+        }
+
         private void RefreshPreview()
         {
             if (HeightMap.HasHeightMap)   // a probed surface is showing - don't overwrite it with the bare grid
@@ -467,9 +473,13 @@ namespace GCode_Sender
             {
                 var border = new LinesVisual3D();
                 var points = new PointsVisual3D();
-                CNC.Controls.Probing.HeightMap.GetPreviewModel(
-                    new Vector2(HeightMap.MinX, HeightMap.MinY), new Vector2(HeightMap.MaxX, HeightMap.MaxY),
-                    Math.Min(HeightMap.GridSizeX, HeightMap.GridSizeY), border, points);
+                Vector2 areaMin = new Vector2(HeightMap.MinX, HeightMap.MinY), areaMax = new Vector2(HeightMap.MaxX, HeightMap.MaxY);
+                Vector2 gridMin = areaMin, gridMax = areaMax;
+                double pitch = Math.Min(HeightMap.GridSizeX, HeightMap.GridSizeY);
+                CNC.Controls.Probing.HeightMap.InsetArea(ref gridMin, ref gridMax, TipDiameter());
+                // Border from the stock, points from where the probe will really go.
+                CNC.Controls.Probing.HeightMap.GetPreviewModel(areaMin, areaMax, pitch, border, new PointsVisual3D());
+                CNC.Controls.Probing.HeightMap.GetPreviewModel(gridMin, gridMax, pitch, new LinesVisual3D(), points);
                 HeightMap.BoundaryPoints = border.Points;
                 HeightMap.MapPoints = points.Points;
                 HeightMap.MeshGeometry = null;
@@ -763,6 +773,10 @@ namespace GCode_Sender
         /// <summary>Grid the saved readings belong to - a retry must not resume into a different one.</summary>
         private int savedSizeX, savedSizeY;
 
+        /// <summary>Tip the grid in progress was laid out for. A Retry keeps it, so picking another probe in
+        /// between cannot shift the points still to come away from the ones already read.</summary>
+        private double gridTipDiameter;
+
         /// <summary>One grid point: where it is in the map, and where that is on the table.</summary>
         private struct GridPoint
         {
@@ -792,8 +806,8 @@ namespace GCode_Sender
                     {
                         Col = col,
                         Row = row,
-                        X = HeightMap.MinX + col * map.GridX,
-                        Y = HeightMap.MinY + row * map.GridY
+                        X = map.Min.X + col * map.GridX,
+                        Y = map.Min.Y + row * map.GridY
                     });
                 }
             }
@@ -866,8 +880,14 @@ namespace GCode_Sender
             // straight down on the spindle centreline, so applying it would shift the whole grid.
             pr.ProbeOffsetX = 0d;
             pr.ProbeOffsetY = 0d;
-            pr.HeightMap.MinX = HeightMap.MinX; pr.HeightMap.MaxX = HeightMap.MaxX;
-            pr.HeightMap.MinY = HeightMap.MinY; pr.HeightMap.MaxY = HeightMap.MaxY;
+            // The GRID is inset so the whole tip is over the stock at the outer points; HeightMap's own area
+            // stays the stock, which is what the stored map is stamped and checked with.
+            if (fromPoint <= 1)
+                gridTipDiameter = TipDiameter();
+            Vector2 gridMin = new Vector2(HeightMap.MinX, HeightMap.MinY), gridMax = new Vector2(HeightMap.MaxX, HeightMap.MaxY);
+            CNC.Controls.Probing.HeightMap.InsetArea(ref gridMin, ref gridMax, gridTipDiameter);
+            pr.HeightMap.MinX = gridMin.X; pr.HeightMap.MaxX = gridMax.X;
+            pr.HeightMap.MinY = gridMin.Y; pr.HeightMap.MaxY = gridMax.Y;
             // Break the X/Y grid-size lock on the ENGINE's copy before assigning. HeightMapViewModel couples
             // the two: setting GridSizeY writes GridSizeX as well while the lock is on, so assigning X then Y
             // left BOTH holding the Y value and the X axis silently gained a point - a 4x4 asked for came back
@@ -882,8 +902,8 @@ namespace GCode_Sender
             // Divisions -> spacing for the full-table mode; the program-extent mode keeps its mm spacing.
             if (Area == AreaSource.FullTravel)
             {
-                pr.HeightMap.GridSizeX = SpacingFor(HeightMap.MaxX - HeightMap.MinX, DivisionsX);
-                pr.HeightMap.GridSizeY = SpacingFor(HeightMap.MaxY - HeightMap.MinY, DivisionsY);
+                pr.HeightMap.GridSizeX = SpacingFor(gridMax.X - gridMin.X, DivisionsX);
+                pr.HeightMap.GridSizeY = SpacingFor(gridMax.Y - gridMin.Y, DivisionsY);
             }
             else
             {
@@ -1487,6 +1507,9 @@ namespace GCode_Sender
             txtAreaNote.Text = full
                 ? "No Setup needed. The origin is set from the table: X0 Y0 at the corner before probing, Z0 at the highest point after."
                 : string.Empty;
+            txtAreaNote.Text = (txtAreaNote.Text + string.Format(CultureInfo.CurrentCulture,
+                " The outer points are {0:0.#} mm in from the edges, so the whole probe tip is over the stock.",
+                TipDiameter() / 2d + CNC.Controls.Probing.HeightMap.EdgeMargin)).Trim();
 
             if (stepsProgram != null)
                 stepsProgram.Visibility = full ? Visibility.Collapsed : Visibility.Visible;
@@ -1645,10 +1668,7 @@ namespace GCode_Sender
             HeightMap.Map = CNC.Controls.Probing.HeightMap.Load(fileName);
             HeightMap.GridSizeX = HeightMap.Map.GridX;
             HeightMap.GridSizeY = HeightMap.Map.GridY;
-            HeightMap.MinX = HeightMap.Map.Min.X;
-            HeightMap.MinY = HeightMap.Map.Min.Y;
-            HeightMap.MaxX = HeightMap.Map.Max.X;
-            HeightMap.MaxY = HeightMap.Map.Max.Y;
+            SetAreaFromMap(HeightMap.Map.Delta.X, HeightMap.Map.Delta.Y);
             RefreshSurface();
             HeightMap.HasHeightMap = true;
             HeightMap.CanApply = model != null && model.IsFileLoaded;
@@ -1661,6 +1681,18 @@ namespace GCode_Sender
             string why = SetupHeightMap.LoadMapWithStamp(fileName);
             if (why != null)
                 AppDialogs.Show(why, "Height map", MessageBoxButton.OK, MessageBoxImage.Warning);
+            else
+                SetAreaFromMap(SetupHeightMap.Width, SetupHeightMap.Height);
+        }
+
+        // The stock a loaded map covers: its grid plus the inset it was probed with, equal on both sides.
+        // Taking the grid itself as the stock would inset it again on the next Start.
+        private void SetAreaFromMap(double width, double height)
+        {
+            var map = HeightMap.Map;
+            double mx = Math.Max(0d, (width - map.Delta.X) / 2d), my = Math.Max(0d, (height - map.Delta.Y) / 2d);
+            HeightMap.MinX = map.Min.X - mx; HeightMap.MaxX = map.Max.X + mx;
+            HeightMap.MinY = map.Min.Y - my; HeightMap.MaxY = map.Max.Y + my;
         }
 
         private void Limits_Click(object sender, RoutedEventArgs e)
@@ -1753,6 +1785,9 @@ namespace GCode_Sender
             // every time they swap probe - and forgetting it in either direction wastes a run.
             if (settingProbeSelection || loadingConfig)
                 return;
+
+            UpdateAreaModeUi();   // the inset depends on the probe
+            RefreshPreview();
 
             bool needs = NeedsPlateByHand(cbxProbe.SelectedItem as ProbeDefinition);
             if (lastProbeNeedsPlate == needs)
