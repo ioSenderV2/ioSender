@@ -402,12 +402,6 @@
                             <CheckBox x:Uid="ls_heightmap" x:Name="chkHeightMap" Content="Probe height map" IsChecked="False" Margin="18,2,0,2" VerticalAlignment="Center"
                                       IsEnabled="{Binding ElementName=chkMeasure, Path=IsChecked}"
                                       ToolTip="After the origin/size are set, open the Height Map view filled in for the measured stock, ready to probe. You press Start there, and the map is kept for a work order to apply - tick 'Apply height map' on the work order. Requires Measure (needs the stock area). You can also skip this and run Tools > Height Map yourself at any time."/>
-                            <StackPanel Orientation="Horizontal" Margin="36,2,0,2" Visibility="{Binding ElementName=chkHeightMap, Path=IsChecked, Converter={StaticResource ToVisibleConverter}}">
-                                <cnccontrols:NumericField x:Name="fldHeightMapGridX" x:Uid="ls_hmGridX" Label="Grid X:" ColonAt="55" Unit="mm" Format="###0.0#" Value="25" Margin="0,0,10,0"
-                                                          ToolTip="Grid spacing along X for the height-map probe (mm between probed points)."/>
-                                <cnccontrols:NumericField x:Name="fldHeightMapGridY" x:Uid="ls_hmGridY" Label="Grid Y:" ColonAt="55" Unit="mm" Format="###0.0#" Value="25"
-                                                          ToolTip="Grid spacing along Y for the height-map probe (mm between probed points)."/>
-                            </StackPanel>
                             <CheckBox x:Uid="ls_rotate" x:Name="chkRotate" Content="Set work rotation from skew" IsChecked="True" Margin="18,2,0,2" VerticalAlignment="Center"
                                       IsEnabled="{Binding ElementName=chkMeasure, Path=IsChecked}"
                                       ToolTip="Store the measured stock skew as the work coordinate system's rotation (G10 L2 R), so any program run against this stock is cut aligned to it. Requires firmware with ROTATION_ENABLE. Not available when Set origin or offset is on G92 (a temporary offset has no rotation)."/>

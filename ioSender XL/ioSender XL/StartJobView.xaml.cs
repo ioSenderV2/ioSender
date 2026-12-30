@@ -263,8 +263,6 @@ namespace GCode_Sender
             chkIsCircle.Checked += (s, e) => { UpdateGeometryPanel(); InputChanged(); };
             chkIsCircle.Unchecked += (s, e) => { UpdateGeometryPanel(); InputChanged(); };
             DependencyPropertyDescriptor.FromProperty(NumericField.ValueProperty, typeof(NumericField)).AddValueChanged(fldCenterPasses, (s, e) => InputChanged());
-            DependencyPropertyDescriptor.FromProperty(NumericField.ValueProperty, typeof(NumericField)).AddValueChanged(fldHeightMapGridX, (s, e) => InputChanged());
-            DependencyPropertyDescriptor.FromProperty(NumericField.ValueProperty, typeof(NumericField)).AddValueChanged(fldHeightMapGridY, (s, e) => InputChanged());
             chkHeightMap.Checked += (s, e) => InputChanged();
             chkHeightMap.Unchecked += (s, e) => InputChanged();
             chkSetOrigin.Checked += (s, e) => InputChanged();
@@ -2270,8 +2268,6 @@ namespace GCode_Sender
                 fldCenterPasses.Value = s.GeomCenterPasses;
                 pendingGeomProbeEdge = s.GeomProbeEdge;
                 chkHeightMap.IsChecked = s.HeightMap;
-                fldHeightMapGridX.Value = s.HeightMapGridX;
-                fldHeightMapGridY.Value = s.HeightMapGridY;
                 UpdateGeometryPanel();   // re-check the conductive-stock warning against the just-loaded Material/Probe
             }
             catch { /* start with defaults */ }
@@ -2313,8 +2309,6 @@ namespace GCode_Sender
                     GeomProbeEdge = (geometryVm?.ProbeEdge ?? Edge.None).ToString(),
                     GeomCenterPasses = Math.Max(1, (int)fldCenterPasses.Value),
                     HeightMap = chkHeightMap.IsChecked == true,
-                    HeightMapGridX = fldHeightMapGridX.Value,
-                    HeightMapGridY = fldHeightMapGridY.Value,
                     Material = cbxMaterial.SelectedItem as string ?? string.Empty,
                     MeasuredResult = SerializeMeasured(),
                     VerifyFlyoverToolId = (cbxVerifyTool?.SelectedValue as int?) ?? VerifyToolNone,
@@ -2495,8 +2489,8 @@ namespace GCode_Sender
         {
             double w = measuredX ?? fldWidth.Value, h = measuredY ?? fldHeight.Value;
             DebugLog.Write("heightmap", string.Format(
-                "RunHeightMapPass: handing over to the Height Map tab - area {0:0.###} x {1:0.###}, grid {2:0.##} x {3:0.##}",
-                w, h, fldHeightMapGridX.Value, fldHeightMapGridY.Value));
+                "RunHeightMapPass: handing over to the Height Map tab - area {0:0.###} x {1:0.###}",
+                w, h));
 
             if (w <= 0d || h <= 0d)
             {
@@ -2514,7 +2508,7 @@ namespace GCode_Sender
                 return;
             }
 
-            view.PrepareForSetup(model, w, h, fldHeightMapGridX.Value, fldHeightMapGridY.Value);
+            view.PrepareForSetup(model, w, h);
         }
 
         // Verify skew: after a measure run, re-establish the WCS (origin + measured rotation) from the retained

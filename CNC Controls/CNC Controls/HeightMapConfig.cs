@@ -45,6 +45,13 @@ namespace CNC.Controls
         public double GridSizeX { get; set; } = 25d;
         public double GridSizeY { get; set; } = 25d;
 
+        /// <summary>The operator typed the grid spacing. Otherwise it follows the stock size.</summary>
+        public bool GridTyped { get; set; } = false;
+
+        /// <summary>The stock size the spacing was set for: a typed one is kept until the stock changes.</summary>
+        public double GridForWidth { get; set; } = 0d;
+        public double GridForHeight { get; set; } = 0d;
+
         /// <summary>
         /// The probe last used here, BY NAME. A name rather than an index because the probe list is edited
         /// in Machine Setup - an index silently points at a different probe the moment one is added above

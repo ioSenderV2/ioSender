@@ -120,7 +120,9 @@ namespace GCode_Sender
             AppConfig.Settings.Save();
         }
 
-        private bool loadingConfig;
+        // True from the start: the XAML ticks an Area radio while the page is being built, and its handler
+        // then saved the page's built-in 5 mm grid over the remembered one, and the area mode with it.
+        private bool loadingConfig = true;
 
         /// <summary>
         /// Put the page back the way it was left, including the Area radio - which is the one control here
@@ -138,8 +140,7 @@ namespace GCode_Sender
                 // it is what holds the value across a probe run within one visit; it is no longer a
                 // preference that outlives the visit - the probe class decides that. See ApplyHoldForProbe.
                 HeightMap.AddPause = cfg.HoldAtEachPoint;
-                HeightMap.GridSizeX = cfg.GridSizeX > 0d ? cfg.GridSizeX : 25d;
-                HeightMap.GridSizeY = cfg.GridSizeY > 0d ? cfg.GridSizeY : 25d;
+                SetGrid(cfg.GridSizeX > 0d ? cfg.GridSizeX : 25d, cfg.GridSizeY > 0d ? cfg.GridSizeY : 25d);
 
                 // By NAME - see the config's own note on why not an index.
                 if (!string.IsNullOrEmpty(cfg.ProbeName))
@@ -234,9 +235,68 @@ namespace GCode_Sender
             return span / (points - 1) * 1.000001d;
         }
 
+        /// <summary>Points per axis over the stock until the operator types a spacing.</summary>
+        private const int DefaultGridPoints = 5;
+
+        private bool settingGrid, gridQueued;
+
+        // Rounded UP to 0.1 mm: a hair under the exact quotient would add a sixth row.
+        private static double DefaultSpacing(double span)
+        {
+            return Math.Ceiling(span / (DefaultGridPoints - 1) * 10d) / 10d;
+        }
+
+        /// <summary>Set the spacing without it counting as typed.</summary>
+        private void SetGrid(double x, double y)
+        {
+            settingGrid = true;
+            try
+            {
+                if (Math.Abs(x - y) > 0.001d)
+                    HeightMap.GridSizeLockXY = false;   // locked, setting Y would overwrite X
+                HeightMap.GridSizeX = x;
+                HeightMap.GridSizeY = y;
+            }
+            finally { settingGrid = false; }
+        }
+
+        private void MarkGridTyped()
+        {
+            var cfg = HeightMapConfig.Current;
+            cfg.GridTyped = true;
+            cfg.GridForWidth = HeightMap.MaxX - HeightMap.MinX;
+            cfg.GridForHeight = HeightMap.MaxY - HeightMap.MinY;
+            SaveConfig();
+        }
+
+        /// <summary>
+        /// Spacing that gives 5 x 5 points over the stock, unless one was typed for this same stock. The size
+        /// is compared to 1 mm, since measuring one piece twice differs by a few tenths.
+        /// </summary>
+        private void DefaultGrid()
+        {
+            double w = HeightMap.MaxX - HeightMap.MinX, h = HeightMap.MaxY - HeightMap.MinY;
+            if (Area != AreaSource.Program || !(w > 0d && h > 0d))
+                return;
+
+            var cfg = HeightMapConfig.Current;
+            if (cfg.GridTyped && Math.Abs(cfg.GridForWidth - w) <= 1d && Math.Abs(cfg.GridForHeight - h) <= 1d)
+                return;
+
+            cfg.GridTyped = false;
+            var min = new Vector2(HeightMap.MinX, HeightMap.MinY);
+            var max = new Vector2(HeightMap.MaxX, HeightMap.MaxY);
+            CNC.Controls.Probing.HeightMap.InsetArea(ref min, ref max, TipDiameter());
+            double x = DefaultSpacing(max.X - min.X), y = DefaultSpacing(max.Y - min.Y);
+            if (HeightMap.GridSizeLockXY && Math.Abs(x - y) <= 1d && Math.Max(x, y) < Math.Min(max.X - min.X, max.Y - min.Y) / (DefaultGridPoints - 2))
+                x = y = Math.Max(x, y);     // square stock: one number, and the lock stays on
+            SetGrid(x, y);
+        }
+
         public HeightMapView()
         {
             InitializeComponent();
+            loadingConfig = false;
             DataContextChanged += (s, e) => { if (e.NewValue is GrblViewModel m) model = m; };
             HeightMap.PropertyChanged += (s, e) =>
             {
@@ -244,6 +304,19 @@ namespace GCode_Sender
                     e.PropertyName == nameof(HeightMapViewModel.MinY) || e.PropertyName == nameof(HeightMapViewModel.MaxY) ||
                     e.PropertyName == nameof(HeightMapViewModel.GridSizeX) || e.PropertyName == nameof(HeightMapViewModel.GridSizeY))
                     RefreshPreview();
+
+                if (e.PropertyName == nameof(HeightMapViewModel.GridSizeX) || e.PropertyName == nameof(HeightMapViewModel.GridSizeY))
+                {
+                    if (!settingGrid && !loadingConfig)
+                        MarkGridTyped();
+                }
+                // Deferred, so a new area that arrives as four separate values is judged once, when complete.
+                else if (!gridQueued && (e.PropertyName == nameof(HeightMapViewModel.MinX) || e.PropertyName == nameof(HeightMapViewModel.MaxX) ||
+                                         e.PropertyName == nameof(HeightMapViewModel.MinY) || e.PropertyName == nameof(HeightMapViewModel.MaxY)))
+                {
+                    gridQueued = true;
+                    Dispatcher.BeginInvoke(new System.Action(() => { gridQueued = false; DefaultGrid(); }));
+                }
             };
         }
 
@@ -265,6 +338,7 @@ namespace GCode_Sender
                 LoadConfig();
                 ApplyHoldForProbe();
                 DefaultArea();
+                DefaultGrid();
                 RefreshPreview();
                 if (primaryStyle == null)
                 {
@@ -304,7 +378,7 @@ namespace GCode_Sender
         // As a visible step in the real tab there is nothing to guess about: the operator sees the area, the
         // grid and the probe, presses Start, and watches the Steps/Program/Surface panes do it. The map is
         // stored for the work order however it was probed - see StoreForWorkOrder.
-        public void PrepareForSetup(GrblViewModel m, double width, double height, double gridX, double gridY)
+        public void PrepareForSetup(GrblViewModel m, double width, double height)
         {
             model = m;
             RefreshProbes();
@@ -313,8 +387,7 @@ namespace GCode_Sender
             rbAreaProgram.IsChecked = true;          // an explicit area, not the whole table
             HeightMap.MinX = 0d; HeightMap.MaxX = width;
             HeightMap.MinY = 0d; HeightMap.MaxY = height;
-            HeightMap.GridSizeX = Math.Max(gridX, 1d);
-            HeightMap.GridSizeY = Math.Max(gridY, 1d);
+            DefaultGrid();
             UpdateAreaModeUi();
 
             setupWidth = width;
@@ -323,7 +396,7 @@ namespace GCode_Sender
             tabView.SelectedItem = tabSteps;
             CNC.Core.DebugLog.Write("heightmap", string.Format(
                 "PrepareForSetup: {0:0.###} x {1:0.###} mm, grid {2:0.##} x {3:0.##}, probes offered {4}",
-                width, height, gridX, gridY, cbxProbe.Items.Count));
+                width, height, HeightMap.GridSizeX, HeightMap.GridSizeY, cbxProbe.Items.Count));
 
             if (model != null)
                 model.Message = "Setup done - press Start here to probe the height map over the measured stock.";
@@ -1802,9 +1875,9 @@ namespace GCode_Sender
         {
             HeightMap.HasHeightMap = false;
             HeightMap.Map = CNC.Controls.Probing.HeightMap.Load(fileName);
-            HeightMap.GridSizeX = HeightMap.Map.GridX;
-            HeightMap.GridSizeY = HeightMap.Map.GridY;
+            SetGrid(HeightMap.Map.GridX, HeightMap.Map.GridY);
             SetAreaFromMap(HeightMap.Map.Delta.X, HeightMap.Map.Delta.Y);
+            MarkGridTyped();    // the loaded map's own grid, not one to recalculate
             RefreshSurface();
             HeightMap.HasHeightMap = true;
             HeightMap.CanApply = model != null && model.IsFileLoaded;
@@ -1818,7 +1891,10 @@ namespace GCode_Sender
             if (why != null)
                 AppDialogs.Show(why, "Height map", MessageBoxButton.OK, MessageBoxImage.Warning);
             else
+            {
                 SetAreaFromMap(SetupHeightMap.Width, SetupHeightMap.Height);
+                MarkGridTyped();
+            }
         }
 
         // The stock a loaded map covers: its grid plus the inset it was probed with, equal on both sides.
@@ -1923,6 +1999,7 @@ namespace GCode_Sender
                 return;
 
             UpdateAreaModeUi();   // the inset depends on the probe
+            DefaultGrid();
             RefreshPreview();
 
             bool needs = NeedsPlateByHand(cbxProbe.SelectedItem as ProbeDefinition);

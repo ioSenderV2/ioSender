@@ -73,8 +73,6 @@ namespace CNC.Controls
         public string GeomProbeEdge = "None";   // CNC.Controls.Probing.Edge name - "None" = front-left default
         public int GeomCenterPasses = 1;
         public bool HeightMap = false;
-        public double HeightMapGridX = 25d;
-        public double HeightMapGridY = 25d;
         // Entered on both Start Job instances now (it's a Setup-level fact - what am I cutting - same as
         // stock location), but only actually CONSUMED by the Odd Jobs job wizards' Feeds and Speeds
         // recommendation (FeedsSpeedsAdvisor.MaterialRefs key); a loaded file has no equivalent consumer yet.
