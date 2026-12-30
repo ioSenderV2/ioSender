@@ -3759,7 +3759,7 @@ namespace CNC.Controls
                     if (string.Equals(release.DriverSha, currentSha, StringComparison.OrdinalIgnoreCase))
                     {
                         AppDialogs.Show(owner,
-                            (localCheck ? "Up to date with the build on this computer.\n\nYou have: " : "Up to date.\n\nYou have: ") + current,
+                            (localCheck ? "Up to date with the build on this computer.\n\nYou have: " : "Up to date.\n\nYou have: ") + current + "\nController: " + GrblInfo.Board,
                             "Check for updates",
                             MessageBoxButton.OK, MessageBoxImage.Information, id: "machinesetup.checkfwupdate.uptodate");
                         return;
@@ -3854,7 +3854,7 @@ namespace CNC.Controls
                 NvsVersion = b.NvsVersion
             }).OrderByDescending(b => b.Release.Created).ToList();
 
-            var dialog = new FirmwareRollbackDialog(runningName, kept, (out string error) =>
+            var dialog = new FirmwareRollbackDialog(GrblInfo.Board, runningName, kept, (out string error) =>
                 FirmwareUpdateManager.GetReleases(FirmwareRepoFor(rp23), FirmwareAssetFor(rp23), out error)
                     .Where(r => r.DriverRef != running)
                     .Select(r => new FirmwareRollbackDialog.Build { Release = r }).ToList()) { Owner = owner };
@@ -3926,7 +3926,7 @@ namespace CNC.Controls
                 return;
             }
 
-            string finished = "Finished. The controller is running the firmware of " + release.Name + ".";
+            string finished = "Finished.\n\nYou have: " + release.Name + "\nController: " + GrblInfo.Board;
             if (!GrblInfo.HomingEnabled)
                 AppDialogs.Show(owner, finished, "Update firmware", MessageBoxButton.OK, MessageBoxImage.Information,
                     id: "machinesetup.flashfirmware.done");

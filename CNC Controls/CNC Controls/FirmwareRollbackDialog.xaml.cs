@@ -35,15 +35,18 @@ namespace CNC.Controls
 
         public Build Selected { get; private set; }
 
+        /// <param name="board">The controller, as it names itself.</param>
         /// <param name="running">The build on the board now.</param>
         /// <param name="kept">The builds kept on this computer.</param>
         /// <param name="fetch">Gets the published ones. Run on a background thread; the list is usable meanwhile.</param>
-        public FirmwareRollbackDialog(string running, IEnumerable<Build> kept, FetchBuilds fetch)
+        public FirmwareRollbackDialog(string board, string running, IEnumerable<Build> kept, FetchBuilds fetch)
         {
             InitializeComponent();
             DialogScaling.Apply(this);
 
-            txtRunning.Text = "Running now: " + running;
+            if (!string.IsNullOrEmpty(board))
+                Title = "Available firmware for the " + board + " controller";
+            txtRunning.Text = "You have: " + running;
             txtGitHub.Text = "Looking on GitHub...";
             dgrBuilds.ItemsSource = builds = new ObservableCollection<Build>(kept);
             dgrBuilds.SelectedIndex = 0;
