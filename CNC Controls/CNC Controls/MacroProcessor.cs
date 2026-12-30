@@ -1308,6 +1308,87 @@ namespace CNC.Controls
             EmitClearG54(L);
         }
 
+        /// <summary>
+        /// What EmitMachineFrame and G49 take away - G54's offsets and rotation, the tool length offset and
+        /// the selected coordinate system - so a probing program can put it back when it is done.
+        /// </summary>
+        /// <remarks>
+        /// 2026-12-29: a fixture's Test position, run straight after Setup, left G54 at zero. The next thing
+        /// pressed was the height map, whose first point was then off the end of the table (ALARM:2). The
+        /// tool length offset belongs with it: an origin put back without it would be wrong by the
+        /// difference in tool length, and could cut that much too deep.
+        /// </remarks>
+        public class WorkFrame
+        {
+            private string wcs;
+            private double x, y, z, rotation, tlo;
+            private bool tloActive;
+            private string modal;
+
+            /// <summary>
+            /// Read the frame from the controller now. Null when it cannot be read in full, or when a G92 is
+            /// in force: the probing macros cancel that one, and G54 alone would then be a different origin.
+            /// </summary>
+            public static WorkFrame Read(GrblViewModel model)
+            {
+                if (model == null || !GrblParserState.Get(model) || !GrblWorkParameters.Get(model))
+                    return null;
+
+                var g54 = GrblWorkParameters.GetCoordinateSystem("G54");
+                var g92 = GrblWorkParameters.GetCoordinateSystem("G92");
+                double tlo = GrblWorkParameters.ToolLengtOffset.Z;
+                bool tloActive = model.IsToolOffsetActive;
+
+                if (g54 == null || double.IsNaN(g54.X) || double.IsNaN(g54.Y) || double.IsNaN(g54.Z) || double.IsNaN(g54.Rotation)
+                     || (g92 != null && !(IsZero(g92.X) && IsZero(g92.Y) && IsZero(g92.Z)))
+                     || (tloActive && double.IsNaN(tlo))
+                     || string.IsNullOrEmpty(GrblParserState.WorkOffset))
+                    return null;
+
+                return new WorkFrame { wcs = GrblParserState.WorkOffset, x = g54.X, y = g54.Y, z = g54.Z, rotation = g54.Rotation, tloActive = tloActive, tlo = tlo, modal = ReadModal() };
+            }
+
+            // The modes the probing programs set (G21 G90 G94 G17 and a feed rate), as words that put back
+            // whichever of them were different. From the $G reply Read has just asked for.
+            private static string ReadModal()
+            {
+                string words = string.Empty;
+                foreach (string g in new[] { "G18", "G19", "G20", "G91", "G93", "G95" })
+                    if (GrblParserState.IsActive(g) != null)
+                        words += " " + g;
+                double feed;
+                if (double.TryParse(GrblParserState.IsActive("F"), NumberStyles.Float, CultureInfo.InvariantCulture, out feed) && feed > 0d
+                     && GrblParserState.IsActive("G93") == null)
+                    words += string.Format(CultureInfo.InvariantCulture, " F{0:0.0###}", feed);
+                return words.Trim();
+            }
+
+            /// <summary>Is the controller back to this frame? False when the other one could not be read.</summary>
+            public bool Matches(WorkFrame now)
+            {
+                return now != null && now.wcs == wcs && now.tloActive == tloActive
+                    && Math.Abs(now.x - x) < 0.002d && Math.Abs(now.y - y) < 0.002d && Math.Abs(now.z - z) < 0.002d
+                    && Math.Abs(now.rotation - rotation) < 0.001d
+                    && (!tloActive || Math.Abs(now.tlo - tlo) < 0.002d);
+            }
+
+            private static bool IsZero(double v) { return double.IsNaN(v) || v == 0d; }
+
+            public void EmitRestore(System.Action<string> L)
+            {
+                L("(--- put back the work origin and tool length offset ---)");
+                L("G21 G90 G94 G17");
+                EmitWcsWrite(L, string.Format(CultureInfo.InvariantCulture, "G10 L2 P1 X{0:0.0###} Y{1:0.0###} Z{2:0.0###}{3}", x, y, z,
+                    GrblInfo.RotationSupported ? string.Format(CultureInfo.InvariantCulture, " R{0:0.0#####}", rotation) : string.Empty));
+                if (tloActive)
+                    L(string.Format(CultureInfo.InvariantCulture, "G43.1 Z{0:0.0###}", tlo));
+                if (wcs != "G54")
+                    L(wcs);
+                if (modal != string.Empty)
+                    L(modal);
+            }
+        }
+
         // ---- tool length offset for the tool ALREADY in the spindle ------------------------------------
         //
         // Moved here from StartJobView 2026-09-14, unchanged, so the stepper-calibration wizards can use the

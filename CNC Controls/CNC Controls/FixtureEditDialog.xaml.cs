@@ -398,6 +398,10 @@ namespace CNC.Controls
             b.AppendLine("O<pvisecorner> CALL [#<_lv_rad>]");
             b.AppendLine(string.Format("G53 G1 F1000 X[#<_corner_x>] Y[#<_corner_y>] Z[#<_corner_z> + {0}]", zMargin.ToInvariantString("0.0##")));
 
+            if (!TakeWorkFrame("Set position"))
+                return;
+            workFrame.EmitRestore(l => b.AppendLine(l));
+
             SetBusy(true);
             model.Message = "Probing the fixed jaw's corner...";
 
@@ -418,8 +422,96 @@ namespace CNC.Controls
             {
                 // Aborted before streaming even started (PREREQ failed) - unhook here instead of waiting forever.
                 model.PropertyChanged -= handler;
+                frameTaken = false;
                 SetBusy(false);
             }
+        }
+
+        // The work origin, tool length offset and modes as they were before the current probing run, which
+        // needs them cleared. The run leaves nothing behind but its result: its program puts them back when
+        // it passes, and RestoreWhenIdle does when it fails.
+        private MacroProcessor.WorkFrame workFrame;
+        // Taken and not yet put back - reading again now would only record the cleared values.
+        private bool frameTaken;
+
+        // Refuses when there is nothing certain to put back, before anything has moved.
+        private bool TakeWorkFrame(string title)
+        {
+            if (frameTaken)
+                return true;
+
+            workFrame = MacroProcessor.WorkFrame.Read(model);
+            if (workFrame == null)
+            {
+                AppDialogs.Show(Window.GetWindow(this),
+                    "The work origin could not be read, or a G92 offset is active, so it could not be put back afterwards. Nothing has moved.\n\n" +
+                    "If a G92 offset is active, clear it with G92.1. Then try again.",
+                    title, MessageBoxButton.OK, MessageBoxImage.Warning);
+                return false;
+            }
+            return frameTaken = true;
+        }
+
+        // Ask the controller whether the frame really is back. Empty when it is, a warning to show when not.
+        private string CheckRestored()
+        {
+            frameTaken = false;
+            bool ok = workFrame.Matches(MacroProcessor.WorkFrame.Read(model));
+            CNC.Core.DebugLog.Write("fixture", "work origin and tool length offset put back: " + ok);
+            return ok ? string.Empty : " The work origin was not put back - run Setup again before you cut.";
+        }
+
+        // A failed run stopped before its own restore lines. G10 is refused in alarm, so this waits for the
+        // operator to clear it - and still does it if they have closed this window by then.
+        private void RestoreWhenIdle(string message)
+        {
+            var link = Comms.com;
+            System.ComponentModel.PropertyChangedEventHandler waiter = null;
+
+            System.Action restore = () =>
+            {
+                // the delay is the one RecoverFromFailedSpoilboardSearch uses after an unlock
+                var timer = new System.Windows.Threading.DispatcherTimer { Interval = TimeSpan.FromMilliseconds(400) };
+                timer.Tick += (s, e) =>
+                {
+                    timer.Stop();
+                    if (!frameTaken || _probing || Comms.com != link)
+                        return;     // another run has taken it over, or this is a different controller now
+
+                    var b = new StringBuilder();
+                    b.AppendLine("(Put back the work origin after a failed probe)");
+                    b.AppendLine("(PREREQ, connected, noalarm)");
+                    workFrame.EmitRestore(l => b.AppendLine(l));
+
+                    var started = new RunStarted();
+                    var handler = WatchAsyncCompletion(() => model.Message = message + CheckRestored(), started);
+                    if (MacroProcessor.Run(model, "Restore work origin", b.ToString(), false))
+                        started.Value = true;
+                    else
+                    {
+                        model.PropertyChanged -= handler;
+                        model.Message = message + CheckRestored();
+                    }
+                };
+                timer.Start();
+            };
+
+            if (model.GrblState.State == GrblStates.Idle)
+            {
+                model.Message = message;
+                restore();
+                return;
+            }
+
+            model.Message = message + " The work origin is put back when you unlock.";
+            waiter = (s, e) =>
+            {
+                if (e.PropertyName != nameof(GrblViewModel.GrblState) || model.GrblState.State != GrblStates.Idle)
+                    return;
+                model.PropertyChanged -= waiter;
+                Dispatcher.BeginInvoke(restore);
+            };
+            model.PropertyChanged += waiter;
         }
 
         // Mutable "has the run genuinely started" flag, set by the CALLER right after MacroProcessor.Run
@@ -495,10 +587,13 @@ namespace CNC.Controls
             if (ok)
                 fx.Coords = coords;   // setter resets PositionValidated - set true right after
             fx.PositionValidated = ok;
-            model.Message = ok ? "Jaw corner probed and saved." : "Jaw corner probe failed or alarmed - position not saved.";
             UpdatePositionDisplay();
             UpdateTestPositionEnabled();
             SetBusy(false);
+            if (ok)
+                model.Message = "Jaw corner probed and saved." + CheckRestored();
+            else
+                RestoreWhenIdle("Jaw corner probe failed or alarmed - position not saved.");
         }
 
         // Run the REAL spoilboard probe search (the same 12 mm-capped G38.2 pcorner.macro's DISCOVER phase
@@ -742,6 +837,10 @@ namespace CNC.Controls
                 b.AppendLine("(PRINT, Corner located - CX=#<_corner_x> CY=#<_corner_y>)");
             }
 
+            if (!TakeWorkFrame("Test position"))
+                return;
+            workFrame.EmitRestore(l => b.AppendLine(l));
+
             // The G91 G1 retract lines above are feed moves, so MacroProcessor.Flush routes this through the
             // ASYNC streamed job path, not the synchronous MDI path (see WatchAsyncCompletion's comment) - Run()
             // returns as soon as the stream is kicked off, well before the probe actually happens. Reading
@@ -759,6 +858,7 @@ namespace CNC.Controls
             else
             {
                 model.PropertyChanged -= handler;
+                frameTaken = false;
                 SetBusy(false);
             }
         }
@@ -851,9 +951,10 @@ namespace CNC.Controls
             // the same stay-put-program machinery as a wizard tool, and that banner fires synchronously as part
             // of the Idle transition, before this deferred callback runs. Re-assert a clear final message here,
             // same as OnViseCornerProbeDone already does for Set position.
-            model.Message = fx.PositionValidated
-                ? "Test position OK - fixture position set from the probed corner." + (cornerDelta ?? string.Empty)
-                : "Test position failed or alarmed - not validated.";
+            if (fx.PositionValidated)
+                model.Message = "Test position OK - fixture position set from the probed corner." + (cornerDelta ?? string.Empty) + CheckRestored();
+            else
+                RestoreWhenIdle("Test position failed or alarmed - not validated.");
         }
 
         // Unlock the probe-fail alarm ($X - no full reset needed, nothing actually faulted) and retract to the
@@ -878,6 +979,7 @@ namespace CNC.Controls
                 b.AppendLine("(PREREQ, connected, homed, noalarm)");
                 b.AppendLine("G21 G90");
                 b.AppendLine(string.Format("G53G0Z{0}", savedZ.ToInvariantString("0.0##")));
+                workFrame.EmitRestore(l => b.AppendLine(l));
 
                 var started = new RunStarted();
                 var handler = WatchAsyncCompletion(() => { if (alreadyTriggered) PromptProbeStuck(); else PromptRetryCloserToSpoilboard(savedZ); }, started);
@@ -888,7 +990,7 @@ namespace CNC.Controls
                 {
                     model.PropertyChanged -= handler;
                     SetBusy(false);
-                    model.Message = "Test position failed - could not retract automatically. Jog clear by hand.";
+                    RestoreWhenIdle("Test position failed - could not retract automatically. Jog clear by hand.");
                 }
             };
             timer.Start();
@@ -898,6 +1000,7 @@ namespace CNC.Controls
         private void PromptProbeStuck()
         {
             SetBusy(false);
+            string originNote = CheckRestored();
 
             AppDialogs.Show(
                 "Test position failed - the probe was already triggered when a search was about to start, so the " +
@@ -906,7 +1009,7 @@ namespace CNC.Controls
                 "shorted. The probe light should be off. Then press Test position again.",
                 "Test position", MessageBoxButton.OK, MessageBoxImage.Warning);
 
-            model.Message = "Test position failed - the probe was already triggered. Check it, then press Test position again.";
+            model.Message = "Test position failed - the probe was already triggered. Check it, then press Test position again." + originNote;
         }
 
         // The machine is back at the saved Z and unlocked - explain why it failed and what to do about it.
@@ -927,6 +1030,7 @@ namespace CNC.Controls
         private void PromptRetryCloserToSpoilboard(double savedZ)
         {
             SetBusy(false);
+            string originNote = CheckRestored();
 
             // SAY THE NUMBERS, AND NAME THE CAUSE THAT IS NOT THE PROBE. The message used to explain the
             // 12 mm rule in the abstract and then talk only about the probe and the staged object - so an
@@ -948,7 +1052,7 @@ namespace CNC.Controls
                 "offer to use the new position.", savedZ, savedZ - 12d),
                 "Test position", MessageBoxButton.OK, MessageBoxImage.Warning);
 
-            model.Message = "Test position failed - jog closer to the surface, then press Test position again.";
+            model.Message = "Test position failed - jog closer to the surface, then press Test position again." + originNote;
         }
 
         private void SelectKind(FixtureKind kind)
