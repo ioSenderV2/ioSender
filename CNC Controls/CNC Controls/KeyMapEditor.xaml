@@ -73,11 +73,38 @@
                                Text="Click a binding to set it, then press the key combination. Use Clear to unbind. Jog keys are single keys (modifiers are applied live: Ctrl = step, Shift = fast)."/>
 
                     <StackPanel Grid.Row="1" Margin="2,0,2,6">
-                        <WrapPanel Margin="0,0,0,6">
-                            <Button x:Uid="btn_importKeypad" Content="Import keypad..." Click="ImportKeypad_Click" Padding="10,4" Margin="0,0,10,0"
-                                    ToolTip="Use a separate number pad or small keyboard as extra buttons. Press its keys, name them, then assign them here. Open it again to rename keys or remove the keypad."/>
-                            <TextBlock x:Name="lblKeypads" VerticalAlignment="Center" TextWrapping="Wrap" Foreground="#FF505050"/>
-                        </WrapPanel>
+                        <Border Margin="0,0,0,8" Padding="10,6" Background="#FFF3F4F6" BorderBrush="#FFE0E0E0" BorderThickness="1">
+                            <StackPanel>
+                                <TextBlock x:Uid="txt_keypadsHead" Text="Keypads" FontWeight="SemiBold" Margin="0,0,0,4"/>
+                                <TextBlock x:Name="txtNoKeypads" x:Uid="txt_noKeypads" Foreground="#FF505050" TextWrapping="Wrap" Margin="0,0,0,6"
+                                           Text="None yet. A separate number pad or small keyboard can be used as extra buttons."/>
+                                <ItemsControl x:Name="lstKeypads" Grid.IsSharedSizeScope="True" Focusable="False">
+                                    <ItemsControl.ItemTemplate>
+                                        <DataTemplate>
+                                            <Grid Margin="0,0,0,4">
+                                                <Grid.ColumnDefinitions>
+                                                    <ColumnDefinition Width="Auto" SharedSizeGroup="KeypadName"/>
+                                                    <ColumnDefinition Width="Auto" SharedSizeGroup="KeypadKeys"/>
+                                                    <ColumnDefinition Width="Auto"/>
+                                                    <ColumnDefinition Width="Auto"/>
+                                                </Grid.ColumnDefinitions>
+                                                <TextBlock Grid.Column="0" Text="{Binding Name}" VerticalAlignment="Center" MaxWidth="260" TextTrimming="CharacterEllipsis" Margin="0,0,16,0"/>
+                                                <TextBlock Grid.Column="1" Text="{Binding Summary}" VerticalAlignment="Center" Foreground="#FF505050" Margin="0,0,16,0"/>
+                                                <Button x:Uid="btn_editKeypad" Grid.Column="2" Content="Edit..." Tag="{Binding Pad}" Click="EditKeypad_Click" Padding="10,4" Margin="0,0,8,0"
+                                                        ToolTip="Rename this keypad and its keys, add keys, and choose what each key does."/>
+                                                <Button x:Uid="btn_removeKeypad" Grid.Column="3" Content="Remove" Tag="{Binding Pad}" Click="RemoveKeypad_Click" Padding="10,4"
+                                                        ToolTip="Forget this keypad and everything assigned to its keys."/>
+                                            </Grid>
+                                        </DataTemplate>
+                                    </ItemsControl.ItemTemplate>
+                                </ItemsControl>
+                                <DockPanel>
+                                    <Button x:Uid="btn_addKeypad" DockPanel.Dock="Left" Content="Add keypad..." Click="AddKeypad_Click" Padding="10,4" Margin="0,0,12,0" VerticalAlignment="Top"
+                                            ToolTip="Press the keys of a separate number pad or small keyboard and name them."/>
+                                    <TextBlock x:Name="lblKeypads" VerticalAlignment="Center" TextWrapping="Wrap" Foreground="#FF505050"/>
+                                </DockPanel>
+                            </StackPanel>
+                        </Border>
                         <TextBlock x:Uid="txt_groupedHelp" Foreground="#FF707070" TextWrapping="Wrap"
                                    Text="Grouped by function. Right-click a group header for expand/collapse/reset; right-click a row to reset it. Changed bindings are highlighted. A Presets row at the top of a group sets every row under it at once."/>
                         <!-- Its own paragraph, in the operator's own words. This is an invisible mode

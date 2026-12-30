@@ -1,7 +1,8 @@
 /*
  * KeypadImportDialog.xaml.cs - part of CNC Controls library
  *
- * Import a keypad: press its keys, name them. The first press picks the device. See Keypads.cs.
+ * Add a keypad or edit one: press its keys, name them, choose what they do. When adding, the first press
+ * picks the device. See Keypads.cs.
  */
 
 using System;
@@ -17,6 +18,15 @@ using CNC.Core;
 
 namespace CNC.Controls
 {
+    /// <summary>Something a keypad key can be assigned to.</summary>
+    public class KeypadFunction
+    {
+        public string Action { get; set; }      // empty for "nothing"
+        public string Name { get; set; }
+        public string Group { get; set; }
+        public string Text { get { return string.IsNullOrEmpty(Group) ? Name : Group + ": " + Name; } }
+    }
+
     public partial class KeypadImportDialog : Window
     {
         public class Row : INotifyPropertyChanged
@@ -24,38 +34,56 @@ namespace CNC.Controls
             public KeypadKey Key;
             public string Label { get { return Key.Label; } set { Key.Label = value; PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(Label))); } }
             public string Sends { get { return Key.Sends; } }
-            public string Does { get; set; }
+            public string Action { get { return Key.Action ?? string.Empty; } set { Key.Action = string.IsNullOrEmpty(value) ? null : value; } }
             public event PropertyChangedEventHandler PropertyChanged;
         }
 
         private const double HeardEnough = 0.6;
 
         private readonly ObservableCollection<Row> rows = new ObservableCollection<Row>();
-        private readonly Func<string, string> describe;
-        private readonly List<string> functionNames;
+        private readonly Keypad editing;
         private readonly string waitingText;
         private string deviceId;
         private Row current;
         private SpeechRecognitionEngine ear;
 
-        /// <param name="describe">Action identity to its name in the list of bindings.</param>
-        /// <param name="functionNames">Those names, so they can be spoken.</param>
-        public KeypadImportDialog(Func<string, string> describe, IEnumerable<string> functionNames)
+        /// <summary>What the "Assigned to" dropdowns offer.</summary>
+        public List<KeypadFunction> Functions { get; private set; }
+
+        /// <param name="editing">The keypad to edit; null to add one.</param>
+        /// <param name="functions">What its keys can be assigned to.</param>
+        public KeypadImportDialog(Keypad editing, IEnumerable<KeypadFunction> functions)
         {
+            Functions = new[] { new KeypadFunction { Action = string.Empty, Name = "-" } }.Concat(functions).ToList();
+            // An assignment whose function is gone (a deleted macro) still shows as what it is.
+            foreach (var k in Keypads.Items.SelectMany(p => p.Keys).Where(k => k.IsAssigned))
+                if (!Functions.Any(f => f.Action == k.Action))
+                    Functions.Add(new KeypadFunction { Action = k.Action, Name = k.Action + " (missing)" });
+
             InitializeComponent();
             DialogScaling.Apply(this);
-            this.describe = describe;
-            this.functionNames = functionNames.ToList();
-            waitingText = txtLast.Text;
+            this.editing = editing;
+            waitingText = editing == null ? txtLast.Text : "Press a key to find it.";
             grid.ItemsSource = rows;
 
             var area = SystemParameters.WorkArea;
             Width = Math.Min(Width * Math.Max(1d, AppConfig.Settings.Base.UiScale), area.Width * 0.95);
             Height = Math.Min(Height * Math.Max(1d, AppConfig.Settings.Base.UiScale), area.Height * 0.95);
 
+            if (editing != null)
+            {
+                Title = "Edit keypad";
+                txtHelp.Text = "Tap a name to change it, and choose what each key does. Press a key on the keypad to jump to it, or to add one that is missing.";
+                btnRestart.Visibility = Visibility.Collapsed;
+                deviceId = editing.Id;
+                LoadKeys(editing);
+                btnDone.IsEnabled = true;
+                ShowLast(string.Empty);
+            }
+
             Loaded += (s, e) =>
             {
-                Keypads.CaptureDevice = null;
+                Keypads.CaptureDevice = deviceId;       // an edited keypad is the only one listened to
                 Keypads.Capture = OnPress;
                 Keypads.CaptureBlocked = OnBlocked;
                 Keypads.Update();
@@ -99,18 +127,20 @@ namespace CNC.Controls
             deviceId = press.DeviceId;
             var known = Keypads.Items.FirstOrDefault(p => p.Id == deviceId);
             if (known != null)
-            {
-                txtName.Text = known.Name;
-                foreach (var k in known.Keys)
-                    rows.Add(new Row { Key = k.Clone(), Does = k.IsAssigned ? describe(k.Action) : null });
-            }
+                LoadKeys(known);
             else
             {
                 string name = RemoteDevices.ProductName(press.DevicePath);
                 txtName.Text = string.IsNullOrWhiteSpace(name) || name.Length > 24 ? "Keypad" + (Keypads.Items.Count == 0 ? string.Empty : " " + (Keypads.Items.Count + 1)) : name.Trim();
             }
             btnRestart.IsEnabled = true;
-            btnRemove.IsEnabled = known != null;
+        }
+
+        private void LoadKeys(Keypad pad)
+        {
+            txtName.Text = pad.Name;
+            foreach (var k in pad.Keys)
+                rows.Add(new Row { Key = k.Clone() });
         }
 
         // Windows' name for the special key just pressed, a moment behind the press itself.
@@ -129,8 +159,13 @@ namespace CNC.Controls
             foreach (var r in rows.Where(r => string.IsNullOrWhiteSpace(r.Key.Label)))
                 r.Key.Label = r.Key.Sends;
 
-            var list = Keypads.Items.Where(p => p.Id != deviceId).ToList();
-            list.Add(new Keypad { Id = deviceId, Name = name, Keys = rows.Select(r => r.Key).ToList() });
+            var list = Keypads.Items.ToList();
+            var pad = new Keypad { Id = deviceId, Name = name, Keys = rows.Select(r => r.Key).ToList() };
+            int at = list.FindIndex(p => p.Id == deviceId);
+            if (at < 0)
+                list.Add(pad);
+            else
+                list[at] = pad;
             Keypads.Items = list;
             AppConfig.Settings.Save();
             DialogResult = true;
@@ -148,18 +183,8 @@ namespace CNC.Controls
             current = null;
             rows.Clear();
             txtName.Text = string.Empty;
-            btnDone.IsEnabled = btnRestart.IsEnabled = btnRemove.IsEnabled = false;
+            btnDone.IsEnabled = btnRestart.IsEnabled = false;
             ShowLast(string.Empty);
-        }
-
-        private void Remove_Click(object sender, RoutedEventArgs e)
-        {
-            if (AppDialogs.Show(this, "Remove " + txtName.Text + " and everything assigned to its keys?", "Import keypad",
-                                MessageBoxButton.YesNo, MessageBoxImage.Question, MessageBoxResult.No, "RemoveKeypad") != MessageBoxResult.Yes)
-                return;
-            Keypads.Items = Keypads.Items.Where(p => p.Id != deviceId).ToList();
-            AppConfig.Settings.Save();
-            DialogResult = true;
         }
 
         private void Drop_Click(object sender, RoutedEventArgs e)
@@ -182,6 +207,24 @@ namespace CNC.Controls
             var row = box.DataContext as Row;
             if (row != null && box.IsKeyboardFocusWithin)
                 row.Key.Label = box.Text;
+        }
+
+        private void Function_Closed(object sender, EventArgs e)
+        {
+            var box = (ComboBox)sender;
+            var row = box.DataContext as Row;
+            if (row != null && box.SelectedValue != null)
+                row.Action = (string)box.SelectedValue;
+            grid.Focus();
+        }
+
+        // The wheel scrolls the list. On a closed dropdown it would change the assignment instead.
+        private void Function_Wheel(object sender, MouseWheelEventArgs e)
+        {
+            if (((ComboBox)sender).IsDropDownOpen)
+                return;
+            e.Handled = true;
+            (System.Windows.Media.VisualTreeHelper.GetParent((ComboBox)sender) as UIElement)?.RaiseEvent(new MouseWheelEventArgs(e.MouseDevice, e.Timestamp, e.Delta) { RoutedEvent = MouseWheelEvent });
         }
 
         private void Name_GotFocus(object sender, KeyboardFocusChangedEventArgs e)
@@ -220,7 +263,7 @@ namespace CNC.Controls
             try
             {
                 // Letters, digits and spaces only: the recogniser refuses some punctuation.
-                var phrases = words.Concat(functionNames.Select(n => new string(n.Select(c => char.IsLetterOrDigit(c) ? c : ' ').ToArray())))
+                var phrases = words.Concat(Functions.Select(f => f.Name).Select(n => new string(n.Select(c => char.IsLetterOrDigit(c) ? c : ' ').ToArray())))
                                    .Select(p => string.Join(" ", p.Split(new[] { ' ' }, StringSplitOptions.RemoveEmptyEntries)).ToLowerInvariant())
                                    .Where(p => p.Length > 0).Distinct().ToArray();
                 ear = new SpeechRecognitionEngine();
@@ -233,7 +276,7 @@ namespace CNC.Controls
             {
                 StopVoice();
                 chkVoice.IsChecked = false;
-                AppDialogs.Show(this, "Windows speech recognition isn't available: " + ex.Message, "Import keypad", MessageBoxButton.OK, MessageBoxImage.Information, MessageBoxResult.OK, "KeypadVoice");
+                AppDialogs.Show(this, "Windows speech recognition isn't available: " + ex.Message, "Keypad", MessageBoxButton.OK, MessageBoxImage.Information, MessageBoxResult.OK, "KeypadVoice");
             }
         }
 

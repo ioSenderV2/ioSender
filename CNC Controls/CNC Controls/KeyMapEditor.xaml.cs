@@ -489,24 +489,73 @@ namespace CNC.Controls
         // A pad key is a binding OF ITS OWN, beside the keyboard shortcut rather than instead of it: the
         // assignment is stored on the pad's key, so it saves at once like the dropdown rows.
 
-        private void ImportKeypad_Click(object sender, RoutedEventArgs e)
+        /// <summary>One line of the keypad list.</summary>
+        public class KeypadRow
+        {
+            public Keypad Pad { get; set; }
+            public string Name { get { return Pad.Name; } }
+            public string Summary
+            {
+                get { return string.Format("{0} keys, {1} assigned", Pad.Keys.Count, Pad.Keys.Count(k => k.IsAssigned)); }
+            }
+        }
+
+        private void AddKeypad_Click(object sender, RoutedEventArgs e)
+        {
+            OpenKeypad(null);
+        }
+
+        private void EditKeypad_Click(object sender, RoutedEventArgs e)
+        {
+            OpenKeypad((sender as FrameworkElement)?.Tag as Keypad);
+        }
+
+        private void OpenKeypad(Keypad pad)
+        {
+            StopCapturing();
+
+            var functions = rows.Where(r => r.ActionId != null)
+                                .OrderBy(r => r.CategoryOrder).ThenBy(r => r.Category).ThenBy(r => r.SortKey).ThenBy(r => r.Label)
+                                .Select(r => new KeypadFunction { Action = r.ActionId, Name = r.Label, Group = r.Category });
+
+            if (new KeypadImportDialog(pad, functions) { Owner = Window.GetWindow(this) }.ShowDialog() == true)
+                KeypadsChanged();
+            else
+            {
+                Keypads.Update();
+                ShowKeypads(null);
+            }
+        }
+
+        private void RemoveKeypad_Click(object sender, RoutedEventArgs e)
+        {
+            var pad = (sender as FrameworkElement)?.Tag as Keypad;
+            if (pad == null)
+                return;
+
+            StopCapturing();
+            if (AppDialogs.Show("Remove " + pad.Name + " and everything assigned to its keys?", "Remove keypad",
+                                MessageBoxButton.YesNo, MessageBoxImage.Question, MessageBoxResult.No, "RemoveKeypad") != MessageBoxResult.Yes)
+                return;
+
+            Keypads.Items = Keypads.Items.Where(p => p.Id != pad.Id).ToList();
+            AppConfig.Settings.Save();
+            KeypadsChanged();
+        }
+
+        private void StopCapturing()
         {
             if (capturing != null)
             {
                 capturing.Capturing = false;
                 capturing = null;
             }
+        }
 
-            var names = rows.Where(r => r.ActionId != null).ToList();
-            var dlg = new KeypadImportDialog(
-                action => names.FirstOrDefault(r => r.ActionId == action)?.Label ?? action,
-                names.Select(r => r.Label)) { Owner = Window.GetWindow(this) };
-
-            if (dlg.ShowDialog() == true)
-            {
-                Commit();       // LoadRows starts over from the saved bindings
-                LoadRows();
-            }
+        private void KeypadsChanged()
+        {
+            Commit();       // LoadRows starts over from the saved bindings
+            LoadRows();
             Keypads.Update();
             ShowKeypads(null);
         }
@@ -548,8 +597,9 @@ namespace CNC.Controls
         private void ShowKeypads(string note)
         {
             keypadNote = note != null;
-            lblKeypads.Text = note ?? string.Join("     ", Keypads.Items.Select(p =>
-                string.Format("{0}: {1} keys, {2} assigned", p.Name, p.Keys.Count, p.Keys.Count(k => k.IsAssigned))));
+            lblKeypads.Text = note ?? string.Empty;
+            lstKeypads.ItemsSource = Keypads.Items.Select(p => new KeypadRow { Pad = p }).ToList();
+            txtNoKeypads.Visibility = Keypads.Items.Count == 0 ? Visibility.Visible : Visibility.Collapsed;
         }
 
         private void Binding_Click(object sender, RoutedEventArgs e)
