@@ -92,13 +92,25 @@
                 <RowDefinition Height="*"/>
                 <RowDefinition Height="Auto"/>
             </Grid.RowDefinitions>
-            <TextBlock x:Name="txtPanelHeader" Grid.Row="0" Text="Add a toolpath to get started" FontWeight="SemiBold" Margin="0,0,0,6"/>
+            <TextBlock x:Name="txtPanelHeader" Grid.Row="0" FontSize="15" FontWeight="SemiBold" Margin="0,0,0,6"/>
             <ScrollViewer Grid.Row="1" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
                 <!-- Cycle (not the default Continue, which lets Tab walk OUT of this panel once it runs out
                      of focusable fields here - e.g. Tab on the grid pattern's last field, Y spacing, was
                      landing in the main window's menu) - wraps back to the first focusable field in whichever
                      of pnlToolpath/pnlOperation is actually visible instead of escaping the tab entirely. -->
                 <StackPanel Orientation="Vertical" KeyboardNavigation.TabNavigation="Cycle">
+
+                    <!-- ===== Nothing selected: what can be cut, as buttons - see WorkOrderGuide ===== -->
+                    <StackPanel x:Name="pnlGuide">
+                        <TextBlock x:Uid="txt_woguidehead" Text="What do you want to cut?" FontSize="22" FontWeight="SemiBold" TextWrapping="Wrap"/>
+                        <TextBlock x:Uid="txt_woguidehow" FontSize="14" TextWrapping="Wrap" Margin="0,4,0,10"
+                                   Text="Pick a shape, then choose what to do with it: cut it out, pocket it, drill it, chamfer it. Stack as many cuts on a shape as you like, and as many shapes on the stock. Generate turns the whole list into one program."/>
+                        <UniformGrid x:Name="pnlGuideShapes" Columns="1" SizeChanged="GuideGrid_SizeChanged"/>
+                        <TextBlock x:Uid="txt_woguideexample" FontSize="13" Foreground="#4A525A" TextWrapping="Wrap" Margin="0,8,0,0"
+                                   Text="Example: a counterbored screw hole is one circle with two cuts, a shallow bore for the head and a drill all the way through. Give it a pattern and it becomes four holes."/>
+                        <TextBlock x:Name="txtGuideEdit" x:Uid="txt_woguideedit" FontSize="13" Foreground="#4A525A" TextWrapping="Wrap" Margin="0,8,0,0"
+                                   Text="To change something you already have, click it in the list on the left."/>
+                    </StackPanel>
 
                     <!-- ===== Toolpath (geometry) ===== -->
                     <StackPanel x:Name="pnlToolpath" Visibility="Collapsed">
@@ -233,6 +245,15 @@
                                       ToolTip="Skip the park and jog-to-touch, and cut on the origin that is already set. Tick this after the Height Map tab's Full work surface has run: it puts X0 Y0 on the table corner and Z0 on the highest point it probed, which beats a single eyeballed touch - one touch cannot tell you whether you hit a high spot or a low one."/>
                         </StackPanel>
 
+                        <!-- The second step: a shape with no cuts on it yet. Above the pattern, which can wait. -->
+                        <Border x:Name="pnlGuideCuts" Visibility="Collapsed" Margin="0,10,0,0" Padding="10,8,4,4"
+                                Background="#EEF5FB" BorderBrush="#1F6FB2" BorderThickness="1" CornerRadius="4">
+                            <StackPanel>
+                                <TextBlock x:Uid="txt_woguidecuts" Text="What do you want to do with it?" FontSize="17" FontWeight="SemiBold" TextWrapping="Wrap" Margin="0,0,0,8"/>
+                                <UniformGrid x:Name="pnlGuideCutList" Columns="1" SizeChanged="GuideGrid_SizeChanged"/>
+                            </StackPanel>
+                        </Border>
+
                         <!-- Pattern: repeats this toolpath - geometry AND all its operations - at each instance
                              position. The X/Y above stays the anchor: a grid grows from it, a circle orbits it.
                              Not offered on Indirect - it already IS a single repeat of another toolpath at a
@@ -340,8 +361,6 @@
                 <RowDefinition Height="Auto"/>
             </Grid.RowDefinitions>
             <StackPanel Grid.Row="0">
-                <TextBlock x:Uid="hlp_woBody" TextWrapping="Wrap" Margin="0,0,0,6" Foreground="#24292F"
-                           Text="Add a toolpath, pick its geometry and place it on the stock, then add the operations that cut it - pocket, contour, finishing passes, chamfer. Run builds every toolpath into one program, in the order listed."/>
                 <!-- The stock this work order was authored for, and what to do when it isn't what Setup says.
                      Hidden entirely when the two agree, which is the normal case - see UpdateStockBanner. -->
                 <Border x:Name="pnlStockBanner" Visibility="Collapsed" Margin="0,0,0,6" Padding="8,6"

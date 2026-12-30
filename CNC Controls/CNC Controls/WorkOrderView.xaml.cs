@@ -183,7 +183,7 @@ namespace CNC.Controls
 
         #region Composition (add / remove / reorder)
 
-        // Reached by clicking the tree's own "<Add Toolpath>" placeholder row: pick the geometry first, since
+        // Reached by clicking the tree's own "+ Add toolpath" placeholder row: pick the geometry first, since
         // that's what decides which operations are even possible on it. Mirrors OpenOperationPicker below.
         private void OpenAddToolpathPicker(UIElement anchor)
         {
@@ -251,7 +251,7 @@ namespace CNC.Controls
             return prefix + " " + n;
         }
 
-        // Reached by clicking a toolpath's "<add operation>" placeholder row. Opening is deferred to Background
+        // Reached by clicking a toolpath's "+ Add operation" placeholder row. Opening is deferred to Background
         // priority so the click that triggered it is fully done first - a menu opened synchronously inside the
         // click gets closed again by that same click's remaining input events.
         private void OpenOperationPicker(WorkOrderToolpath tp, UIElement anchor)
@@ -271,15 +271,51 @@ namespace CNC.Controls
                     var item = new MenuItem { Header = WorkOrderRules.OpLabel(kind), Tag = kind };
                     item.Click += (s, ev) =>
                     {
-                        var op = NewOperation((WorkOrderOpKind)((MenuItem)s).Tag, tp);
-                        tp.Operations.Add(op);
-                        RebuildTree(op);
-                        OnWorkOrderChanged();
+                        AddOperation(tp, NewOperation((WorkOrderOpKind)((MenuItem)s).Tag, tp));
                     };
                     menu.Items.Add(item);
                 }
                 menu.IsOpen = true;
             }), System.Windows.Threading.DispatcherPriority.Background);
+        }
+
+        private void AddOperation(WorkOrderToolpath tp, WorkOrderOperation op)
+        {
+            tp.Operations.Add(op);
+            RebuildTree(op);
+            OnWorkOrderChanged();
+        }
+
+        // What the middle panel offers when there is nothing to edit there: shapes when nothing is selected,
+        // cuts when the selected shape has none. See WorkOrderGuide.
+        private void UpdateGuide()
+        {
+            bool shapes = selectedToolpath == null && selectedOp == null;
+            Show(pnlGuide, shapes);
+            Show(txtPanelHeader, !shapes);
+            if (shapes)
+            {
+                WorkOrderGuide.FillShapes(pnlGuideShapes, workOrder, AddToolpath);
+                Show(txtGuideEdit, workOrder.Toolpaths.Count > 0);
+            }
+
+            var tp = selectedToolpath;
+            bool cuts = selectedOp == null && tp != null && tp.Operations.Count == 0 && WorkOrderGuide.HasCuts(tp);
+            Show(pnlGuideCuts, cuts);
+            if (cuts)
+                WorkOrderGuide.FillCuts(pnlGuideCutList, tp, kind =>
+                {
+                    var op = NewOperation(kind, tp);
+                    // "Cut it out" means through the stock, held by its tabs.
+                    if (kind == WorkOrderOpKind.Contour && tp.IsClosed)
+                        op.Through = true;
+                    AddOperation(tp, op);
+                });
+        }
+
+        private void GuideGrid_SizeChanged(object sender, SizeChangedEventArgs e)
+        {
+            ((System.Windows.Controls.Primitives.UniformGrid)sender).Columns = e.NewSize.Width >= 500d ? 2 : 1;
         }
 
         // Sensible starting values per operation kind, including which tool the Feeds and Speeds dialog should
@@ -474,7 +510,7 @@ namespace CNC.Controls
 
         #region Tree
 
-        // Marks the "<add operation>" placeholder row - a Tag type that's neither a toolpath nor an operation,
+        // Marks the "+ Add operation" placeholder row - a Tag type that's neither a toolpath nor an operation,
         // so selection handling can tell it apart and act on a click instead of showing a parameter panel.
         private class AddOperationPlaceholder
         {
@@ -715,10 +751,10 @@ namespace CNC.Controls
                     // yet shows nothing but this, which is the prompt to add one.
                     var addItem = new TreeViewItem
                     {
-                        Header = "<add operation>",
+                        Header = "+ Add operation",
+                        FontSize = 14d,
                         Tag = new AddOperationPlaceholder { Toolpath = tp },
-                        Foreground = Brushes.SteelBlue,
-                        FontStyle = FontStyles.Italic
+                        Foreground = Brushes.SteelBlue
                     };
                     // Driven by the click itself rather than by selection: opening the picker from
                     // SelectedItemChanged meant the click's own mouse-up landed after the menu appeared and
@@ -737,12 +773,12 @@ namespace CNC.Controls
 
             // Root-level placeholder that adds a whole new toolpath - replaces the old "+" button in the
             // title bar, so the tree itself is the one place composition happens, same idiom as
-            // "<add operation>" above.
+            // "+ Add operation" above.
             var addToolpathItem = new TreeViewItem
             {
-                Header = "<Add Toolpath>",
-                Foreground = Brushes.SteelBlue,
-                FontStyle = FontStyles.Italic
+                Header = "+ Add toolpath",
+                FontSize = 16d,
+                Foreground = Brushes.SteelBlue
             };
             addToolpathItem.PreviewMouseLeftButtonUp += (s, ev) =>
             {
@@ -753,6 +789,7 @@ namespace CNC.Controls
 
             if (toSelect != null)
                 SelectInTree(toSelect);
+            UpdateGuide();
         }
 
         // Right-click actions for a toolpath or operation row - Move Up/Down/Remove - replacing the old
@@ -931,8 +968,7 @@ namespace CNC.Controls
                 LoadOperationFields();
             else if (selectedToolpath != null)
                 LoadToolpathFields();
-            else
-                txtPanelHeader.Text = "Add a toolpath to get started";
+            UpdateGuide();
 
             LoadMaterial();
 
@@ -2198,7 +2234,7 @@ namespace CNC.Controls
             int ops = workOrder.GeneratedOperationCount;
             int tps = workOrder.Toolpaths.Count(t => workOrder.ContributedOperationCount(t) > 0);
             string summary = workOrder.Toolpaths.Count == 0
-                ? "Add a toolpath to get started."
+                ? "Nothing on the stock yet."
                 : string.Format("{0} toolpath{1}, {2} operation{3} - runs as one program in the order listed.",
                     tps, tps == 1 ? "" : "s", ops, ops == 1 ? "" : "s");
 
