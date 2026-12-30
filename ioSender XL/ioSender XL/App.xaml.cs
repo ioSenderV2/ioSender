@@ -274,6 +274,7 @@ namespace GCode_Sender
             // letting Windows activate whatever is next in ITS z-order - which is regularly another
             // application. Installed before the first window is shown so nothing is missed.
             CNC.Controls.WindowFocusReturn.Install();
+            CNC.Controls.ScreenReturnRedraw.Install();
 
             var splash = TestServerPort < 0 ? new SplashWindow() : null;
             splash?.Show();
