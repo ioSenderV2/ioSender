@@ -1402,7 +1402,7 @@ namespace CNC.Controls
                 // every status poll, so this notices within one poll after any reconnect - but only actually
                 // refreshes (which also clears any in-progress/just-finished update check) when the reported
                 // firmware identity has actually changed, so it doesn't clobber the check UI on every tick.
-                string key = GrblInfo.Version + "|" + GrblInfo.DriverSha + "|" + GrblInfo.FirmwareMachine;
+                string key = GrblInfo.Version + "|" + GrblInfo.DriverSha;
                 if (key != _lastFirmwareKey)
                     RefreshFirmwareVersion();
             }
@@ -3673,6 +3673,8 @@ namespace CNC.Controls
 
         #region Firmware update check + flash (grblHAL / SRW fork builds only)
 
+        private static string RunningBuildName { get { return FirmwareUpdateManager.BuildName(GrblInfo.BuildDate, GrblInfo.DriverSha); } }
+
         // Show what's connected and reset the update-check state - called on Activate and after a check.
         // Update checking only makes sense for a grblHAL board that emits the SRW fork's [BUILD:...] stamp
         // (GrblInfo.DriverSha) - stock grblHAL / classic grbl boards get an explanatory tooltip instead of
@@ -3682,7 +3684,7 @@ namespace CNC.Controls
             if (txtFwVersion == null)
                 return;
 
-            _lastFirmwareKey = GrblInfo.Version + "|" + GrblInfo.DriverSha + "|" + GrblInfo.FirmwareMachine;
+            _lastFirmwareKey = GrblInfo.Version + "|" + GrblInfo.DriverSha;
 
             if (string.IsNullOrEmpty(GrblInfo.Version))
             {
@@ -3695,8 +3697,8 @@ namespace CNC.Controls
             txtFwVersion.Text = "Firmware: " + GrblInfo.Firmware + (GrblInfo.IsGrblHAL ? " (grblHAL)" : "")
                 + (string.IsNullOrEmpty(GrblInfo.Version) ? "" : ", version " + GrblInfo.Version)
                 + (GrblInfo.Build > 0 ? ", build " + GrblInfo.Build : "")
-                + (string.IsNullOrEmpty(GrblInfo.DriverRef) ? "" : "\nBuild: " + GrblInfo.DriverRef)
-                + (string.IsNullOrEmpty(GrblInfo.FirmwareMachine) ? "" : ", for machine " + GrblInfo.FirmwareMachine);
+                + (string.IsNullOrEmpty(GrblInfo.DriverRef) ? "" : "\nDate: " + RunningBuildName)
+                + (string.IsNullOrEmpty(GrblInfo.Board) ? "" : "\nController: " + GrblInfo.Board);
 
             bool canCheck = GrblInfo.IsGrblHAL && !string.IsNullOrEmpty(GrblInfo.DriverSha);
             btnCheckFwUpdate.IsEnabled = canCheck;
@@ -3716,7 +3718,8 @@ namespace CNC.Controls
                 return;
 
             btnCheckFwUpdate.IsEnabled = false;
-            string currentSha = GrblInfo.DriverSha;
+            string currentSha = GrblInfo.DriverSha, current = RunningBuildName;
+            var currentDate = GrblInfo.BuildDate;
 
             bool rp23 = FirmwareUpdateManager.IsRP23Board;
             string repo = FirmwareRepoFor(rp23), assetExt = FirmwareAssetFor(rp23);
@@ -3756,17 +3759,17 @@ namespace CNC.Controls
                     if (string.Equals(release.DriverSha, currentSha, StringComparison.OrdinalIgnoreCase))
                     {
                         AppDialogs.Show(owner,
-                            localCheck ? "Up to date with the local build (" + currentSha + ")."
-                                       : "Up to date (build " + currentSha + ").",
+                            (localCheck ? "Up to date with the build on this computer.\n\nYou have: " : "Up to date.\n\nYou have: ") + current,
                             "Check for updates",
                             MessageBoxButton.OK, MessageBoxImage.Information, id: "machinesetup.checkfwupdate.uptodate");
                         return;
                     }
 
-                    string header = localCheck
-                        ? string.Format("Local build {0} available (you have {1}).", release.DriverSha, currentSha)
-                        : string.Format("Update available: {0}{1} (you have {2}).", release.DriverSha,
-                                        release.Prerelease ? ", a pre-release" : "", currentSha);
+                    bool older = release.Created < currentDate;
+                    string header = string.Format("{0}: {1}{2}\nYou have: {3}\nController: {4}", older ? "Older firmware" : "New firmware",
+                                        release.Name, release.Prerelease ? ", a pre-release" : "", current, GrblInfo.Board);
+                    if (older)
+                        header += "\n\nThis is older than the firmware you have.";
                     string changelog = string.IsNullOrEmpty(release.Changelog) ? "" : "\n\n" + release.Changelog;
 
                     if (!rp23 && FirmwareUpdateManager.FindTeensyLoaderCli() == null)
@@ -3785,32 +3788,25 @@ namespace CNC.Controls
         private void ConfirmAndFlash(Window owner, string intro, FirmwareUpdateManager.ReleaseInfo release, bool rp23)
         {
             // A kept image or a local build carries the answer inside it.
-            string error, needs = release.MinSender, machine = release.Machine;
-            if (release.LocalFile && rp23)
-            {
-                var image = FirmwareUpdateManager.GetLocalUf2Info(release.AssetUrl, out error);
-                needs = image?.MinSender;
-                machine = image?.Machine;
-            }
+            string error, needs = release.MinSender;
+            if (needs == null && release.LocalFile && rp23)
+                needs = FirmwareUpdateManager.GetLocalUf2Info(release.AssetUrl, out error)?.MinSender;
 
             if (!FirmwareUpdateManager.SenderIsNewEnough(needs))
             {
-                AppDialogs.Show(owner, string.Format("Firmware build {0} needs ioSender {1} or later, and this is {2}.\n\nUpdate ioSender first.",
-                        release.DriverSha, needs, FirmwareUpdateManager.SenderVersion), "Flash firmware",
+                AppDialogs.Show(owner, string.Format("The firmware of {0} needs ioSender {1} or later, and this is {2}.\n\nUpdate ioSender first.",
+                        release.Name, needs, FirmwareUpdateManager.SenderVersion), "Flash firmware",
                     MessageBoxButton.OK, MessageBoxImage.Warning, id: "machinesetup.flashfirmware.oldsender");
                 return;
             }
 
-            string machineText;
-            if (!FirmwareUpdateManager.MachineMatches(GrblInfo.FirmwareMachine, machine, out machineText))
+            string why;
+            if (release.LocalFile && !FirmwareUpdateManager.ImageIsFor(GrblInfo.Board, release.AssetUrl, out why))
             {
-                AppDialogs.Show(owner, string.Format("Firmware build {0} is not for this machine.\n\n{1}\n\nBuild your own from the firmware source: build.ps1 -Machine {2}",
-                        release.DriverSha, machineText, GrblInfo.FirmwareMachine), "Flash firmware",
-                    MessageBoxButton.OK, MessageBoxImage.Warning, id: "machinesetup.flashfirmware.othermachine");
+                AppDialogs.Show(owner, string.Format("This firmware cannot be installed: {0}\n\n{1}", release.Name, why), "Flash firmware",
+                    MessageBoxButton.OK, MessageBoxImage.Warning, id: "machinesetup.flashfirmware.othercontroller");
                 return;
             }
-            if (machineText != null)
-                intro += "\n\n" + machineText;
 
             string prompt;
             if (rp23)
@@ -3849,24 +3845,24 @@ namespace CNC.Controls
         {
             var owner = Window.GetWindow(this);
             bool rp23 = FirmwareUpdateManager.IsRP23Board;
-            string running = GrblInfo.DriverRef;
+            string running = GrblInfo.DriverRef, runningName = RunningBuildName, imageError;
 
             var kept = FirmwareArchive.List(GrblInfo.Board).Where(b => b.DriverRef != running).Select(b => new FirmwareRollbackDialog.Build
             {
-                Release = new FirmwareUpdateManager.ReleaseInfo { DriverRef = b.DriverRef, DriverSha = b.DriverSha, AssetUrl = b.ImagePath, LocalFile = true },
-                NvsVersion = b.NvsVersion,
-                Date = b.Installed
-            });
+                Release = new FirmwareUpdateManager.ReleaseInfo { DriverRef = b.DriverRef, DriverSha = b.DriverSha, AssetUrl = b.ImagePath, LocalFile = true,
+                    Created = rp23 ? FirmwareUpdateManager.GetLocalUf2Info(b.ImagePath, out imageError)?.Created : null },
+                NvsVersion = b.NvsVersion
+            }).OrderByDescending(b => b.Release.Created).ToList();
 
-            var dialog = new FirmwareRollbackDialog(running, kept, (out string error) =>
+            var dialog = new FirmwareRollbackDialog(runningName, kept, (out string error) =>
                 FirmwareUpdateManager.GetReleases(FirmwareRepoFor(rp23), FirmwareAssetFor(rp23), out error)
                     .Where(r => r.DriverRef != running)
-                    .Select(r => new FirmwareRollbackDialog.Build { Release = r, Date = r.Created }).ToList()) { Owner = owner };
+                    .Select(r => new FirmwareRollbackDialog.Build { Release = r }).ToList()) { Owner = owner };
             if (dialog.ShowDialog() != true)
                 return;
 
             var build = dialog.Selected;
-            string intro = string.Format("Put back build {0}, in place of {1}?", build.Release.DriverRef, running);
+            string intro = string.Format("Put back this firmware?\n\nPut back: {0}\nYou have: {1}\nController: {2}", build.Release.Name, runningName, GrblInfo.Board);
             if (string.IsNullOrEmpty(build.NvsVersion))
                 intro += "\n\nioSender does not know whether that build stores its settings the same way. If it does not, the " +
                          "controller resets them to defaults. Restore them from the latest restore point before you move anything.";
@@ -3902,10 +3898,10 @@ namespace CNC.Controls
                 return;
             }
 
-            string target = AppConfig.Settings.Base.PortParams, board = GrblInfo.Board, machine = GrblInfo.FirmwareMachine;
+            string target = AppConfig.Settings.Base.PortParams, board = GrblInfo.Board;
             var owner = Window.GetWindow(this);
 
-            var dialog = new FirmwareFlashDialog(status => FlashFirmware(release, rp23, exe, target, board, machine, status)) { Owner = owner };
+            var dialog = new FirmwareFlashDialog(status => FlashFirmware(release, rp23, exe, target, board, status)) { Owner = owner };
             dialog.ShowDialog();
 
             if (!dialog.ReconnectRequested)
@@ -3925,13 +3921,12 @@ namespace CNC.Controls
 
             if (!updated)
             {
-                AppDialogs.Show(owner, "The controller is running build " + (string.IsNullOrEmpty(GrblInfo.DriverSha) ? "(unknown)" : GrblInfo.DriverSha) +
-                      ", not " + release.DriverSha + ". The flash did not take.",
+                AppDialogs.Show(owner, "The flash did not take.\n\nThe controller is running: " + RunningBuildName + "\nIt should be: " + release.Name,
                     "Update firmware", MessageBoxButton.OK, MessageBoxImage.Warning, id: "machinesetup.flashfirmware.done");
                 return;
             }
 
-            string finished = "Finished. The controller is running build " + release.DriverSha + ".";
+            string finished = "Finished. The controller is running the firmware of " + release.Name + ".";
             if (!GrblInfo.HomingEnabled)
                 AppDialogs.Show(owner, finished, "Update firmware", MessageBoxButton.OK, MessageBoxImage.Information,
                     id: "machinesetup.flashfirmware.done");
@@ -3946,7 +3941,7 @@ namespace CNC.Controls
         // Bootloader Entry command - the board reboots as a UF2 mass-storage drive), close, and copy the .uf2
         // onto the drive; the board auto-resets. Returns once the board answers again on target.
         private FirmwareFlashDialog.Outcome FlashFirmware(FirmwareUpdateManager.ReleaseInfo release, bool rp23,
-            string exe, string target, string board, string machine, System.Action<string> status)
+            string exe, string target, string board, System.Action<string> status)
         {
             string error, imagePath;
             if (release.LocalFile)
@@ -3956,7 +3951,7 @@ namespace CNC.Controls
             }
             else
             {
-                status("Downloading build " + release.DriverSha + "...");
+                status("Downloading the firmware of " + release.Name + "...");
                 byte[] bytes = FirmwareUpdateManager.DownloadAsset(release.AssetUrl, out error);
                 if (bytes == null)
                     return new FirmwareFlashDialog.Outcome { Text = "Download failed: " + error + "\nThe controller was not touched." };
@@ -3970,14 +3965,10 @@ namespace CNC.Controls
                 }
             }
 
-            // What the image itself says decides, not the page it came from.
-            if (rp23)
-            {
-                var image = FirmwareUpdateManager.GetLocalUf2Info(imagePath, out error);
-                string why = error;
-                if (image == null || !FirmwareUpdateManager.MachineMatches(machine, image.Machine, out why))
-                    return new FirmwareFlashDialog.Outcome { Text = "Build " + release.DriverSha + " was not installed. " + why + "\nThe controller was not touched." };
-            }
+            // Before the board is touched: is what arrived really for it?
+            string why;
+            if (!FirmwareUpdateManager.ImageIsFor(board, imagePath, out why))
+                return new FirmwareFlashDialog.Outcome { Text = "Not installed: " + release.Name + "\n" + why + "\nThe controller was not touched." };
 
             // $UF2 goes out over the still-open connection (USB serial and telnet alike - registered
             // .allow_blocking firmware-side, so it is accepted even from an alarm state).
@@ -3988,12 +3979,12 @@ namespace CNC.Controls
             bool ok;
             if (rp23)
             {
-                status("Flashing build " + release.DriverSha + ". Leave the USB cable connected and the power on.");
+                status("Flashing the firmware of " + release.Name + ". Leave the USB cable connected and the power on.");
                 ok = FirmwareUpdateManager.FlashUf2(imagePath, Uf2WaitSeconds, out log, out error);
             }
             else
             {
-                status("Press RESET/PROGRAM on the board now to flash build " + release.DriverSha + ".");
+                status("Press RESET/PROGRAM on the board now to flash the firmware of " + release.Name + ".");
                 ok = FirmwareUpdateManager.FlashHex(exe, imagePath, FlashWaitSeconds, out log, out error);
             }
 
@@ -4005,7 +3996,7 @@ namespace CNC.Controls
             bool back = FirmwareUpdateManager.WaitForController(target, ok ? 60000 : 10000);
 
             string text = ok
-                ? "Build " + release.DriverSha + " is flashed."
+                ? "The firmware of " + release.Name + " is flashed."
                 : "Flash failed: " + error + (string.IsNullOrEmpty(log) ? "" : "\n" + log.TrimEnd());
             text += back
                 ? "\n\nThe board is back. Press Reconnect."

@@ -55,32 +55,30 @@ namespace CNC.Controls
         }
 
         /// <summary>
-        /// May firmware built for the machine offered go on a board running firmware for the machine running?
-        /// False, with why, when both are known and differ: it would replace the board's own options (axes,
-        /// inputs, spindle, network) with somebody else's. True with a caution when only one is known.
-        /// Neither being known is firmware from before the name existed, and says nothing.
+        /// Is this image for the controller board called board (GrblInfo.Board)? False, with why, when it is for
+        /// another one or that cannot be told. Firmware holds its board's name, the one it reports in $I, as a
+        /// text of its own, so this works for any build, however old.
         /// </summary>
-        public static bool MachineMatches(string running, string offered, out string text)
+        public static bool ImageIsFor(string board, string path, out string why)
         {
-            text = null;
-            bool haveRunning = !string.IsNullOrEmpty(running), haveOffered = !string.IsNullOrEmpty(offered);
-
-            if (haveRunning && haveOffered)
+            why = null;
+            if (string.IsNullOrEmpty(board))
+                why = "The controller does not say what board it is, so ioSender cannot tell whether this firmware is for it.";
+            else
             {
-                if (string.Equals(running, offered, StringComparison.OrdinalIgnoreCase))
-                    return true;
-                text = string.Format("It is built for the machine \"{0}\", and this controller runs firmware built for \"{1}\". " +
-                                     "Installing it would replace the board and options you chose with those of the other machine.", offered, running);
-                return false;
+                string text = ReadImage(path, out why);
+                if (text != null && !Regex.IsMatch(text, @"(?<![\x20-\x7E])" + Regex.Escape(board) + @"\0"))
+                    why = "It is not for your controller, " + board + ".";
             }
+            return why == null;
+        }
 
-            if (haveOffered)
-                text = string.Format("It is built for the machine \"{0}\". The firmware on this controller does not say which machine it " +
-                                     "is for. Go on only if this is that machine.", offered);
-            else if (haveRunning)
-                text = string.Format("It does not say which machine it is built for. This controller runs firmware for \"{0}\". " +
-                                     "Go on only if you know that build is for the same machine.", running);
-            return true;
+        /// <summary>A build as the operator reads it: its date, then its number.</summary>
+        public static string BuildName(DateTime? date, string sha)
+        {
+            string number = string.IsNullOrEmpty(sha) ? "unknown" : sha;
+            return date.HasValue ? date.Value.ToString("MMM d, yyyy h:mm tt", System.Globalization.CultureInfo.InvariantCulture) + " (" + number + ")"
+                                 : "build " + number;
         }
 
         private static readonly Regex LeadingVersion = new Regex(@"^\d+\.\d+", RegexOptions.Compiled);
@@ -109,11 +107,11 @@ namespace CNC.Controls
             public bool Prerelease;
             // The oldest ioSender it works with, null when it does not say.
             public string MinSender;
-            // The machine file it was built from, null when it does not say.
-            public string Machine;
             // When the commit it was built from was made, not when it was published: publishing an old
-            // build today does not make it the newest.
-            public DateTime Created;
+            // build today does not make it the newest. Null when an image does not say.
+            public DateTime? Created;
+
+            public string Name { get { return BuildName(Created, DriverSha); } }
         }
 
         // Inspect a locally built .uf2 and pull its drv:<branch>@<sha> build stamp out of the image,
@@ -125,52 +123,67 @@ namespace CNC.Controls
         // rather than scanning the container bytes raw.
         public static ReleaseInfo GetLocalUf2Info(string path, out string error)
         {
+            string text = ReadImage(path, out error);
+            if (text == null)
+                return null;
+
+            var m = StampPattern.Match(text);
+            if (!m.Success)
+            {
+                error = "no drv: build stamp found inside " + System.IO.Path.GetFileName(path) +
+                        " - built before the build-stamp generator existed?";
+                return null;
+            }
+
+            return new ReleaseInfo
+            {
+                DriverRef = m.Groups["ref"].Value,
+                DriverSha = m.Groups["sha"].Value,
+                MinSender = m.Groups["ios"].Success ? m.Groups["ios"].Value : null,
+                Created = CNC.Core.GrblInfo.ParseBuildDate(m.Value),
+                AssetUrl = path,
+                AssetName = System.IO.Path.GetFileName(path),
+                Changelog = "Built on this computer.",
+                LocalFile = true
+            };
+        }
+
+        // The firmware inside a .uf2 or .hex file, as text. Lossy ASCII is fine: what is looked for in it is
+        // plain ASCII. Null with an error when the file cannot be read or is not an image.
+        private static string ReadImage(string path, out string error)
+        {
             error = null;
             try
             {
-                byte[] raw = System.IO.File.ReadAllBytes(path);
                 var img = new System.IO.MemoryStream();
-                for (int off = 0; off + 512 <= raw.Length; off += 512)
+                if (path.EndsWith(".hex", StringComparison.OrdinalIgnoreCase))
                 {
-                    if (BitConverter.ToUInt32(raw, off) != 0x0A324655u        // "UF2\n"
-                     || BitConverter.ToUInt32(raw, off + 4) != 0x9E5D5157u)
-                        continue;
-                    int payload = BitConverter.ToInt32(raw, off + 16);
-                    if (payload < 1 || payload > 476)
-                        continue;
-                    img.Write(raw, off + 32, payload);
+                    // Intel HEX, ":LLAAAATT<data>CC": type 00 is data.
+                    foreach (string line in System.IO.File.ReadLines(path))
+                        if (line.Length >= 11 && line[0] == ':' && line.Substring(7, 2) == "00")
+                            for (int i = 0, n = Convert.ToInt32(line.Substring(1, 2), 16); i < n; i++)
+                                img.WriteByte(Convert.ToByte(line.Substring(9 + i * 2, 2), 16));
                 }
-                if (img.Length == 0)
+                else
                 {
-                    error = System.IO.Path.GetFileName(path) + " has no valid UF2 blocks - not a UF2 image.";
-                    return null;
+                    byte[] raw = System.IO.File.ReadAllBytes(path);
+                    for (int off = 0; off + 512 <= raw.Length; off += 512)
+                    {
+                        if (BitConverter.ToUInt32(raw, off) != 0x0A324655u        // "UF2\n"
+                         || BitConverter.ToUInt32(raw, off + 4) != 0x9E5D5157u)
+                            continue;
+                        int payload = BitConverter.ToInt32(raw, off + 16);
+                        if (payload < 1 || payload > 476)
+                            continue;
+                        img.Write(raw, off + 32, payload);
+                    }
                 }
-
-                // Lossy ASCII view is fine: the stamp is plain ASCII, and the regex's \S tokens stop
-                // at the real space that follows the sha in the image's "...drv:x@sha grbl:..." text.
-                string text = System.Text.Encoding.ASCII.GetString(img.ToArray());
-                var m = StampPattern.Match(text);
-                if (!m.Success)
-                {
-                    error = "no drv: build stamp found inside " + System.IO.Path.GetFileName(path) +
-                            " - built before the build-stamp generator existed?";
-                    return null;
-                }
-
-                return new ReleaseInfo
-                {
-                    DriverRef = m.Groups["ref"].Value,
-                    DriverSha = m.Groups["sha"].Value,
-                    MinSender = m.Groups["ios"].Success ? m.Groups["ios"].Value : null,
-                    Machine = m.Groups["mch"].Success ? m.Groups["mch"].Value : null,
-                    AssetUrl = path,
-                    AssetName = System.IO.Path.GetFileName(path),
-                    Changelog = "Local build output, written " +
-                                System.IO.File.GetLastWriteTime(path).ToString("yyyy-MM-dd HH:mm") + ".",
-                    LocalFile = true
-                };
+                if (img.Length > 0)
+                    return System.Text.Encoding.ASCII.GetString(img.ToArray());
+                error = System.IO.Path.GetFileName(path) + " is not a firmware image.";
             }
-            catch (Exception ex) { error = ex.Message; return null; }
+            catch (Exception ex) { error = ex.Message; }
+            return null;
         }
 
         // The newest release this copy of ioSender may offer. Null with an error when there is none.
@@ -223,7 +236,6 @@ namespace CNC.Controls
                     string body = release.GetProperty("body").GetString();
                     var drv = DriverRefPattern.Match(body ?? "");
                     var minSender = MinSenderPattern.Match(body ?? "");
-                    var machine = MachinePattern.Match(body ?? "");
                     string url = release.GetProperty("assets").EnumerateArray()
                                         .Select(a => a.GetProperty("browser_download_url").GetString())
                                         .FirstOrDefault(u => u.EndsWith(assetExtension, StringComparison.OrdinalIgnoreCase));
@@ -237,7 +249,6 @@ namespace CNC.Controls
                         AssetUrl = url,
                         AssetName = System.IO.Path.GetFileName(new Uri(url).LocalPath),
                         MinSender = minSender.Success ? minSender.Groups[1].Value : null,
-                        Machine = machine.Success ? machine.Groups[1].Value : null,
                         Changelog = ExtractChangelog(body),
                         Prerelease = prerelease,
                         Created = release.GetProperty("created_at").GetDateTime().ToLocalTime()
@@ -559,14 +570,12 @@ namespace CNC.Controls
         private static readonly Regex DriverRefPattern =
             new Regex(@"drv:(?<ref>\S*@(?<sha>[0-9a-fA-F]{4,40}))", RegexOptions.Compiled);
 
-        // The whole stamp as it sits in an image, where ios: and then mch: follow drv: and grbl: when they are there.
+        // The whole stamp as it sits in an image, where ios: and then date: follow drv: and grbl: when they are there.
         private static readonly Regex StampPattern =
-            new Regex(@"drv:(?<ref>\S*@(?<sha>[0-9a-fA-F]{4,40}))( grbl:\S+ ios:(?<ios>\d+\.\d+)( mch:(?<mch>[A-Za-z0-9._-]+))?)?", RegexOptions.Compiled);
+            new Regex(@"(\d{4}-\d\d-\d\d \d\d:\d\d:\d\d )?drv:(?<ref>\S*@(?<sha>[0-9a-fA-F]{4,40}))( grbl:\S+ ios:(?<ios>\d+\.\d+)( date:[0-9TZ:+-]+)?)?", RegexOptions.Compiled);
 
-        // The same things in a release body, on the lines after drv:.
+        // The same thing in a release body, on the line after drv:.
         private static readonly Regex MinSenderPattern = new Regex(@"Needs ioSender (\d+\.\d+)", RegexOptions.Compiled);
-        private static readonly Regex MachinePattern =
-            new Regex(@"^Built for machine ([A-Za-z0-9._-]*[A-Za-z0-9_-])", RegexOptions.Multiline | RegexOptions.Compiled);
 
         // Everything after the "drv:..." line (and any blank line right after it) is the changelog
         // firmware.yml's "Compute changelog" step wrote. RegexOptions.Singleline so "." spans newlines,

@@ -943,9 +943,9 @@ namespace CNC.Core
         // The oldest ioSender the firmware says it works with, BuildStamp's "ios:" field. Empty when the
         // firmware does not say.
         public static string MinSenderVersion { get; private set; } = string.Empty;
-        // The machine file the firmware was built from, BuildStamp's "mch:" field: its board and options.
-        // Empty when the firmware does not say.
-        public static string FirmwareMachine { get; private set; } = string.Empty;
+        // When the source it was built from was committed, BuildStamp's "date:" field, in local time. Firmware
+        // without that field gives the time at the start of the stamp. Null when there is neither.
+        public static DateTime? BuildDate { get; private set; } = null;
         // $I's [BOARD:..] - the driver's board name (e.g. "T41U5XBB", "RP23U5XBB"). Selects the
         // firmware-update path: the Teensy flashes over HID via teensy_loader_cli, the RP23 reboots
         // into its UF2 mass-storage bootloader via $UF2. Empty when the controller doesn't report it.
@@ -1233,7 +1233,8 @@ namespace CNC.Core
             // The build stamp gets the same treatment: a controller that doesn't emit [BUILD:...]
             // must not inherit the previous controller's stamp, or the firmware-update button offers
             // the wrong repo's builds against a board it can't flash.
-            BuildStamp = DriverRef = DriverSha = MinSenderVersion = FirmwareMachine = string.Empty;
+            BuildStamp = DriverRef = DriverSha = MinSenderVersion = string.Empty;
+            BuildDate = null;
 
             // Not Silent: the $I/$IE response is the controller's initial "who am I" reply at connect -
             // show it in the console rather than hiding it as boilerplate (was model.Silent = true; see
@@ -1513,25 +1514,38 @@ namespace CNC.Core
         }
 
         // Extract "drv:<branch>@<sha>" from the raw build stamp (see touch_build_stamp.py's ref() format).
-        // Format: "<timestamp> drv:<ref> grbl:<ref> [ios:<version> [mch:<name>]]" - split on whitespace rather than ':' since the
+        // Format: "<timestamp> drv:<ref> grbl:<ref> [ios:<version> [date:<ISO 8601>]]" - split on whitespace rather than ':' since the
         // timestamp and the branch name itself can both contain colons/slashes.
         private static void ParseBuildStamp(string stamp)
         {
             BuildStamp = stamp;
-            DriverRef = DriverSha = MinSenderVersion = FirmwareMachine = string.Empty;
+            DriverRef = DriverSha = MinSenderVersion = string.Empty;
+            BuildDate = ParseBuildDate(stamp);
 
             foreach (string field in stamp.Split(' '))
             {
                 if (field.StartsWith("ios:"))
                     MinSenderVersion = field.Substring(4);
-                if (field.StartsWith("mch:"))
-                    FirmwareMachine = field.Substring(4);
                 if (!field.StartsWith("drv:"))
                     continue;
                 DriverRef = field.Substring(4);
                 int at = DriverRef.LastIndexOf('@');
                 DriverSha = at >= 0 ? DriverRef.Substring(at + 1) : string.Empty;
             }
+        }
+
+        // From a stamp as the board reports it or as it sits in an image - see BuildDate.
+        public static DateTime? ParseBuildDate(string stamp)
+        {
+            var inv = System.Globalization.CultureInfo.InvariantCulture;
+            var m = System.Text.RegularExpressions.Regex.Match(stamp, @" date:(\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d(Z|[+-]\d\d:\d\d))");
+            DateTimeOffset at;
+            if (m.Success && DateTimeOffset.TryParse(m.Groups[1].Value, inv, System.Globalization.DateTimeStyles.None, out at))
+                return at.LocalDateTime;
+
+            DateTime built;
+            return stamp.Length >= 19 && DateTime.TryParseExact(stamp.Substring(0, 19), "yyyy-MM-dd HH:mm:ss", inv, System.Globalization.DateTimeStyles.None, out built)
+                ? built : (DateTime?)null;
         }
 
         private static void UpdateProbes(Probes probes)

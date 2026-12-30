@@ -9,6 +9,7 @@ using System;
 using System.Collections.Generic;
 using System.Collections.ObjectModel;
 using System.Globalization;
+using System.Linq;
 using System.Threading;
 using System.Windows;
 using System.Windows.Controls;
@@ -22,10 +23,9 @@ namespace CNC.Controls
             public FirmwareUpdateManager.ReleaseInfo Release;
             // The settings layout it expects, empty when not known - see FirmwareArchive.
             public string NvsVersion = string.Empty;
-            public DateTime Date;
 
-            public string BuildText { get { return Release.DriverRef; } }
-            public string DateText { get { return Date.ToString("yyyy-MM-dd HH:mm", CultureInfo.InvariantCulture); } }
+            public string BuildText { get { return Release.DriverSha; } }
+            public string DateText { get { return Release.Created.HasValue ? Release.Created.Value.ToString("MMM d, yyyy h:mm tt", CultureInfo.InvariantCulture) : "Unknown"; } }
             public string FromText { get { return Release.LocalFile ? "This computer" : Release.Prerelease ? "GitHub pre-release" : "GitHub"; } }
         }
 
@@ -54,6 +54,12 @@ namespace CNC.Controls
                 var published = fetch(out error);
                 Dispatcher.BeginInvoke(new Action(() =>
                 {
+                    // Images from before the stamp carried the date only have the build computer's clock: the
+                    // same build must not show two dates.
+                    foreach (var build in builds)
+                        build.Release.Created = published.FirstOrDefault(p => p.Release.DriverRef == build.Release.DriverRef)?.Release.Created
+                                                ?? build.Release.Created;
+                    dgrBuilds.Items.Refresh();
                     foreach (var build in published)
                         builds.Add(build);
                     if (dgrBuilds.SelectedItem == null)
