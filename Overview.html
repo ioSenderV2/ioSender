@@ -161,7 +161,7 @@ at runtime; the <a href="#features-and-fixes">full changelog</a> follows below &
 
 <section id="features-and-fixes">
 <h1>Features &amp; Fixes</h1>
-<div class="sub">Fork <code>stevenrwood/ioSender</code> &nbsp;·&nbsp; base branch <code>master</code> &nbsp;·&nbsp; <strong>473 improvements in the <code>integration</code> build.</strong> The fork ships as one all-in-one build &mdash; every change below is already in the <code>integration</code> branch and consumed wholesale. &nbsp;·&nbsp; all LF-normalized (<code>.gitattributes</code> <code>* text=auto eol=lf</code>).</div>
+<div class="sub">Fork <code>stevenrwood/ioSender</code> &nbsp;·&nbsp; base branch <code>master</code> &nbsp;·&nbsp; <strong>480 improvements in the <code>integration</code> build.</strong> The fork ships as one all-in-one build &mdash; every change below is already in the <code>integration</code> branch and consumed wholesale. &nbsp;·&nbsp; all LF-normalized (<code>.gitattributes</code> <code>* text=auto eol=lf</code>).</div>
 
 <div class="feat">
 <div class="foot" style="margin:0 0 8px"><strong>Features at a glance</strong> &mdash; grouped by area. <span class="t-new">NEW</span> new capability, <span class="t-chg">CHG</span> changes existing behaviour, <span class="t-fix">FIX</span> bug fix. Numbers link to the detail below.</div>
@@ -326,6 +326,7 @@ at runtime; the <a href="#features-and-fixes">full changelog</a> follows below &
 <tr><td>Roll Back in Machine Setup puts an earlier firmware build back on the controller, from the last five installed or from GitHub.</td><td class="tag"><span class="t-new">NEW</span></td><td class="prs"><a href="#pr456">456</a></td></tr>
 <tr><td>Beta copies of ioSender are offered beta firmware, and a firmware build can state the oldest ioSender it works with.</td><td class="tag"><span class="t-new">NEW</span></td><td class="prs"><a href="#pr457">457</a></td></tr>
 <tr><td>Redoing the tool setter step only asks you to test your fixtures again if the reading moved more than 1 mm.</td><td class="tag"><span class="t-chg">CHG</span></td><td class="prs"><a href="#pr472">472</a></td></tr>
+<tr><td>Going straight from the Job tab to a fixture test no longer leaves the touch plate check waiting forever.</td><td class="tag"><span class="t-fix">FIX</span></td><td class="prs"><a href="#pr475">475</a></td></tr>
 </table>
 
 <h3>Commissioning &amp; workflow tools</h3>
@@ -474,6 +475,12 @@ at runtime; the <a href="#features-and-fixes">full changelog</a> follows below &
 <tr><td>A fixture's Test position now backs away from the plate correctly after Setup has stored a rotation.</td><td class="tag"><span class="t-fix">FIX</span></td><td class="prs"><a href="#pr470">470</a></td></tr>
 <tr><td>Measuring the stock no longer lifts to the top of Z between the first two corners.</td><td class="tag"><span class="t-chg">CHG</span></td><td class="prs"><a href="#pr471">471</a></td></tr>
 <tr><td>The outer height map points sit in from the edges, so the whole probe tip is over the stock.</td><td class="tag"><span class="t-fix">FIX</span></td><td class="prs"><a href="#pr473">473</a></td></tr>
+<tr><td>Testing a fixture after Setup no longer wipes the work origin, on a pass or a failure.</td><td class="tag"><span class="t-fix">FIX</span></td><td class="prs"><a href="#pr474">474</a></td></tr>
+<tr><td>A height map that would leave the machine's travel is refused before anything moves.</td><td class="tag"><span class="t-fix">FIX</span></td><td class="prs"><a href="#pr476">476</a></td></tr>
+<tr><td>A large pop-up tells you which point you are on and waits for you to move the touch plate.</td><td class="tag"><span class="t-chg">CHG</span></td><td class="prs"><a href="#pr477">477</a></td></tr>
+<tr><td>A stopped height map over the stock can be picked up from the point where it stopped.</td><td class="tag"><span class="t-fix">FIX</span></td><td class="prs"><a href="#pr478">478</a></td></tr>
+<tr><td>The grid size follows the stock size, and a size you type is no longer replaced by 5 mm.</td><td class="tag"><span class="t-chg">CHG</span></td><td class="prs"><a href="#pr479">479</a></td></tr>
+<tr><td>After Setup, the first point no longer searches slowly all the way from the top of Z.</td><td class="tag"><span class="t-chg">CHG</span></td><td class="prs"><a href="#pr480">480</a></td></tr>
 </table>
 
 <h3>Files, SD card &amp; ATC</h3>
@@ -1184,7 +1191,14 @@ at runtime; the <a href="#features-and-fixes">full changelog</a> follows below &
 <tr><td class="n">471</td><td><a href="#pr471">Setup's front left to front right move stays at the safe height</a></td><td class="sz"><span class="k">Files:</span> <span class="chg">1</span> <span class="del">0</span> <span class="add">+0</span><br><span class="k">Lines:</span> <span class="add">+8</span> <span class="del">-12</span></td></tr>
 <tr><td class="n">472</td><td><a href="#pr472">Fixtures stay tested when the tool setter reading has barely moved</a></td><td class="sz"><span class="k">Files:</span> <span class="chg">2</span> <span class="del">0</span> <span class="add">+0</span><br><span class="k">Lines:</span> <span class="add">+30</span> <span class="del">-2</span></td></tr>
 <tr><td class="n">473</td><td><a href="#pr473">Height map points are fully over the stock</a></td><td class="sz"><span class="k">Files:</span> <span class="chg">2</span> <span class="del">0</span> <span class="add">+0</span><br><span class="k">Lines:</span> <span class="add">+77</span> <span class="del">-15</span></td></tr>
-<tr class="tot"><td class="n"></td><td>Totals (473 changes)</td><td class="sz"><span class="k">Files:</span> <span class="chg">3713</span> <span class="del">34</span> <span class="add">+338</span><br><span class="k">Lines:</span> <span class="add">+148177</span> <span class="del">-33372</span></td></tr>
+<tr><td class="n">474</td><td><a href="#pr474">Test position leaves your work origin alone</a></td><td class="sz"><span class="k">Files:</span> <span class="chg">2</span> <span class="del">0</span> <span class="add">+0</span><br><span class="k">Lines:</span> <span class="add">+192</span> <span class="del">-7</span></td></tr>
+<tr><td class="n">475</td><td><a href="#pr475">The touch plate check sees the plate from Machine Setup</a></td><td class="sz"><span class="k">Files:</span> <span class="chg">3</span> <span class="del">0</span> <span class="add">+0</span><br><span class="k">Lines:</span> <span class="add">+8</span> <span class="del">-0</span></td></tr>
+<tr><td class="n">476</td><td><a href="#pr476">The height map checks that it fits before moving</a></td><td class="sz"><span class="k">Files:</span> <span class="chg">3</span> <span class="del">0</span> <span class="add">+0</span><br><span class="k">Lines:</span> <span class="add">+97</span> <span class="del">-7</span></td></tr>
+<tr><td class="n">477</td><td><a href="#pr477">A Continue / Cancel pop-up at each height map point</a></td><td class="sz"><span class="k">Files:</span> <span class="chg">4</span> <span class="del">0</span> <span class="add">+0</span><br><span class="k">Lines:</span> <span class="add">+129</span> <span class="del">-17</span></td></tr>
+<tr><td class="n">478</td><td><a href="#pr478">Retry works for height maps over the stock</a></td><td class="sz"><span class="k">Files:</span> <span class="chg">1</span> <span class="del">0</span> <span class="add">+0</span><br><span class="k">Lines:</span> <span class="add">+75</span> <span class="del">-24</span></td></tr>
+<tr><td class="n">479</td><td><a href="#pr479">Height map grid defaults to 5 by 5 points and is remembered</a></td><td class="sz"><span class="k">Files:</span> <span class="chg">4</span> <span class="del">0</span> <span class="add">+0</span><br><span class="k">Lines:</span> <span class="add">+96</span> <span class="del">-24</span></td></tr>
+<tr><td class="n">480</td><td><a href="#pr480">The height map comes down quickly to the first point</a></td><td class="sz"><span class="k">Files:</span> <span class="chg">3</span> <span class="del">0</span> <span class="add">+0</span><br><span class="k">Lines:</span> <span class="add">+75</span> <span class="del">-4</span></td></tr>
+<tr class="tot"><td class="n"></td><td>Totals (480 changes)</td><td class="sz"><span class="k">Files:</span> <span class="chg">3733</span> <span class="del">34</span> <span class="add">+338</span><br><span class="k">Lines:</span> <span class="add">+148849</span> <span class="del">-33455</span></td></tr>
 </table>
 </div>
 
@@ -8221,6 +8235,82 @@ G92.1</pre><ul><li><strong>It is a rapid, not <code>G92 X#&lt;x_org&gt; Y#&lt;y_
 <tr><td class="mono">ioSender XL/HeightMapView.xaml.cs</td><td class="num add">48</td><td class="num del">13</td></tr>
 </table>
 <div class="desc"><p>The outer points of a height map were centred exactly on the edges of the stock, so half of the probe hung over the side and a loose touch plate could tip. They now sit in from every edge by the probe's radius plus 2 mm. The extra 2 mm allows for stock that is not perfectly square.</p><ul><li>The preview shows the new positions, and the page tells you how far in they are.</li><li>Cuts between the outer points and the edge use the height at the nearest edge of the map. Anything outside the map used to be raised to the highest point on the board.</li></ul><p class="foot">Height maps you have already saved still work.</p></div>
+</div>
+<!-- ===== #474 ===== -->
+<div class="pr">
+<h2 id="pr474"><span class="badge">#474</span>Test position leaves your work origin alone</h2>
+<table class="files">
+<tr><th>File</th><th style="text-align:right">+</th><th style="text-align:right">&minus;</th></tr>
+<tr><td class="mono">CNC Controls/FixtureEditDialog.xaml.cs</td><td class="num add">111</td><td class="num del">7</td></tr>
+<tr><td class="mono">CNC Controls/MacroProcessor.cs</td><td class="num add">81</td><td class="num">0</td></tr>
+</table>
+<div class="desc"><p>A fixture's <strong>Test position</strong> clears the work origin and tool length offset to do its probing, and it never put them back. Anything run after it, such as a height map, then worked from machine zero.</p><ul><li>It now puts back the work origin, rotation, tool length offset and modes, and checks with the controller that they are back. If they are not, it tells you to run Setup again.</li><li>If the test fails, they are put back while it recovers, or as soon as you unlock.</li><li>If the origin cannot be read, or a G92 offset is active, the test does not start.</li></ul><p class="foot">A vise's Set position does the same. A passed test on a corner fence still saves the probed corner as the fixture position, because Setup needs it.</p></div>
+</div>
+<!-- ===== #475 ===== -->
+<div class="pr">
+<h2 id="pr475"><span class="badge">#475</span>The touch plate check sees the plate from Machine Setup</h2>
+<table class="files">
+<tr><th>File</th><th style="text-align:right">+</th><th style="text-align:right">&minus;</th></tr>
+<tr><td class="mono">CNC Controls/TouchPlateCheckDialog.xaml.cs</td><td class="num add">4</td><td class="num">0</td></tr>
+<tr><td class="mono">CNC Controls/FixtureEditDialog.xaml.cs</td><td class="num add">2</td><td class="num">0</td></tr>
+<tr><td class="mono">CNC Controls/MachineSetupView.xaml.cs</td><td class="num add">2</td><td class="num">0</td></tr>
+</table>
+<div class="desc"><p>Leaving the Job tab turned off the controller's status updates, and Machine Setup did not turn them back on. If you opened Machine Setup straight after starting ioSender and tested a fixture, the touch plate check never saw the plate, even with a good one. Status updates now stay on in Machine Setup, in the fixture window and during the plate check.</p></div>
+</div>
+<!-- ===== #476 ===== -->
+<div class="pr">
+<h2 id="pr476"><span class="badge">#476</span>The height map checks that it fits before moving</h2>
+<table class="files">
+<tr><th>File</th><th style="text-align:right">+</th><th style="text-align:right">&minus;</th></tr>
+<tr><td class="mono">ioSender XL/HeightMapView.xaml.cs</td><td class="num add">70</td><td class="num del">6</td></tr>
+<tr><td class="mono">CNC Core/GrblViewModel.cs</td><td class="num add">23</td><td class="num">0</td></tr>
+<tr><td class="mono">CNC Controls/LibStrings.xaml</td><td class="num add">4</td><td class="num del">1</td></tr>
+</table>
+<div class="desc"><p>If the work origin was wrong, the height map raised Z and then stopped with a soft limit alarm. It now checks every point against the machine's travel first. If one is out of reach it names the point, tells you nothing has moved, and asks you to run Setup again.</p><ul><li>If the run does stop on an alarm, the message only asks you to home when the machine has lost its position. A soft limit alarm does not.</li><li><strong>Full work surface</strong> now clears a rotation left by Setup, which would have turned the whole grid.</li></ul></div>
+</div>
+<!-- ===== #477 ===== -->
+<div class="pr">
+<h2 id="pr477"><span class="badge">#477</span>A Continue / Cancel pop-up at each height map point</h2>
+<table class="files">
+<tr><th>File</th><th style="text-align:right">+</th><th style="text-align:right">&minus;</th></tr>
+<tr><td class="mono">ioSender XL/HeightMapHoldDialog.xaml</td><td class="num add">22</td><td class="num">0</td></tr>
+<tr><td class="mono">ioSender XL/HeightMapHoldDialog.xaml.cs</td><td class="num add">71</td><td class="num">0</td></tr>
+<tr><td class="mono">ioSender XL/HeightMapView.xaml.cs</td><td class="num add">35</td><td class="num del">14</td></tr>
+<tr><td class="mono">ioSender XL/HeightMapView.xaml</td><td class="num add">1</td><td class="num del">3</td></tr>
+</table>
+<div class="desc"><p>With <strong>Hold at each point</strong> ticked, a pop-up now appears each time the tool has stopped over a point. It shows which point you are on, with <strong>Continue</strong> and <strong>Cancel</strong> buttons big enough for a tablet. It replaces the small Continue button in the button row.</p><ul><li>Cycle Start and a shutter remote still continue, and the pop-up closes by itself.</li><li>Cancel keeps the points already taken, so you can Retry.</li></ul></div>
+</div>
+<!-- ===== #478 ===== -->
+<div class="pr">
+<h2 id="pr478"><span class="badge">#478</span>Retry works for height maps over the stock</h2>
+<table class="files">
+<tr><th>File</th><th style="text-align:right">+</th><th style="text-align:right">&minus;</th></tr>
+<tr><td class="mono">ioSender XL/HeightMapView.xaml.cs</td><td class="num add">75</td><td class="num del">24</td></tr>
+</table>
+<div class="desc"><p>When a height map over the stock stopped part way, the message told you to use <strong>Retry</strong>, but the button was never available. It only worked for Full work surface. It now carries on from the point that stopped, and keeps the points already taken.</p><ul><li>Retry is refused if the work origin has moved since the map was started, because the points would no longer line up.</li><li>A map finished with Retry is now kept for the work order, as one finished in a single run already was.</li></ul></div>
+</div>
+<!-- ===== #479 ===== -->
+<div class="pr">
+<h2 id="pr479"><span class="badge">#479</span>Height map grid defaults to 5 by 5 points and is remembered</h2>
+<table class="files">
+<tr><th>File</th><th style="text-align:right">+</th><th style="text-align:right">&minus;</th></tr>
+<tr><td class="mono">ioSender XL/HeightMapView.xaml.cs</td><td class="num add">86</td><td class="num del">9</td></tr>
+<tr><td class="mono">CNC Controls/HeightMapConfig.cs</td><td class="num add">7</td><td class="num">0</td></tr>
+<tr><td class="mono">ioSender XL/StartJobView.xaml</td><td class="num add">0</td><td class="num del">6</td></tr>
+<tr><td class="mono">ioSender XL/StartJobView.xaml.cs</td><td class="num add">3</td><td class="num del">9</td></tr>
+</table>
+<div class="desc"><p>The height map's grid size went back to 5 mm each time ioSender started. It now starts at whatever spacing gives 5 by 5 points over the stock.</p><ul><li>If you type a grid size, it is kept until the stock size changes by more than 1 mm.</li><li>The Grid X and Grid Y boxes under <strong>Probe height map</strong> in Setup are gone, so there is one place to set it.</li></ul><p class="foot">Full work surface still uses the number of divisions you choose.</p></div>
+</div>
+<!-- ===== #480 ===== -->
+<div class="pr">
+<h2 id="pr480"><span class="badge">#480</span>The height map comes down quickly to the first point</h2>
+<table class="files">
+<tr><th>File</th><th style="text-align:right">+</th><th style="text-align:right">&minus;</th></tr>
+<tr><td class="mono">ioSender XL/HeightMapView.xaml.cs</td><td class="num add">47</td><td class="num del">2</td></tr>
+<tr><td class="mono">CNC Controls Probing/Program.cs</td><td class="num add">27</td><td class="num del">1</td></tr>
+<tr><td class="mono">ioSender XL/HeightMapView.xaml</td><td class="num add">1</td><td class="num del">1</td></tr>
+</table>
+<div class="desc"><p>Setup has already measured where the top of the stock is, so the first point of a height map now comes down at 2000 mm/min to about 30 mm above it and searches slowly only from there. The same goes for the first point after a Retry.</p><ul><li>If the probe touches anything on the way down, the tool stops and the run ends with a message.</li><li>With a touch plate, the slow search ends above the stock, so a missing plate does not drive the tool into it.</li></ul><p class="foot">Full work surface still searches from the top, as does a machine that is not homed or has no usable work origin.</p></div>
 </div>
 </section>
 
