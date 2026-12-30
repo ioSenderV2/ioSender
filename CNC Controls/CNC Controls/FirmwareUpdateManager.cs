@@ -54,6 +54,35 @@ namespace CNC.Controls
             return !need.Success || !have.Success || new Version(have.Value) >= new Version(need.Value);
         }
 
+        /// <summary>
+        /// May firmware built for the machine offered go on a board running firmware for the machine running?
+        /// False, with why, when both are known and differ: it would replace the board's own options (axes,
+        /// inputs, spindle, network) with somebody else's. True with a caution when only one is known.
+        /// Neither being known is firmware from before the name existed, and says nothing.
+        /// </summary>
+        public static bool MachineMatches(string running, string offered, out string text)
+        {
+            text = null;
+            bool haveRunning = !string.IsNullOrEmpty(running), haveOffered = !string.IsNullOrEmpty(offered);
+
+            if (haveRunning && haveOffered)
+            {
+                if (string.Equals(running, offered, StringComparison.OrdinalIgnoreCase))
+                    return true;
+                text = string.Format("It is built for the machine \"{0}\", and this controller runs firmware built for \"{1}\". " +
+                                     "Installing it would replace the board and options you chose with those of the other machine.", offered, running);
+                return false;
+            }
+
+            if (haveOffered)
+                text = string.Format("It is built for the machine \"{0}\". The firmware on this controller does not say which machine it " +
+                                     "is for. Go on only if this is that machine.", offered);
+            else if (haveRunning)
+                text = string.Format("It does not say which machine it is built for. This controller runs firmware for \"{0}\". " +
+                                     "Go on only if you know that build is for the same machine.", running);
+            return true;
+        }
+
         private static readonly Regex LeadingVersion = new Regex(@"^\d+\.\d+", RegexOptions.Compiled);
 
         // Where the dev machine's RP2040 driver repo drops its build. Solo-user constant, same
@@ -80,6 +109,8 @@ namespace CNC.Controls
             public bool Prerelease;
             // The oldest ioSender it works with, null when it does not say.
             public string MinSender;
+            // The machine file it was built from, null when it does not say.
+            public string Machine;
             // When the commit it was built from was made, not when it was published: publishing an old
             // build today does not make it the newest.
             public DateTime Created;
@@ -131,6 +162,7 @@ namespace CNC.Controls
                     DriverRef = m.Groups["ref"].Value,
                     DriverSha = m.Groups["sha"].Value,
                     MinSender = m.Groups["ios"].Success ? m.Groups["ios"].Value : null,
+                    Machine = m.Groups["mch"].Success ? m.Groups["mch"].Value : null,
                     AssetUrl = path,
                     AssetName = System.IO.Path.GetFileName(path),
                     Changelog = "Local build output, written " +
@@ -191,6 +223,7 @@ namespace CNC.Controls
                     string body = release.GetProperty("body").GetString();
                     var drv = DriverRefPattern.Match(body ?? "");
                     var minSender = MinSenderPattern.Match(body ?? "");
+                    var machine = MachinePattern.Match(body ?? "");
                     string url = release.GetProperty("assets").EnumerateArray()
                                         .Select(a => a.GetProperty("browser_download_url").GetString())
                                         .FirstOrDefault(u => u.EndsWith(assetExtension, StringComparison.OrdinalIgnoreCase));
@@ -204,6 +237,7 @@ namespace CNC.Controls
                         AssetUrl = url,
                         AssetName = System.IO.Path.GetFileName(new Uri(url).LocalPath),
                         MinSender = minSender.Success ? minSender.Groups[1].Value : null,
+                        Machine = machine.Success ? machine.Groups[1].Value : null,
                         Changelog = ExtractChangelog(body),
                         Prerelease = prerelease,
                         Created = release.GetProperty("created_at").GetDateTime().ToLocalTime()
@@ -525,12 +559,14 @@ namespace CNC.Controls
         private static readonly Regex DriverRefPattern =
             new Regex(@"drv:(?<ref>\S*@(?<sha>[0-9a-fA-F]{4,40}))", RegexOptions.Compiled);
 
-        // The whole stamp as it sits in an image, where ios: follows drv: and grbl: when it is there.
+        // The whole stamp as it sits in an image, where ios: and then mch: follow drv: and grbl: when they are there.
         private static readonly Regex StampPattern =
-            new Regex(@"drv:(?<ref>\S*@(?<sha>[0-9a-fA-F]{4,40}))( grbl:\S+ ios:(?<ios>\d+\.\d+))?", RegexOptions.Compiled);
+            new Regex(@"drv:(?<ref>\S*@(?<sha>[0-9a-fA-F]{4,40}))( grbl:\S+ ios:(?<ios>\d+\.\d+)( mch:(?<mch>[A-Za-z0-9._-]+))?)?", RegexOptions.Compiled);
 
-        // The same thing in a release body, on the line after drv:.
+        // The same things in a release body, on the lines after drv:.
         private static readonly Regex MinSenderPattern = new Regex(@"Needs ioSender (\d+\.\d+)", RegexOptions.Compiled);
+        private static readonly Regex MachinePattern =
+            new Regex(@"^Built for machine ([A-Za-z0-9._-]*[A-Za-z0-9_-])", RegexOptions.Multiline | RegexOptions.Compiled);
 
         // Everything after the "drv:..." line (and any blank line right after it) is the changelog
         // firmware.yml's "Compute changelog" step wrote. RegexOptions.Singleline so "." spans newlines,
