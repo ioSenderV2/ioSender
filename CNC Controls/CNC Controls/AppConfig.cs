@@ -2334,6 +2334,16 @@ namespace CNC.Controls
                 string template = Path.Combine(appDir, DefaultTemplateName);
                 if (!File.Exists(userCfg) && File.Exists(template))
                     try { File.Copy(template, userCfg); SeedDefaultPreset(userCfg); } catch { }
+
+                // The example work order, only where there is no WorkOrders folder yet.
+                string workOrders = Path.Combine(userDir, "WorkOrders");
+                if (!Directory.Exists(workOrders) && File.Exists(CNC.Core.Resources.ShippedExampleWorkOrder))
+                    try
+                    {
+                        Directory.CreateDirectory(workOrders);
+                        File.Copy(CNC.Core.Resources.ShippedExampleWorkOrder, Path.Combine(workOrders, CNC.Core.Resources.ExampleWorkOrderName));
+                    }
+                    catch { }
             }
             catch { /* migration is best-effort; a missing file just re-initialises to defaults */ }
         }

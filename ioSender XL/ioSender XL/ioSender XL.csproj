@@ -200,6 +200,12 @@
     <Content Include="Presets\ioSenderClassic.ioconfig">
       <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
     </Content>
+    <!-- The example work order. Put in the operator's WorkOrders folder on a fresh install (AppConfig
+         .SeedUserConfigDir) and opened from the Work Order tab's first page. Only tools from
+         Default-App.config's own list, and no height map: it has to Generate on a new install. -->
+    <Content Include="WorkOrders\functional_test.workorder">
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+    </Content>
     <!-- GENERATED from Default-App.config by tools/make-default-preset.py - do not hand-edit. A shipped
          preset called "the 3.0 default" has to BE the default, and a snapshot of it goes stale silently. -->
     <Content Include="Presets\DefaultV3.0.ioconfig">

@@ -56,8 +56,13 @@
                 </DockPanel>
             </Border>
             <Border Grid.Row="2" BorderBrush="#D0D7DE" BorderThickness="1" CornerRadius="4" SnapsToDevicePixels="True">
-                <TreeView x:Name="treeToolpaths" BorderThickness="0" Background="Transparent"
-                          SelectedItemChanged="treeToolpaths_SelectedItemChanged" PreviewKeyDown="TreeToolpaths_PreviewKeyDown"/>
+                <Grid>
+                    <TreeView x:Name="treeToolpaths" BorderThickness="0" Background="Transparent"
+                              SelectedItemChanged="treeToolpaths_SelectedItemChanged" PreviewKeyDown="TreeToolpaths_PreviewKeyDown"
+                              PreviewMouseLeftButtonDown="treeToolpaths_PreviewMouseLeftButtonDown" MouseLeftButtonUp="treeToolpaths_MouseLeftButtonUp"/>
+                    <TextBlock x:Uid="txt_wotapload" x:Name="txtTapToLoad" Text="Tap here to open a saved work order" FontSize="14" Foreground="#4A525A" TextWrapping="Wrap"
+                               TextAlignment="Center" VerticalAlignment="Center" Margin="16,40,16,0" IsHitTestVisible="False"/>
+                </Grid>
             </Border>
             <StackPanel Grid.Row="3" Margin="0,14,0,0">
                 <CheckBox x:Uid="chk_wogroupbytool" x:Name="chkGroupByTool" Content="Group operations by tool" Click="chkGroupByTool_Click"
@@ -115,6 +120,9 @@
                         <UniformGrid x:Name="pnlGuideShapes" Columns="1" SizeChanged="GuideGrid_SizeChanged"/>
                         <TextBlock x:Uid="txt_woguideexample" FontSize="13" Foreground="#4A525A" TextWrapping="Wrap" Margin="0,8,0,0"
                                    Text="Example: a counterbored screw hole is one circle with two cuts, a shallow bore for the head and a drill all the way through. Give it a pattern and it becomes four holes."/>
+                        <TextBlock x:Uid="txt_woguidesample" FontSize="13" Foreground="#4A525A" TextWrapping="Wrap" Margin="0,12,0,4"
+                                   Text="Learn by example: the functional_test work order has nine kinds of cut on seven shapes. Open it, then click any row in the list on the left to see its settings. Feeds and Speeds shows the tool it uses."/>
+                        <Button x:Uid="btn_woopenexample" x:Name="btnOpenExample" Content="Open the example" FontSize="14" MinHeight="34" Padding="14,4" HorizontalAlignment="Left" Click="btnOpenExample_Click"/>
                         <TextBlock x:Uid="txt_woguideorder" FontSize="13" Foreground="#4A525A" TextWrapping="Wrap" Margin="0,8,0,0"
                                    Text="Cutting order: the list on the left, top to bottom. With Group operations by tool checked, each tool makes all the cuts it can, going down the list, before the next tool goes in. The cuts on one shape always stay in their own order. Right-click a row to move it up or down."/>
                         <TextBlock x:Name="txtGuideEdit" x:Uid="txt_woguideedit" FontSize="13" Foreground="#4A525A" TextWrapping="Wrap" Margin="0,8,0,0"

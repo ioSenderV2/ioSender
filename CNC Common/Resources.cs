@@ -77,6 +77,12 @@ namespace CNC.Core
         // live work order kept in App.config, which is just "what the tab was left showing".
         public static string WorkOrdersFolder { get { return System.IO.Path.Combine(ConfigPath, "WorkOrders"); } }
 
+        // The example work order shipped beside the exe, and its place in the operator's own folder. A fresh
+        // install starts with it there; asking for it from the Work Order tab puts it back if it is gone.
+        public const string ExampleWorkOrderName = "functional_test.workorder";
+        public static string ExampleWorkOrder { get { return System.IO.Path.Combine(WorkOrdersFolder, ExampleWorkOrderName); } }
+        public static string ShippedExampleWorkOrder { get { return System.IO.Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "WorkOrders", ExampleWorkOrderName); } }
+
         static Resources()
         {
             ConfigPath = Path = @"./";

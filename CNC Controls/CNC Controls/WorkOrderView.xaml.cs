@@ -293,6 +293,7 @@ namespace CNC.Controls
             bool shapes = selectedToolpath == null && selectedOp == null;
             Show(pnlGuide, shapes);
             Show(txtPanelHeader, !shapes);
+            Show(txtTapToLoad, NoWorkOrder);
             if (shapes)
             {
                 WorkOrderGuide.FillShapes(pnlGuideShapes, workOrder, AddToolpath);
@@ -4263,14 +4264,52 @@ namespace CNC.Controls
                 Filter = WorkOrderFilter,
                 InitialDirectory = WorkOrdersFolder()
             };
-            if (dlg.ShowDialog() != true)
-                return;
+            if (dlg.ShowDialog() == true)
+                OpenWorkOrderFile(dlg.FileName);
+        }
 
+        private void btnOpenExample_Click(object sender, RoutedEventArgs e)
+        {
+            string file = CNC.Core.Resources.ExampleWorkOrder;
+            try
+            {
+                if (!System.IO.File.Exists(file))
+                    System.IO.File.Copy(CNC.Core.Resources.ShippedExampleWorkOrder, System.IO.Path.Combine(WorkOrdersFolder(), CNC.Core.Resources.ExampleWorkOrderName));
+            }
+            catch (Exception ex)
+            {
+                AppDialogs.Show("Could not open the example work order:\n" + ex.Message, "Work order", MessageBoxButton.OK, MessageBoxImage.Error);
+                return;
+            }
+            OpenWorkOrderFile(file);
+        }
+
+        // With no work order open there is nothing in the list to tap, so a tap on it opens one. The press has
+        // to start here too: double-clicking a file in a dialog leaves its last mouse-up to whatever is below.
+        private bool pressedEmptyList;
+
+        private bool NoWorkOrder { get { return workOrder.Toolpaths.Count == 0 && currentFilePath == null && string.IsNullOrEmpty(pendingName); } }
+
+        private void treeToolpaths_PreviewMouseLeftButtonDown(object sender, MouseButtonEventArgs e)
+        {
+            pressedEmptyList = NoWorkOrder;
+        }
+
+        private void treeToolpaths_MouseLeftButtonUp(object sender, MouseButtonEventArgs e)
+        {
+            bool open = pressedEmptyList && NoWorkOrder;      // "+ Add toolpath" handles its own tap, so it never gets here
+            pressedEmptyList = false;
+            if (open)
+                btnLoad_Click(sender, null);
+        }
+
+        private void OpenWorkOrderFile(string file)
+        {
             WorkOrder loaded;
             try
             {
                 var serializer = new System.Xml.Serialization.XmlSerializer(typeof(WorkOrder));
-                using (var reader = new System.IO.StreamReader(dlg.FileName))
+                using (var reader = new System.IO.StreamReader(file))
                     loaded = (WorkOrder)serializer.Deserialize(reader);
             }
             catch (Exception ex)
@@ -4282,13 +4321,16 @@ namespace CNC.Controls
             if (loaded == null)
                 return;
 
+            // The file may come from an install with a different tool list: match its tools by name.
+            loaded.ReconcileToolIds();
+
             // Loading REPLACES what's on the tab, and the tab is auto-persisted, so an unsaved composition
             // would be gone for good.
-            if (!OkToLeaveWorkOrder("opening " + System.IO.Path.GetFileNameWithoutExtension(dlg.FileName)))
+            if (!OkToLeaveWorkOrder("opening " + System.IO.Path.GetFileNameWithoutExtension(file)))
                 return;
 
             workOrder = loaded;
-            currentFilePath = dlg.FileName;
+            currentFilePath = file;
             sidecarCheckedFor = currentFilePath;
             LoadSidecarHeightMap(currentFilePath);
             pendingName = null;
