@@ -269,7 +269,7 @@ namespace GCode_Sender
                 if (primaryStyle == null)
                 {
                     primaryStyle = btnStart.Style;     // PrimaryButtonStyle, from the XAML
-                    plainStyle = btnContinue.Style;    // an ordinary button in this same bar
+                    plainStyle = btnStop.Style;        // an ordinary button in this same bar
                 }
 
                 UpdateAreaModeUi();
@@ -364,6 +364,8 @@ namespace GCode_Sender
                 {
                     if (e.PropertyName != nameof(ProbingViewModel.IsPaused))
                         return;
+                    if (probing.IsPaused)
+                        holdPoint++;    // here, not in the deferred refresh: exactly once per hold
                     // Property changes arrive off the engine's own pump, not necessarily the UI thread.
                     Dispatcher.BeginInvoke(new System.Action(() => UpdateRunUi()));
                 };
@@ -702,7 +704,7 @@ namespace GCode_Sender
 
             btnStart.IsEnabled = !busy;
             btnStop.IsEnabled = busy;
-            btnContinue.IsEnabled = holding;
+            ShowHold(holding);
 
             // While this view is holding for the plate, a remote press means Continue - which is more than
             // the generic "resume a held machine" the remote would otherwise do here (see RemoteActions).
@@ -716,13 +718,37 @@ namespace GCode_Sender
             // longer find, and continuing would build a map out of two different coordinate systems.
             btnRetry.IsEnabled = !busy && CanResume;
 
-            // The blue button is whichever one the operator is meant to press next. Idle, that is Start;
-            // holding for the plate to be moved, it is Continue - the one moment in the run where the machine
-            // is waiting on a person, and it should be obvious which button ends the wait.
+            // The blue button is whichever one the operator is meant to press next: Retry when there is a run
+            // to pick up, Start otherwise. During a hold it is the pop-up's Continue.
             if (primaryStyle != null)
             {
-                btnStart.Style = holding ? plainStyle : primaryStyle;
-                btnContinue.Style = holding ? primaryStyle : plainStyle;
+                btnStart.Style = btnRetry.IsEnabled ? plainStyle : primaryStyle;
+                btnRetry.Style = btnRetry.IsEnabled ? primaryStyle : plainStyle;
+            }
+        }
+
+        private HeightMapHoldDialog holdDialog;
+
+        /// <summary>Which point the run is holding at, 1-based, and how many there are - for the pop-up.</summary>
+        private int holdPoint, holdTotal;
+
+        // Opened and closed from the engine's own state, so however the hold ends - the pop-up, Cycle Start,
+        // the shutter remote, Stop or an alarm - the pop-up goes with it.
+        private void ShowHold(bool holding)
+        {
+            if (holding && holdDialog == null)
+            {
+                holdDialog = new HeightMapHoldDialog(holdPoint, holdTotal, () => Continue_Click(null, null), () => Stop_Click(null, null));
+                holdDialog.Owner = AppDialogs.OwnerWindow();
+                if (holdDialog.Owner == null)
+                    holdDialog.WindowStartupLocation = WindowStartupLocation.CenterScreen;
+                holdDialog.Show();
+            }
+            else if (!holding && holdDialog != null)
+            {
+                var dlg = holdDialog;
+                holdDialog = null;
+                dlg.Dismiss();
             }
         }
 
@@ -734,7 +760,7 @@ namespace GCode_Sender
             // A fresh Start is a fresh map: readings kept for a Retry belong to the run that was
             // interrupted, and carrying them into a new one would mix two surveys.
             savedPositions.Clear();
-            resumeFrom = 1;
+            savedGrid = null;
 
             runActive = true;
             UpdateRunUi();
@@ -754,7 +780,6 @@ namespace GCode_Sender
                 // usable again. A Start button stuck disabled is its own kind of hang.
                 runActive = false;
                 UpdateRunUi();
-                StoreForWorkOrder();
             }
         }
 
@@ -767,11 +792,12 @@ namespace GCode_Sender
         /// <summary>Readings kept from earlier attempts at THIS map, in point order.</summary>
         private readonly List<Position> savedPositions = new List<Position>();
 
-        /// <summary>1-based point the next attempt starts at; 1 means a fresh run.</summary>
-        private int resumeFrom = 1;
-
         /// <summary>Grid the saved readings belong to - a retry must not resume into a different one.</summary>
-        private int savedSizeX, savedSizeY;
+        private CNC.Controls.Probing.HeightMap savedGrid;
+
+        /// <summary>Machine XY of the saved grid's first point. A retry after the work origin has moved would
+        /// put the rest of the points somewhere else on the stock.</summary>
+        private double savedFirstX = double.NaN, savedFirstY = double.NaN;
 
         /// <summary>Tip the grid in progress was laid out for. A Retry keeps it, so picking another probe in
         /// between cannot shift the points still to come away from the ones already read.</summary>
@@ -813,6 +839,103 @@ namespace GCode_Sender
             }
 
             return order;
+        }
+
+        // Homing is only asked for when the controller says it is needed: a soft limit alarm keeps the position.
+        private string NotIdleText()
+        {
+            string step = model.GrblState.State != GrblStates.Alarm ? "HmStepReady"
+                        : model.HomedState == HomedState.Homed ? "HmStepUnlock" : "HmStepHome";
+            return string.Format(Loc("HmNotIdle"), model.GrblState.State, Loc(step));
+        }
+
+        /// <summary>
+        /// The grid the current area, spacing and tip give. The GRID is inset so the whole tip is over the
+        /// stock at the outer points; HeightMap's own area stays the stock, which is what the stored map is
+        /// stamped and checked with.
+        /// </summary>
+        private void LayOutGrid(out Vector2 min, out Vector2 max, out double spacingX, out double spacingY)
+        {
+            min = new Vector2(HeightMap.MinX, HeightMap.MinY);
+            max = new Vector2(HeightMap.MaxX, HeightMap.MaxY);
+            CNC.Controls.Probing.HeightMap.InsetArea(ref min, ref max, gridTipDiameter);
+
+            // Divisions -> spacing for the full-table mode; the stock mode keeps its mm spacing.
+            bool full = Area == AreaSource.FullTravel;
+            spacingX = full ? SpacingFor(max.X - min.X, DivisionsX) : HeightMap.GridSizeX;
+            spacingY = full ? SpacingFor(max.Y - min.Y, DivisionsY) : HeightMap.GridSizeY;
+        }
+
+        /// <summary>Would a run started now probe the same points as the one that stopped?</summary>
+        private bool IsSavedGrid()
+        {
+            try
+            {
+                LayOutGrid(out Vector2 min, out Vector2 max, out double sx, out double sy);
+                var now = new CNC.Controls.Probing.HeightMap(sx, sy, min, max);
+                return now.SizeX == savedGrid.SizeX && now.SizeY == savedGrid.SizeY
+                    && Math.Abs(now.Min.X - savedGrid.Min.X) < 0.01d && Math.Abs(now.Min.Y - savedGrid.Min.Y) < 0.01d
+                    && Math.Abs(now.Max.X - savedGrid.Max.X) < 0.01d && Math.Abs(now.Max.Y - savedGrid.Max.Y) < 0.01d;
+            }
+            catch
+            {
+                return false;   // no usable grid to compare
+            }
+        }
+
+        /// <summary>
+        /// Refuse before anything moves when a point of the grid is outside the machine's travel, or when a
+        /// resume would land on a different part of the stock. True when the run may go ahead.
+        /// </summary>
+        private bool GridIsReachable(List<GridPoint> order, bool resuming, out double firstX, out double firstY)
+        {
+            firstX = firstY = double.NaN;
+
+            if (!GrblWorkParameters.Get(model) || !model.TryWorkToMachine(order[0].X, order[0].Y, out firstX, out firstY))
+            {
+                CNC.Core.DebugLog.Write("heightmap", "StartProbing: REFUSED - work offsets not reported");
+                AppDialogs.Show("The controller did not report its work offsets, so there is no way to tell where the height map would go. Nothing has moved. Press Start again.",
+                                "Height map", MessageBoxButton.OK, MessageBoxImage.Exclamation);
+                return false;
+            }
+
+            if (resuming && !(Math.Abs(firstX - savedFirstX) < 0.05d && Math.Abs(firstY - savedFirstY) < 0.05d))
+            {
+                CNC.Core.DebugLog.Write("heightmap", string.Format(CultureInfo.InvariantCulture,
+                    "Retry: REFUSED - point 1 was at machine {0:0.###},{1:0.###}, now {2:0.###},{3:0.###}", savedFirstX, savedFirstY, firstX, firstY));
+                AppDialogs.Show("The work origin has changed since this height map was started, so the points already taken no longer line up with it. Nothing has moved.\n\nPress Start to begin a new map.",
+                                "Height map", MessageBoxButton.OK, MessageBoxImage.Exclamation);
+                return false;
+            }
+
+            // Only a homed machine has a travel envelope to check against.
+            if (model.HomedState != HomedState.Homed)
+                return true;
+
+            double x0 = GrblInfo.ReachableLimit(0, true), x1 = GrblInfo.ReachableLimit(0, false);
+            double y0 = GrblInfo.ReachableLimit(1, true), y1 = GrblInfo.ReachableLimit(1, false);
+            if (double.IsNaN(x0) || double.IsNaN(x1) || double.IsNaN(y0) || double.IsNaN(y1))
+                return true;    // travel unknown - the controller's own soft limits still stand
+
+            for (int i = 0; i < order.Count; i++)
+            {
+                double mx, my;
+                model.TryWorkToMachine(order[i].X, order[i].Y, out mx, out my);
+                if (mx >= Math.Min(x0, x1) && mx <= Math.Max(x0, x1) && my >= Math.Min(y0, y1) && my <= Math.Max(y0, y1))
+                    continue;
+
+                CNC.Core.DebugLog.Write("heightmap", string.Format(CultureInfo.InvariantCulture,
+                    "StartProbing: REFUSED - point {0} at work {1:0.###},{2:0.###} is machine {3:0.###},{4:0.###}, outside X{5:0.###}..{6:0.###} Y{7:0.###}..{8:0.###}",
+                    i + 1, order[i].X, order[i].Y, mx, my, x0, x1, y0, y1));
+                AppDialogs.Show(string.Format(CultureInfo.CurrentCulture,
+                        "The height map does not fit where the work origin is now. Point {0} would be at machine X{1:0.#} Y{2:0.#}, which the machine cannot reach. Nothing has moved.\n\n" +
+                        "Run Setup again to set the work origin on the stock, then press Start.",
+                        i + 1, mx, my),
+                    "Height map", MessageBoxButton.OK, MessageBoxImage.Exclamation);
+                return false;
+            }
+
+            return true;
         }
 
         private void StartProbing(int fromPoint = 1)
@@ -880,12 +1003,9 @@ namespace GCode_Sender
             // straight down on the spindle centreline, so applying it would shift the whole grid.
             pr.ProbeOffsetX = 0d;
             pr.ProbeOffsetY = 0d;
-            // The GRID is inset so the whole tip is over the stock at the outer points; HeightMap's own area
-            // stays the stock, which is what the stored map is stamped and checked with.
             if (fromPoint <= 1)
                 gridTipDiameter = TipDiameter();
-            Vector2 gridMin = new Vector2(HeightMap.MinX, HeightMap.MinY), gridMax = new Vector2(HeightMap.MaxX, HeightMap.MaxY);
-            CNC.Controls.Probing.HeightMap.InsetArea(ref gridMin, ref gridMax, gridTipDiameter);
+            LayOutGrid(out Vector2 gridMin, out Vector2 gridMax, out double spacingX, out double spacingY);
             pr.HeightMap.MinX = gridMin.X; pr.HeightMap.MaxX = gridMax.X;
             pr.HeightMap.MinY = gridMin.Y; pr.HeightMap.MaxY = gridMax.Y;
             // Break the X/Y grid-size lock on the ENGINE's copy before assigning. HeightMapViewModel couples
@@ -899,22 +1019,8 @@ namespace GCode_Sender
             // lock exactly as they set it.
             pr.HeightMap.GridSizeLockXY = false;
 
-            // Divisions -> spacing for the full-table mode; the program-extent mode keeps its mm spacing.
-            if (Area == AreaSource.FullTravel)
-            {
-                pr.HeightMap.GridSizeX = SpacingFor(gridMax.X - gridMin.X, DivisionsX);
-                pr.HeightMap.GridSizeY = SpacingFor(gridMax.Y - gridMin.Y, DivisionsY);
-            }
-            else
-            {
-                pr.HeightMap.GridSizeX = HeightMap.GridSizeX; pr.HeightMap.GridSizeY = HeightMap.GridSizeY;
-            }
-
-            // Full work surface starts its search from the top of travel: the first probe is the one that has
-            // no idea where the board is, and starting from wherever Z happened to be parked would make the
-            // required search distance depend on where the operator left the spindle.
-            if (Area == AreaSource.FullTravel)
-                pr.WaitForIdle("G53G0Z0");
+            pr.HeightMap.GridSizeX = spacingX;
+            pr.HeightMap.GridSizeY = spacingY;
 
             // The map is built HERE, before anything moves: its grid is what says where the first point of
             // this attempt actually is, and on a resume that is not the map's corner.
@@ -938,6 +1044,21 @@ namespace GCode_Sender
             int startIndex = Math.Max(0, Math.Min(fromPoint - 1, order.Count - 1));
             var startpos = new Position(order[startIndex].X, order[startIndex].Y, 0d);
 
+            // Let the commands above be answered first, or one of their acks is taken for the $# reply's.
+            if (!pr.WaitForIdle("G4P0"))
+            {
+                AppDialogs.Show(NotIdleText(), "Height map", MessageBoxButton.OK, MessageBoxImage.Exclamation);
+                return;
+            }
+
+            double firstX, firstY;
+            if (!GridIsReachable(order, fromPoint > 1, out firstX, out firstY))
+                return;
+
+            pr.IsPaused = false;
+            holdPoint = startIndex;
+            holdTotal = order.Count;
+
             // LIFT FIRST, to machine top. Two things below depend on starting there and neither enforced it:
             // the traverse to the first point, which otherwise crosses the work at whatever height the head
             // was left at, and the first probe's search distance, which is computed as the drop from machine
@@ -953,14 +1074,14 @@ namespace GCode_Sender
             // mistake this codebase has made and reverted twice (see MacroRunner's park comment).
             if (!pr.WaitForIdle("G53G0Z0"))
             {
-                AppDialogs.Show(string.Format(Loc("HmNotIdle"), model.GrblState.State),
+                AppDialogs.Show(NotIdleText(),
                     "Height map", MessageBoxButton.OK, MessageBoxImage.Exclamation);
                 return;
             }
 
             if (!pr.WaitForIdle(string.Format("G90G0X{0}Y{1}", startpos.X.ToInvariantString(model.Format), startpos.Y.ToInvariantString(model.Format))))
             {
-                AppDialogs.Show(string.Format(Loc("HmNotIdle"), model.GrblState.State),
+                AppDialogs.Show(NotIdleText(),
                     "Height map", MessageBoxButton.OK, MessageBoxImage.Exclamation);
                 return;
             }
@@ -1090,7 +1211,10 @@ namespace GCode_Sender
                 //
                 // The cost of holding when the plate IS already down is one press of Continue.
                 if (HeightMap.AddPause)
+                {
+                    pr.Program.Add("G4P0");     // answered once the move is finished: no asking for a hand under a moving tool
                     pr.Program.AddPause();
+                }
 
                 // AddProbingAction composes the distance into the program text as it is added, so setting
                 // ProbeDistance here varies it PER POINT even though it is a single view-model property.
@@ -1153,9 +1277,10 @@ namespace GCode_Sender
             // Keep what was gathered, so a Retry resumes instead of starting over.
             savedPositions.Clear();
             savedPositions.AddRange(all);
-            savedSizeX = map.SizeX;
-            savedSizeY = map.SizeY;
-            resumeFrom = all.Count + 1;
+            savedGrid = map;
+            savedFirstX = firstX;
+            savedFirstY = firstY;
+            pr.IsPaused = false;    // a hold ended by Stop or an alarm leaves it set; the run is over, so nothing resumes
 
             if (mapWarning != null)
                 AppDialogs.Show(mapWarning, "Height map", MessageBoxButton.OK, MessageBoxImage.Warning);
@@ -1165,6 +1290,11 @@ namespace GCode_Sender
             // thing this mode exists to make possible without a Setup pass or a touch-off.
             if (Area == AreaSource.FullTravel && HeightMap.HasHeightMap)
                 SetWorkZeroToHighest(pr);
+
+            // Here, so it covers Retry as well as Start, and only a map this run finished: a Start that is
+            // refused leaves the previous map showing, and storing that again would stamp it as fresh.
+            if (mapWarning == null)
+                StoreForWorkOrder();
         }
 
         // ---- full work surface: origin handling ----
@@ -1273,12 +1403,12 @@ namespace GCode_Sender
         {
             get
             {
-                if (savedPositions.Count == 0 || HeightMap.Map == null)
+                if (savedPositions.Count == 0 || savedGrid == null)
                     return false;
-                if (savedSizeX != DivisionsX || savedSizeY != DivisionsY)
-                    return false;   // the grid was changed after the failure - those readings are of another map
-                if (savedPositions.Count >= savedSizeX * savedSizeY)
+                if (savedPositions.Count >= savedGrid.TotalPoints)
                     return false;   // nothing left to do
+                if (!IsSavedGrid())
+                    return false;   // the grid was changed after the failure - those readings are of another map
 
                 return PositionIsTrusted;
             }
@@ -1333,7 +1463,7 @@ namespace GCode_Sender
                     "The {2} readings already taken are kept. The alarm is cleared first, then Z lifts to the top and " +
                     "the machine moves over point {0} before probing again.\n\n" +
                     "Make sure the touch plate is at point {0} before continuing.",
-                    from, savedSizeX * savedSizeY, savedPositions.Count),
+                    from, savedGrid.TotalPoints, savedPositions.Count),
                     "Height map", MessageBoxButton.YesNo, MessageBoxImage.Question, MessageBoxResult.Yes) != MessageBoxResult.Yes)
                 return;
 
@@ -1421,7 +1551,13 @@ namespace GCode_Sender
             // first, and which decides whether there is anything to wait for below.
             bool already = OriginMatches(ox, oy);
 
-            model.ExecuteCommand(string.Format(CultureInfo.InvariantCulture, "G10L2P{0}X{1:0.###}Y{2:0.###}", ActiveWcsP(), ox, oy));
+            // A rotation left by Setup would turn the whole grid about machine zero, and writing the offset
+            // while one is live corrupts the position the next Z-only lift relies on. See EmitWcsWrite.
+            string anchor = string.Format(CultureInfo.InvariantCulture, "G10L2P{0}X{1:0.###}Y{2:0.###}", ActiveWcsP(), ox, oy);
+            if (GrblInfo.RotationSupported)
+                MacroProcessor.EmitWcsWrite(l => model.ExecuteCommand(l), anchor + "R0");
+            else
+                model.ExecuteCommand(anchor);
 
             // The offset has to be in effect before the area below is read in the new frame - a grid computed
             // against the OLD offset would be placed off the table by however far the origin just moved.

@@ -681,7 +681,10 @@ CNC.Controls.WPF.g.en-US.resources:libstrings.baml,str_tabPID:System.String.$Con
 CNC.Controls.WPF.g.en-US.resources:libstrings.baml,str_hmSelectProbe:System.String.$Content,None,True,True,,Select a probe definition first (Machine Setup Wizard &gt; Probe definitions).
 CNC.Controls.WPF.g.en-US.resources:libstrings.baml,str_hmNoController:System.String.$Content,None,True,True,,No controller is connected.
 CNC.Controls.WPF.g.en-US.resources:libstrings.baml,str_hmStartError:System.String.$Content,None,True,True,,Height map could not start:
-CNC.Controls.WPF.g.en-US.resources:libstrings.baml,str_hmNotIdle:System.String.$Content,None,True,True,,"Could not move to the map origin / reach Idle. Controller state: {0}.\n\nConnect, home and clear any alarm, then try again."
+CNC.Controls.WPF.g.en-US.resources:libstrings.baml,str_hmNotIdle:System.String.$Content,None,True,True,,"The height map could not move to its start. Controller state: {0}.\n\n{1}"
+CNC.Controls.WPF.g.en-US.resources:libstrings.baml,str_hmStepReady:System.String.$Content,None,True,True,,"Wait until the controller is connected and idle, then try again."
+CNC.Controls.WPF.g.en-US.resources:libstrings.baml,str_hmStepUnlock:System.String.$Content,None,True,True,,"Press Reset, then Unlock, then try again."
+CNC.Controls.WPF.g.en-US.resources:libstrings.baml,str_hmStepHome:System.String.$Content,None,True,True,,"Press Reset, then Home, then try again."
 CNC.Controls.WPF.g.en-US.resources:libstrings.baml,str_hmProbeNotReady:System.String.$Content,None,True,True,,"The probe is not ready (not connected, or already triggered)."
 CNC.Controls.WPF.g.en-US.resources:libstrings.baml,str_hmInitFailed:System.String.$Content,None,True,True,,"Probing could not be started (machine not idle, not homed, or position unknown)."
 CNC.Controls.WPF.g.en-US.resources:libstrings.baml,str_hmCaptureShort:System.String.$Content,None,True,True,,"Height map captured {0} of {1} probe points, so it can't be built.{2}"

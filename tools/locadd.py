@@ -36,6 +36,7 @@ LOCALES = ['de-DE', 'en-US', 'hu-HU', 'pt-BR', 'ru-RU', 'uk-UA', 'zh-CN']
 TARGETS = [
     # ioSender (ioSender XL views: MainWindow + the top-level view tabs)
     ('ioSender XL/ioSender XL/HeightMapView.xaml', 'ioSender'),
+    ('ioSender XL/ioSender XL/HeightMapHoldDialog.xaml', 'ioSender'),
     ('ioSender XL/ioSender XL/StartJobView.xaml', 'ioSender'),
     ('ioSender XL/ioSender XL/JobView.xaml', 'ioSender'),
     ('ioSender XL/ioSender XL/JobWorkspace.xaml', 'ioSender'),

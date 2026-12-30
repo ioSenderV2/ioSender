@@ -1,0 +1,22 @@
+<Window x:Class="GCode_Sender.HeightMapHoldDialog"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        SizeToContent="WidthAndHeight" ResizeMode="NoResize" WindowStyle="ToolWindow"
+        ShowInTaskbar="False" ShowActivated="False" Topmost="True"
+        WindowStartupLocation="CenterOwner" Title="Height map">
+    <StackPanel Margin="20" Width="440">
+        <TextBlock x:Name="txtPoint" FontSize="24" FontWeight="SemiBold"/>
+        <TextBlock x:Uid="hmh_place" FontSize="17" TextWrapping="Wrap" Margin="0,8,0,0"
+                   Text="Put the touch plate flat on the stock under the tool, then press Continue."/>
+        <Grid Margin="0,20,0,0">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="2*"/>
+                <ColumnDefinition Width="16"/>
+                <ColumnDefinition Width="*"/>
+            </Grid.ColumnDefinitions>
+            <Button x:Uid="hmh_continue" x:Name="btnContinue" Content="Continue" Height="76" FontSize="24"
+                    Style="{DynamicResource PrimaryButtonStyle}" Click="btnContinue_Click"/>
+            <Button x:Uid="hmh_cancel" x:Name="btnCancel" Grid.Column="2" Content="Cancel" Height="76" FontSize="20" Click="btnCancel_Click"/>
+        </Grid>
+    </StackPanel>
+</Window>

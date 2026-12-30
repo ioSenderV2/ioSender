@@ -85,7 +85,10 @@
     <system:String x:Uid="str_hmSelectProbe" x:Key="HmSelectProbe">Select a probe definition first (Machine Setup Wizard &gt; Probe definitions).</system:String>
     <system:String x:Uid="str_hmNoController" x:Key="HmNoController">No controller is connected.</system:String>
     <system:String x:Uid="str_hmStartError" x:Key="HmStartError">Height map could not start:</system:String>
-    <system:String x:Uid="str_hmNotIdle" x:Key="HmNotIdle">Could not move to the map origin / reach Idle. Controller state: {0}.\n\nConnect, home and clear any alarm, then try again.</system:String>
+    <system:String x:Uid="str_hmNotIdle" x:Key="HmNotIdle">The height map could not move to its start. Controller state: {0}.\n\n{1}</system:String>
+    <system:String x:Uid="str_hmStepReady" x:Key="HmStepReady">Wait until the controller is connected and idle, then try again.</system:String>
+    <system:String x:Uid="str_hmStepUnlock" x:Key="HmStepUnlock">Press Reset, then Unlock, then try again.</system:String>
+    <system:String x:Uid="str_hmStepHome" x:Key="HmStepHome">Press Reset, then Home, then try again.</system:String>
     <system:String x:Uid="str_hmProbeNotReady" x:Key="HmProbeNotReady">The probe is not ready (not connected, or already triggered).</system:String>
     <system:String x:Uid="str_hmInitFailed" x:Key="HmInitFailed">Probing could not be started (machine not idle, not homed, or position unknown).</system:String>
     <system:String x:Uid="str_hmCaptureShort" x:Key="HmCaptureShort">Height map captured {0} of {1} probe points, so it can't be built.{2}</system:String>

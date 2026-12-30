@@ -807,6 +807,29 @@ namespace CNC.Core
             return work;
         }
 
+        /// <summary>
+        /// Where a work XY is in machine coordinates under the active coordinate system - the inverse of
+        /// ToWorkFrame. False when the offsets are not known. Everything here comes from the $# cache, so a
+        /// caller about to move on the answer calls GrblWorkParameters.Get first.
+        /// </summary>
+        public bool TryWorkToMachine(double x, double y, out double machineX, out double machineY)
+        {
+            machineX = machineY = double.NaN;
+            var cs = string.IsNullOrEmpty(WorkCoordinateSystem) ? null : GrblWorkParameters.GetCoordinateSystem(WorkCoordinateSystem);
+            if (cs == null || double.IsNaN(cs.X) || double.IsNaN(cs.Y))
+                return false;
+
+            double ux = 0d, uy = 0d;
+            AddPlaneOffset(GrblWorkParameters.GetCoordinateSystem("G92"), ref ux, ref uy);
+            AddPlaneOffset(GrblWorkParameters.ToolLengtOffset, ref ux, ref uy);
+
+            double rot = ActiveRotation * Math.PI / 180d, c = Math.Cos(rot), s = Math.Sin(rot);
+            double px = x + cs.X, py = y + cs.Y;
+            machineX = px * c - py * s + ux;
+            machineY = px * s + py * c + uy;
+            return true;
+        }
+
         #endregion
         public Position ProbePosition { get { return State.ProbePosition; } }
         public bool IsProbeSuccess { get { return State.IsProbeSuccess; } private set { State.IsProbeSuccess = value; OnPropertyChanged(); } }

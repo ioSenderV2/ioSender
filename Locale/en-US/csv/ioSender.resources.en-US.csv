@@ -242,8 +242,6 @@ ioSender.g.en-US.resources:heightmapview.baml,hm_divX:CNC.Controls.NumericField.
 ioSender.g.en-US.resources:heightmapview.baml,hm_divY:CNC.Controls.NumericField.Label,None,False,True,,Y:
 ioSender.g.en-US.resources:heightmapview.baml,hm_pauseEachPoint:System.Windows.Controls.ContentControl.Content,CheckBox,True,True,,Hold at each point (move the touch plate)
 ioSender.g.en-US.resources:heightmapview.baml,hm_pauseEachPoint:System.Windows.FrameworkElement.ToolTip,ToolTip,True,True,,"Hold at every point, including the first, so the touch plate can be placed. The machine positions over the point and waits; press Continue, Cycle Start - or the shutter remote, if you have ticked that below. Untick only if the probe reaches the surface on its own - a spoilboard is not conductive, so a plate normally has to travel with the probe."
-ioSender.g.en-US.resources:heightmapview.baml,hm_continue:System.Windows.Controls.ContentControl.Content,Button,True,True,,Continue
-ioSender.g.en-US.resources:heightmapview.baml,hm_continue:System.Windows.FrameworkElement.ToolTip,ToolTip,True,True,,Resume a run that is holding for the touch plate to be moved. Cycle Start does the same thing.
 ioSender.g.en-US.resources:heightmapview.baml,hm_tabSurface:System.Windows.Controls.HeaderedContentControl.Header,Label,True,True,,Surface
 ioSender.g.en-US.resources:heightmapview.baml,hm_tabProgram:System.Windows.Controls.HeaderedContentControl.Header,Label,True,True,,Program
 ioSender.g.en-US.resources:heightmapview.baml,hm_tabProgram:System.Windows.FrameworkElement.ToolTip,ToolTip,True,True,,"The probing program this run will send, listed before it moves anything. Rebuilt each time Start is pressed."
@@ -287,3 +285,6 @@ ioSender.g.en-US.resources:mainwindow.baml,str_recentNone:System.String.$Content
 ioSender.g.en-US.resources:mainwindow.baml,str_recentClear:System.String.$Content,None,True,True,,Clear the list
 ioSender.g.en-US.resources:mainwindow.baml,str_recentRemove:System.String.$Content,None,True,True,,Remove from this list
 ioSender.g.en-US.resources:mainwindow.baml,str_recentMissing:System.String.$Content,None,True,True,,This program is no longer there:&#13;&#10;&#13;&#10;{0}&#13;&#10;&#13;&#10;Remove it from the recent list?
+ioSender.g.en-US.resources:heightmapholddialog.baml,hmh_place:System.Windows.Controls.TextBlock.Text,Text,True,True,,"Put the touch plate flat on the stock under the tool, then press Continue."
+ioSender.g.en-US.resources:heightmapholddialog.baml,hmh_continue:System.Windows.Controls.ContentControl.Content,Button,True,True,,Continue
+ioSender.g.en-US.resources:heightmapholddialog.baml,hmh_cancel:System.Windows.Controls.ContentControl.Content,Button,True,True,,Cancel
