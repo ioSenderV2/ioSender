@@ -3271,7 +3271,58 @@ namespace CNC.Controls
 
         public ViewType ViewType { get { return ViewType.WorkOrder; } }
         public bool CanEnable { get { return DataContext is GrblViewModel ? (DataContext as GrblViewModel).SystemCommandsAllowed : true; } }
-        public void Activate(bool activate, ViewType chgMode) { Activate(activate); }
+        public void Activate(bool activate, ViewType chgMode)
+        {
+            exiting = !activate && chgMode == ViewType.Shutdown;    // OkToExit has already asked
+            Activate(activate);
+        }
+
+        // Leaving ioSender with this tab showing. Asked BEFORE anything is torn down or any other program is
+        // started, so Cancel really does stay: MainWindow.Window_Closing asks, and so does whatever starts an
+        // installer or a new ioSender first (update, roll back, restart). Those ask ahead of the close, so the
+        // answer is kept for the closing that follows rather than asked for twice.
+        private static WorkOrderView showing;
+        private static bool exitAnswered;
+        private bool exiting;
+
+        public static bool OkToExit(bool closing = false)
+        {
+            bool ok = exitAnswered || showing == null || showing.SaveForExit();
+            exitAnswered = ok && !closing;
+            return ok;
+        }
+
+        // The close that was asked about didn't happen: the next one asks again.
+        public static void ExitAbandoned() { exitAnswered = false; }
+
+        private bool SaveForExit()
+        {
+            if (workOrder.Toolpaths.Count == 0 || (currentFilePath != null && !AppConfig.Settings.Base.WorkOrderDirty))
+                return true;
+
+            string path = currentFilePath;
+            if (path == null || !AppConfig.Settings.Base.AutoSaveWorkOrderOnExit || AppConfig.Settings.Base.PromptBeforeAutoSaveWorkOrder)
+            {
+                if (!AskToSave(true, out path))
+                    return false;
+                if (path == null)
+                    return true;
+            }
+            if (!WriteWorkOrderFile(path))
+                return false;
+            AdoptWorkOrderFile(path);
+            return true;
+        }
+
+        // Save / Don't save / Cancel. False = cancelled; path = where to save, null for not at all.
+        private bool AskToSave(bool leaving, out string path)
+        {
+            var dlg = new WorkOrderCloseDialog(currentFilePath != null ? System.IO.Path.GetDirectoryName(currentFilePath) : WorkOrdersFolder(),
+                                               currentFilePath, SuggestedFileName(), leaving) { Owner = Window.GetWindow(this) };
+            bool ok = dlg.ShowDialog() == true;
+            path = ok ? dlg.SaveAs : null;
+            return ok;
+        }
         public void CloseFile() { }
         public void Setup(UIViewModel model, AppConfig profile) { }
 
@@ -3303,6 +3354,7 @@ namespace CNC.Controls
         public void Activate(bool activate)
         {
             isActiveTab = activate;
+            showing = activate ? this : showing == this ? null : showing;
             if (activate)
             {
                 // Step 6: this tab's run-bar button is ALWAYS "Generate" - IsProgramGenerated is never
@@ -3347,7 +3399,7 @@ namespace CNC.Controls
                 // been edited since its last save - see AppConfig.Base.WorkOrderDirty's own comment. Guarded on
                 // Toolpaths.Count so a genuinely empty work order (nothing entered, nothing to lose) never
                 // prompts - only content actually worth saving does.
-                bool needsSave = workOrder.Toolpaths.Count > 0
+                bool needsSave = !exiting && workOrder.Toolpaths.Count > 0
                     && (currentFilePath == null || AppConfig.Settings.Base.WorkOrderDirty);
                 if (needsSave)
                 {
@@ -4255,12 +4307,11 @@ namespace CNC.Controls
             // Asks even with nothing changed, because this is also how to save a copy under another name.
             if (workOrder.Toolpaths.Count > 0 || currentFilePath != null)
             {
-                var dlg = new WorkOrderCloseDialog(currentFilePath != null ? System.IO.Path.GetDirectoryName(currentFilePath) : WorkOrdersFolder(),
-                                                   currentFilePath, SuggestedFileName()) { Owner = Window.GetWindow(this) };
-                if (dlg.ShowDialog() != true || (dlg.SaveAs != null && !WriteWorkOrderFile(dlg.SaveAs)))
+                string path;
+                if (!AskToSave(false, out path) || (path != null && !WriteWorkOrderFile(path)))
                     return;
-                if (dlg.SaveAs != null && model != null)
-                    model.Message = "Work order saved to " + dlg.SaveAs;
+                if (path != null && model != null)
+                    model.Message = "Work order saved to " + path;
             }
             ResetToBlankWorkOrder();
         }

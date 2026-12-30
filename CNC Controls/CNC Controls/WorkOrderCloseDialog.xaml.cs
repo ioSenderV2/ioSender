@@ -1,8 +1,9 @@
 /*
  * WorkOrderCloseDialog.xaml.cs - part of CNC Controls library
  *
- * What the X beside a work order's name asks: save, don't save, or stay. The file name is right there to
- * change, so closing is also how a work order is saved as a copy under another name.
+ * What the X beside a work order's name asks, and what leaving ioSender with unsaved changes asks: save,
+ * don't save, or stay. The file name is right there to change, so this is also how a work order is saved as
+ * a copy under another name.
  */
 
 using System;
@@ -20,12 +21,18 @@ namespace CNC.Controls
         // Where to save it; null = close without saving. Only meaningful when ShowDialog returned true.
         public string SaveAs { get; private set; }
 
-        public WorkOrderCloseDialog(string folder, string openFile, string suggestedName)
+        public WorkOrderCloseDialog(string folder, string openFile, string suggestedName, bool exiting = false)
         {
             this.folder = folder;
             this.openFile = openFile;
             InitializeComponent();
             DialogScaling.Apply(this);
+            if (exiting)
+            {
+                Title = "ioSender";
+                txtCloseQuestion.Visibility = Visibility.Collapsed;
+                txtExitQuestion.Visibility = Visibility.Visible;
+            }
             txtFileName.Text = suggestedName;
             UpdateNote();
             // Not the name box: on a tablet that would bring up the keyboard for the usual case, a plain Save.

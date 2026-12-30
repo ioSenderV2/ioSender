@@ -632,7 +632,7 @@ namespace CNC.Controls
         // mechanics and the _restarting guard stay in one place.
         public static void DoRestart()
         {
-            if (_restarting)
+            if (_restarting || !WorkOrderView.OkToExit())
                 return;
             _restarting = true;
 
@@ -669,6 +669,7 @@ namespace CNC.Controls
                 // Relaunch failed - leave the app open; changes are saved and apply on next manual restart.
                 CNC.Core.DebugLog.Write("app", "Restart: relaunch FAILED, app staying open - " + ex.Message);
                 _restarting = false;
+                WorkOrderView.ExitAbandoned();
             }
         }
 

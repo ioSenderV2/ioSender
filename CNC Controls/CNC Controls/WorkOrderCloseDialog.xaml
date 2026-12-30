@@ -4,7 +4,8 @@
         x:Uid="wnd_woclosing" Title="Close work order" Width="480" SizeToContent="Height" ResizeMode="NoResize"
         WindowStartupLocation="CenterOwner" ShowInTaskbar="False" Icon="App.ico">
     <StackPanel Margin="16">
-        <TextBlock x:Uid="txt_wocloseask" Text="Save this work order before closing it?" FontSize="16" FontWeight="SemiBold" TextWrapping="Wrap"/>
+        <TextBlock x:Uid="txt_wocloseask" x:Name="txtCloseQuestion" Text="Save this work order before closing it?" FontSize="16" FontWeight="SemiBold" TextWrapping="Wrap"/>
+        <TextBlock x:Uid="txt_woexitask" x:Name="txtExitQuestion" Text="Save this work order before leaving ioSender?" FontSize="16" FontWeight="SemiBold" TextWrapping="Wrap" Visibility="Collapsed"/>
         <TextBlock x:Uid="lbl_woclosename" Text="File name:" FontSize="14" Margin="0,12,0,4"/>
         <TextBox x:Uid="tbx_woclosename" x:Name="txtFileName" FontSize="16" Padding="6" TextChanged="txtFileName_TextChanged"/>
         <TextBlock x:Name="txtNote" FontSize="13" Foreground="#4A525A" TextWrapping="Wrap" Margin="0,6,0,0" MinHeight="36"/>

@@ -1577,6 +1577,14 @@ namespace GCode_Sender
                 e.Cancel = true;
                 AppDialogs.Show("Cannot exit while a job or macro is running or paused (e.g. in Hold, or waiting at a macro prompt).\n\nStop or finish it first, then close ioSender.",
                     "Exit blocked", MessageBoxButton.OK, MessageBoxImage.Warning);
+                CNC.Controls.WorkOrderView.ExitAbandoned();
+                return;
+            }
+
+            // Before anything below is torn down, so Cancel leaves ioSender exactly as it was.
+            if (!CNC.Controls.WorkOrderView.OkToExit(closing: true))
+            {
+                e.Cancel = true;
                 return;
             }
 
@@ -1598,9 +1606,8 @@ namespace GCode_Sender
             }
 
             // Safety net for AutoSaveWorkOrderOnExit when Work Order ISN'T the tab on screen at exit -
-            // CurrentView.Activate(false) below only reaches whichever tab IS active, and that path already
-            // handles Work Order's own save (respecting PromptBeforeAutoSaveWorkOrder) when it IS the active
-            // one - skip here so this doesn't step on that by silently saving first.
+            // when it is, OkToExit above has already asked or saved, and saving here would override a
+            // "Don't save".
             if (!(UIViewModel.CurrentView is CNC.Controls.WorkOrderView))
                 CNC.Controls.WorkOrderView.AutoSaveOnAppExit();
 
@@ -2413,7 +2420,7 @@ namespace GCode_Sender
                         var result = AppDialogs.Show(
                             string.Format("A newer version of ioSender is available.\n\nYour version: {0}\nLatest version: {1}\n\nUpdate now? ioSender will close, download and install the new build, and relaunch.", BuildInfo.Version, latestVersion),
                             "Update Available", MessageBoxButton.YesNo, MessageBoxImage.Information);
-                        if (result == MessageBoxResult.Yes)
+                        if (result == MessageBoxResult.Yes && CNC.Controls.WorkOrderView.OkToExit())
                         {
                             LaunchInstaller(null);
                             Close();
@@ -2496,7 +2503,7 @@ namespace GCode_Sender
             string chosenTag = ReleasePickerDialog.Show(this,
                 "This is a local development build with no embedded version to compare against a release.\n\nPick a published release to install over this dev build:",
                 "Check for Updates", tags, labels);
-            if (chosenTag == null)
+            if (chosenTag == null || !CNC.Controls.WorkOrderView.OkToExit())
                 return;
 
             string devDir = AppDomain.CurrentDomain.BaseDirectory.TrimEnd('\\', '/');
@@ -2618,7 +2625,7 @@ namespace GCode_Sender
             var result = AppDialogs.Show(
                 "Roll back to the previously installed ioSender build?\n\nioSender will close and the prior build will relaunch. This only works if you have updated at least once - it goes back one version, not further.",
                 "Roll Back to Previous Version", MessageBoxButton.YesNo, MessageBoxImage.Warning);
-            if (result != MessageBoxResult.Yes)
+            if (result != MessageBoxResult.Yes || !CNC.Controls.WorkOrderView.OkToExit())
                 return;
 
             LaunchInstaller("-Rollback");
