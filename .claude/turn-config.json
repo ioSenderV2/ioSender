@@ -17,6 +17,7 @@
 
   "verify": {
     "pattern": "(?:build\\.ps1|\\brun\\s+build\\b)(?=.*-Launch)",
+    "output": "==> \\w+ build OK.*==> Launching: ",
     "command": ".\\build.ps1 -Launch -message=\"what we're testing\"",
     "label": "final build + launch"
   },
