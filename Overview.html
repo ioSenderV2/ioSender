@@ -161,7 +161,7 @@ at runtime; the <a href="#features-and-fixes">full changelog</a> follows below &
 
 <section id="features-and-fixes">
 <h1>Features &amp; Fixes</h1>
-<div class="sub">Fork <code>stevenrwood/ioSender</code> &nbsp;·&nbsp; base branch <code>master</code> &nbsp;·&nbsp; <strong>469 improvements in the <code>integration</code> build.</strong> The fork ships as one all-in-one build &mdash; every change below is already in the <code>integration</code> branch and consumed wholesale. &nbsp;·&nbsp; all LF-normalized (<code>.gitattributes</code> <code>* text=auto eol=lf</code>).</div>
+<div class="sub">Fork <code>stevenrwood/ioSender</code> &nbsp;·&nbsp; base branch <code>master</code> &nbsp;·&nbsp; <strong>473 improvements in the <code>integration</code> build.</strong> The fork ships as one all-in-one build &mdash; every change below is already in the <code>integration</code> branch and consumed wholesale. &nbsp;·&nbsp; all LF-normalized (<code>.gitattributes</code> <code>* text=auto eol=lf</code>).</div>
 
 <div class="feat">
 <div class="foot" style="margin:0 0 8px"><strong>Features at a glance</strong> &mdash; grouped by area. <span class="t-new">NEW</span> new capability, <span class="t-chg">CHG</span> changes existing behaviour, <span class="t-fix">FIX</span> bug fix. Numbers link to the detail below.</div>
@@ -325,6 +325,7 @@ at runtime; the <a href="#features-and-fixes">full changelog</a> follows below &
 <tr><td>Updating the firmware shows a box that stays up and enables Reconnect when the board is back; the next Check for Updates no longer offers the build just installed.</td><td class="tag"><span class="t-fix">FIX</span></td><td class="prs"><a href="#pr455">455</a></td></tr>
 <tr><td>Roll Back in Machine Setup puts an earlier firmware build back on the controller, from the last five installed or from GitHub.</td><td class="tag"><span class="t-new">NEW</span></td><td class="prs"><a href="#pr456">456</a></td></tr>
 <tr><td>Beta copies of ioSender are offered beta firmware, and a firmware build can state the oldest ioSender it works with.</td><td class="tag"><span class="t-new">NEW</span></td><td class="prs"><a href="#pr457">457</a></td></tr>
+<tr><td>Redoing the tool setter step only asks you to test your fixtures again if the reading moved more than 1 mm.</td><td class="tag"><span class="t-chg">CHG</span></td><td class="prs"><a href="#pr472">472</a></td></tr>
 </table>
 
 <h3>Commissioning &amp; workflow tools</h3>
@@ -470,6 +471,9 @@ at runtime; the <a href="#features-and-fixes">full changelog</a> follows below &
 <tr><td>A corner probe that can't get low enough, or misses a side, stops and says so instead of saving a wrong corner.</td><td class="tag"><span class="t-fix">FIX</span></td><td class="prs"><a href="#pr465">465</a></td></tr>
 <tr><td>Setup and a fixture's Test ask you to touch the plate to the tool first, so a loose wire or magnet is found before anything moves.</td><td class="tag"><span class="t-new">NEW</span></td><td class="prs"><a href="#pr468">468</a></td></tr>
 <tr><td>After measuring the tool, Setup lifts to the top of Z and goes straight to the stock instead of stopping at G30 first.</td><td class="tag"><span class="t-chg">CHG</span></td><td class="prs"><a href="#pr469">469</a></td></tr>
+<tr><td>A fixture's Test position now backs away from the plate correctly after Setup has stored a rotation.</td><td class="tag"><span class="t-fix">FIX</span></td><td class="prs"><a href="#pr470">470</a></td></tr>
+<tr><td>Measuring the stock no longer lifts to the top of Z between the first two corners.</td><td class="tag"><span class="t-chg">CHG</span></td><td class="prs"><a href="#pr471">471</a></td></tr>
+<tr><td>The outer height map points sit in from the edges, so the whole probe tip is over the stock.</td><td class="tag"><span class="t-fix">FIX</span></td><td class="prs"><a href="#pr473">473</a></td></tr>
 </table>
 
 <h3>Files, SD card &amp; ATC</h3>
@@ -1176,7 +1180,11 @@ at runtime; the <a href="#features-and-fixes">full changelog</a> follows below &
 <tr><td class="n">467</td><td><a href="#pr467">Number pad entries take effect in every field</a></td><td class="sz"><span class="k">Files:</span> <span class="chg">3</span> <span class="del">0</span> <span class="add">+0</span><br><span class="k">Lines:</span> <span class="add">+11</span> <span class="del">-6</span></td></tr>
 <tr><td class="n">468</td><td><a href="#pr468">Touch plate check before probing</a></td><td class="sz"><span class="k">Files:</span> <span class="chg">7</span> <span class="del">0</span> <span class="add">+0</span><br><span class="k">Lines:</span> <span class="add">+128</span> <span class="del">-1</span></td></tr>
 <tr><td class="n">469</td><td><a href="#pr469">Setup goes straight from the tool setter to the corner</a></td><td class="sz"><span class="k">Files:</span> <span class="chg">2</span> <span class="del">0</span> <span class="add">+0</span><br><span class="k">Lines:</span> <span class="add">+19</span> <span class="del">-13</span></td></tr>
-<tr class="tot"><td class="n"></td><td>Totals (469 changes)</td><td class="sz"><span class="k">Files:</span> <span class="chg">3702</span> <span class="del">34</span> <span class="add">+338</span><br><span class="k">Lines:</span> <span class="add">+147997</span> <span class="del">-33330</span></td></tr>
+<tr><td class="n">470</td><td><a href="#pr470">Test position no longer pushes into the touch plate after a Setup</a></td><td class="sz"><span class="k">Files:</span> <span class="chg">6</span> <span class="del">0</span> <span class="add">+0</span><br><span class="k">Lines:</span> <span class="add">+65</span> <span class="del">-13</span></td></tr>
+<tr><td class="n">471</td><td><a href="#pr471">Setup's front left to front right move stays at the safe height</a></td><td class="sz"><span class="k">Files:</span> <span class="chg">1</span> <span class="del">0</span> <span class="add">+0</span><br><span class="k">Lines:</span> <span class="add">+8</span> <span class="del">-12</span></td></tr>
+<tr><td class="n">472</td><td><a href="#pr472">Fixtures stay tested when the tool setter reading has barely moved</a></td><td class="sz"><span class="k">Files:</span> <span class="chg">2</span> <span class="del">0</span> <span class="add">+0</span><br><span class="k">Lines:</span> <span class="add">+30</span> <span class="del">-2</span></td></tr>
+<tr><td class="n">473</td><td><a href="#pr473">Height map points are fully over the stock</a></td><td class="sz"><span class="k">Files:</span> <span class="chg">2</span> <span class="del">0</span> <span class="add">+0</span><br><span class="k">Lines:</span> <span class="add">+77</span> <span class="del">-15</span></td></tr>
+<tr class="tot"><td class="n"></td><td>Totals (473 changes)</td><td class="sz"><span class="k">Files:</span> <span class="chg">3713</span> <span class="del">34</span> <span class="add">+338</span><br><span class="k">Lines:</span> <span class="add">+148177</span> <span class="del">-33372</span></td></tr>
 </table>
 </div>
 
@@ -8170,6 +8178,49 @@ G92.1</pre><ul><li><strong>It is a rapid, not <code>G92 X#&lt;x_org&gt; Y#&lt;y_
 <tr><td class="mono">ioSender XL/StartJobView.xaml.cs</td><td class="num add">9</td><td class="num del">12</td></tr>
 </table>
 <div class="desc"><p>When Setup measured the tool on the tool setter, the machine then went to the G30 position before starting on the stock. It now lifts to the top of Z and goes straight to the stock. This applies to corner, Dynamic and vise setups, with a 3D probe or a touch plate.</p><p class="foot">Setup still stops at G30 when it asks you to fit the probe. Auto Square and stepper calibration still go to G30 after measuring the tool.</p></div>
+</div>
+<!-- ===== #470 ===== -->
+<div class="pr">
+<h2 id="pr470"><span class="badge">#470</span>Test position no longer pushes into the touch plate after a Setup</h2>
+<table class="files">
+<tr><th>File</th><th style="text-align:right">+</th><th style="text-align:right">&minus;</th></tr>
+<tr><td class="mono">CNC Controls/MacroProcessor.cs</td><td class="num add">26</td><td class="num">0</td></tr>
+<tr><td class="mono">CNC Controls/FixtureEditDialog.xaml.cs</td><td class="num add">27</td><td class="num del">8</td></tr>
+<tr><td class="mono">CNC Controls/AutoSquareProbeWizard.xaml.cs</td><td class="num add">1</td><td class="num del">1</td></tr>
+<tr><td class="mono">CNC Controls/AutoSquareWizard.xaml.cs</td><td class="num add">7</td><td class="num del">1</td></tr>
+<tr><td class="mono">CNC Controls/StepperCalibrationProbeWizard.xaml.cs</td><td class="num add">2</td><td class="num del">2</td></tr>
+<tr><td class="mono">ioSender XL/StartJobView.xaml.cs</td><td class="num add">2</td><td class="num del">1</td></tr>
+</table>
+<div class="desc"><p>When Setup measures the stock, it stores a small rotation to match how the stock is lying. A fixture's <strong>Test position</strong> did not clear that rotation, so its short sideways moves went to the wrong place. After touching the side of the plate, the tool moved further into it instead of backing off, and the test ended in ALARM:4.</p><ul><li>Test position now clears the rotation first. So do a vise's <strong>Set position</strong>, Setup's vise and Dynamic modes, Auto Square and stepper calibration.</li><li>If the probe is already triggered when a search starts, Test position now says so. It used to say the probe never made contact.</li></ul><p class="foot">Fixture tests, a vise's Set position, Auto Square probing and stepper calibration by probing now switch to G54 and leave it selected. They already set its offsets to zero.</p></div>
+</div>
+<!-- ===== #471 ===== -->
+<div class="pr">
+<h2 id="pr471"><span class="badge">#471</span>Setup's front left to front right move stays at the safe height</h2>
+<table class="files">
+<tr><th>File</th><th style="text-align:right">+</th><th style="text-align:right">&minus;</th></tr>
+<tr><td class="mono">ioSender XL/StartJobView.xaml.cs</td><td class="num add">8</td><td class="num del">12</td></tr>
+</table>
+<div class="desc"><p>When Setup measures the stock with the tool length reference ticked, the move from the front left corner to the front right went all the way up to the top of Z. It now crosses at the same height as the moves to the other two corners: the measured stock top plus your travel margin.</p><p class="foot">The move from the tool setter to the first corner still goes across at the top of Z.</p></div>
+</div>
+<!-- ===== #472 ===== -->
+<div class="pr">
+<h2 id="pr472"><span class="badge">#472</span>Fixtures stay tested when the tool setter reading has barely moved</h2>
+<table class="files">
+<tr><th>File</th><th style="text-align:right">+</th><th style="text-align:right">&minus;</th></tr>
+<tr><td class="mono">CNC Controls/AppConfig.cs</td><td class="num add">7</td><td class="num">0</td></tr>
+<tr><td class="mono">CNC Controls/MachineSetupWizard.xaml.cs</td><td class="num add">23</td><td class="num del">2</td></tr>
+</table>
+<div class="desc"><p>Redoing the tool setter step in Machine Setup used to mark every fixture as untested, even when the reading had changed by a few hundredths of a millimetre. Fixtures now stay tested unless the reading moves more than 1 mm, which is a sign that the bed or the reference tool has changed.</p><p class="foot">The new reading is compared with the one your fixtures were last checked against, so several small changes cannot add up unnoticed.</p></div>
+</div>
+<!-- ===== #473 ===== -->
+<div class="pr">
+<h2 id="pr473"><span class="badge">#473</span>Height map points are fully over the stock</h2>
+<table class="files">
+<tr><th>File</th><th style="text-align:right">+</th><th style="text-align:right">&minus;</th></tr>
+<tr><td class="mono">CNC Controls Probing/HeightMap.cs</td><td class="num add">29</td><td class="num del">2</td></tr>
+<tr><td class="mono">ioSender XL/HeightMapView.xaml.cs</td><td class="num add">48</td><td class="num del">13</td></tr>
+</table>
+<div class="desc"><p>The outer points of a height map were centred exactly on the edges of the stock, so half of the probe hung over the side and a loose touch plate could tip. They now sit in from every edge by the probe's radius plus 2 mm. The extra 2 mm allows for stock that is not perfectly square.</p><ul><li>The preview shows the new positions, and the page tells you how far in they are.</li><li>Cuts between the outer points and the edge use the height at the nearest edge of the map. Anything outside the map used to be raised to the highest point on the board.</li></ul><p class="foot">Height maps you have already saved still work.</p></div>
 </div>
 </section>
 
