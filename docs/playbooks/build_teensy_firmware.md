@@ -25,7 +25,7 @@ expecting it to suddenly work — it's a missing-tool gap, not a fluke.
 - `platformio.ini` is in the **`grblHAL_Teensy4\`** subdir, not the repo root. Env = **`teensy41`**
   (default; `teensy40` also exists).
 - Output: `grblHAL_Teensy4\.pio\build\teensy41\firmware.hex` (+ `firmware.elf`).
-- Canonical build branch = `stevenrwood/iMXRT1062 @ srw/local-build-config` (carries `my_machine.h`,
+- Canonical build branch = `ioSenderV2/iMXRT1062 @ srw/local-build-config` (carries `my_machine.h`,
   build-stamp pre-script, and the grbl `srw/combined` overlay with the WCS/G53-rotation fixes).
 - First build downloads the platform + ARM toolchain + lib_deps (~3.5 min); rebuilds are fast.
 - **Identify firmware on a board:** run `$I`. A `[BUILD:...]` line (gated on `build_stamp.h`) means it

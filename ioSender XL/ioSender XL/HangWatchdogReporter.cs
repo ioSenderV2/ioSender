@@ -21,7 +21,7 @@ namespace GCode_Sender
     {
         // Firmware repo that hang reports are filed against - this is where the actual bug (whatever
         // g-code/command construct caused the hang) would get fixed.
-        private const string IssuesNewUrl = "https://github.com/stevenrwood/iMXRT1062/issues/new";
+        private const string IssuesNewUrl = "https://github.com/ioSenderV2/iMXRT1062/issues/new";
 
         // Shows a consent dialog naming the line/command the controller was stuck on when the hang
         // watchdog fired. Send opens a pre-filled GitHub issue; either button just closes the dialog -

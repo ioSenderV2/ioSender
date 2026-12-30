@@ -69,13 +69,15 @@ Short rules that apply to every task here, so they don't have to be repeated per
   **Simulator** and iMXRT1062 **firmware** repos do build cross-platform.)
 
 ## Repos
-App + simulator live under the `ioSenderV2` org (original names kept, full history preserved):
+App, simulator and firmware all live under the `ioSenderV2` org (original names kept, full history preserved):
 - `ioSenderV2/ioSender` — this WPF sender app.
 - `ioSenderV2/Simulator` — the option-matched grblHAL simulator (`build-matched-sim` CI + `sim-<sig>` releases).
 
-The grblHAL firmware was **not** migrated (its submodule web makes it all-or-nothing) — it stays in the fork, frozen-referenced at tag `pr-era-cutoff`:
-- `stevenrwood/iMXRT1062` — firmware superproject; build branch `srw/local-build-config`.
-- `stevenrwood/core` — grblHAL core submodule; build branch `srw/combined` (carries the WCS-rotation fix).
+The grblHAL firmware moved into the org 2026-12-29 (GitHub redirects the old `stevenrwood/` addresses; **never create a repo with one of those names there**, that breaks the redirect shipped ioSender copies rely on):
+- `ioSenderV2/RP2040` — firmware for the RP23U5XBB (new CNC); build branch `master`.
+- `ioSenderV2/iMXRT1062` — firmware for the Teensy 4.1 (Mega V); build branch `srw/local-build-config`.
+- `ioSenderV2/core` — grblHAL core submodule; build branch `srw/combined` (carries the WCS-rotation fix).
+- `ioSenderV2/Plugin_networking`, `Plugin_SD_card`, `Plugin_OpenPNP`, `Plugin_WebUI` — plugin submodules with our own changes; the other plugins still come from `grblHAL`.
 
 ## Branch model
 - **`master`** (default) = the whole all-in-one product. There are no composable `pr/*` branches and nothing

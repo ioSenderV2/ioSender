@@ -8,17 +8,17 @@ namespace CNC.Controls
 {
     // Firmware-update checking for the connected grblHAL board against the SRW fork's CI builds.
     // Two boards, two repos, two flash transports:
-    //   - T41U5XBB (Teensy 4.1): stevenrwood/iMXRT1062 @ srw/local-build-config, .hex asset, flashed
+    //   - T41U5XBB (Teensy 4.1): ioSenderV2/iMXRT1062 @ srw/local-build-config, .hex asset, flashed
     //     over the HalfKay HID bootloader via the bundled teensy_loader_cli (physical button press).
-    //   - RP23U5XBB (RP2350): stevenrwood/RP2040, .uf2 asset, flashed by sending $UF2 (the driver's
+    //   - RP23U5XBB (RP2350): ioSenderV2/RP2040, .uf2 asset, flashed by sending $UF2 (the driver's
     //     Bootloader Entry command) and copying the .uf2 onto the RP2350 mass-storage drive that
     //     appears - no tool, no button; the board auto-resets into the new firmware.
     // Mirrors SimulatorManager's release-download pattern (public GitHub release asset, no token
     // needed for reads) - see the release published per build by each repo's firmware CI.
     public static class FirmwareUpdateManager
     {
-        public const string FirmwareRepo = "stevenrwood/iMXRT1062";
-        public const string RP23FirmwareRepo = "stevenrwood/RP2040";
+        public const string FirmwareRepo = "ioSenderV2/iMXRT1062";
+        public const string RP23FirmwareRepo = "ioSenderV2/RP2040";
         // Each build publishes its own immutable release (tag fw-<short-sha>), so there is no shared,
         // overwritten-in-place tag to race or accumulate stale assets on.
         private const string TeensyLoaderExeName = "teensy_loader_cli.exe";
