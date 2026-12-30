@@ -2668,6 +2668,8 @@ namespace GCode_Sender
 
         // Compares two "major.minor" version strings numerically (not lexically, so "2.9" < "2.10").
         // Returns <0 if a<b, 0 if equal, >0 if a>b.
+        private static bool IsBeta(string v) { return v.IndexOf("beta", StringComparison.OrdinalIgnoreCase) >= 0; }
+
         private static int CompareVersions(string a, string b)
         {
             int[] Parts(string v) => v.Split('.').Select(p => int.TryParse(p, out int n) ? n : 0).ToArray();
@@ -2678,7 +2680,8 @@ namespace GCode_Sender
                 int vb = i < pb.Length ? pb[i] : 0;
                 if (va != vb) return va - vb;
             }
-            return 0;
+            // 3.0.beta-pr20 comes before 3.0: a beta copy must be offered the release it was a beta of.
+            return IsBeta(b).CompareTo(IsBeta(a));
         }
 
         // Top-level Connect/Reconnect item: "Connect..." when disconnected, "Reconnect..." when connected
