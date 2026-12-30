@@ -160,7 +160,7 @@ at runtime; the <a href="#features-and-fixes">full changelog</a> follows below &
 
 <section id="features-and-fixes">
 <h1>Features &amp; Fixes</h1>
-<div class="sub">Fork <code>stevenrwood/ioSender</code> &nbsp;·&nbsp; base branch <code>master</code> &nbsp;·&nbsp; <strong>493 improvements in the <code>integration</code> build.</strong> The fork ships as one all-in-one build &mdash; every change below is already in the <code>integration</code> branch and consumed wholesale. &nbsp;·&nbsp; all LF-normalized (<code>.gitattributes</code> <code>* text=auto eol=lf</code>).</div>
+<div class="sub">Fork <code>stevenrwood/ioSender</code> &nbsp;·&nbsp; base branch <code>master</code> &nbsp;·&nbsp; <strong>495 improvements in the <code>integration</code> build.</strong> The fork ships as one all-in-one build &mdash; every change below is already in the <code>integration</code> branch and consumed wholesale. &nbsp;·&nbsp; all LF-normalized (<code>.gitattributes</code> <code>* text=auto eol=lf</code>).</div>
 
 <div class="feat">
 <div class="foot" style="margin:0 0 8px"><strong>Features at a glance</strong> &mdash; grouped by area. <span class="t-new">NEW</span> new capability, <span class="t-chg">CHG</span> changes existing behaviour, <span class="t-fix">FIX</span> bug fix. Numbers link to the detail below.</div>
@@ -492,6 +492,8 @@ at runtime; the <a href="#features-and-fixes">full changelog</a> follows below &
 <tr><td>A part is cut free only after everything else is done, and a new work order groups its cuts by tool.</td><td class="tag"><span class="t-chg">CHG</span></td><td class="prs"><a href="#pr491">491</a></td></tr>
 <tr><td>An X closes the work order, and Cancel on the way out of ioSender now really stays in ioSender.</td><td class="tag"><span class="t-chg">CHG</span></td><td class="prs"><a href="#pr492">492</a></td></tr>
 <tr><td>Two narrower V-bits for lettering, and a new Engrave starts with the 60 degree one.</td><td class="tag"><span class="t-new">NEW</span></td><td class="prs"><a href="#pr493">493</a></td></tr>
+<tr><td>Save, Don't save or Cancel when you switch away from an unsaved work order, and Cancel keeps you there.</td><td class="tag"><span class="t-chg">CHG</span></td><td class="prs"><a href="#pr494">494</a></td></tr>
+<tr><td>After Don't save on the way out, the Work Order tab opens with the last saved version, or empty.</td><td class="tag"><span class="t-fix">FIX</span></td><td class="prs"><a href="#pr495">495</a></td></tr>
 </table>
 
 <h3>Files, SD card &amp; ATC</h3>
@@ -1223,7 +1225,9 @@ at runtime; the <a href="#features-and-fixes">full changelog</a> follows below &
 <tr><td class="n">491</td><td><a href="#pr491">Cut-outs go last, and cuts are grouped by tool</a></td><td class="sz"><span class="k">Files:</span> <span class="chg">2</span> <span class="del">0</span> <span class="add">+0</span><br><span class="k">Lines:</span> <span class="add">+44</span> <span class="del">-8</span></td></tr>
 <tr><td class="n">492</td><td><a href="#pr492">Save, Don't save or Cancel when you close a work order or leave</a></td><td class="sz"><span class="k">Files:</span> <span class="chg">3</span> <span class="del">0</span> <span class="add">+2</span><br><span class="k">Lines:</span> <span class="add">+243</span> <span class="del">-56</span></td></tr>
 <tr><td class="n">493</td><td><a href="#pr493">30 and 60 degree V-bits in the tool list</a></td><td class="sz"><span class="k">Files:</span> <span class="chg">3</span> <span class="del">0</span> <span class="add">+0</span><br><span class="k">Lines:</span> <span class="add">+35</span> <span class="del">-2</span></td></tr>
-<tr class="tot"><td class="n"></td><td>Totals (493 changes)</td><td class="sz"><span class="k">Files:</span> <span class="chg">3769</span> <span class="del">34</span> <span class="add">+346</span><br><span class="k">Lines:</span> <span class="add">+152560</span> <span class="del">-33811</span></td></tr>
+<tr><td class="n">494</td><td><a href="#pr494">An unsaved work order is asked about when you switch tabs, and on exit from any tab</a></td><td class="sz"><span class="k">Files:</span> <span class="chg">7</span> <span class="del">0</span> <span class="add">+0</span><br><span class="k">Lines:</span> <span class="add">+116</span> <span class="del">-98</span></td></tr>
+<tr><td class="n">495</td><td><a href="#pr495">Don't save on exit left the work order there next time</a></td><td class="sz"><span class="k">Files:</span> <span class="chg">1</span> <span class="del">0</span> <span class="add">+0</span><br><span class="k">Lines:</span> <span class="add">+49</span> <span class="del">-12</span></td></tr>
+<tr class="tot"><td class="n"></td><td>Totals (495 changes)</td><td class="sz"><span class="k">Files:</span> <span class="chg">3777</span> <span class="del">34</span> <span class="add">+346</span><br><span class="k">Lines:</span> <span class="add">+152725</span> <span class="del">-33921</span></td></tr>
 </table>
 </div>
 
@@ -8484,6 +8488,30 @@ G92.1</pre><ul><li><strong>It is a rapid, not <code>G92 X#&lt;x_org&gt; Y#&lt;y_
 <tr><td class="mono">CNC Controls/OddJobsFeedsSpeedsDialog.xaml.cs</td><td class="num add">4</td><td class="num">0</td></tr>
 </table>
 <div class="desc"><p>The only V-bits in the list were 90 degrees, too shallow to carve good lettering. The list now has a 30 and a 60 degree bit, and a new Engrave starts with the 60. If your own list already has a V-bit of that angle, yours is kept and nothing is added.</p></div>
+</div>
+<!-- ===== #494 ===== -->
+<div class="pr">
+<h2 id="pr494"><span class="badge">#494</span>An unsaved work order is asked about when you switch tabs, and on exit from any tab</h2>
+<table class="files">
+<tr><th>File</th><th style="text-align:right">+</th><th style="text-align:right">&minus;</th></tr>
+<tr><td class="mono">CNC Controls/WorkOrderView.xaml.cs</td><td class="num add">54</td><td class="num del">84</td></tr>
+<tr><td class="mono">CNC Controls/StretchTabControl.cs</td><td class="num add">28</td><td class="num">0</td></tr>
+<tr><td class="mono">ioSender XL/MainWindow.xaml.cs</td><td class="num add">16</td><td class="num del">6</td></tr>
+<tr><td class="mono">CNC Controls/WorkOrderCloseDialog.xaml.cs</td><td class="num add">8</td><td class="num del">6</td></tr>
+<tr><td class="mono">CNC Controls/ViewHostWindow.xaml.cs</td><td class="num add">7</td><td class="num">0</td></tr>
+<tr><td class="mono">CNC Controls/AppConfig.cs</td><td class="num add">2</td><td class="num del">2</td></tr>
+<tr><td class="mono">CNC Controls/WorkOrderCloseDialog.xaml</td><td class="num add">1</td><td class="num">0</td></tr>
+</table>
+<div class="desc"><p>Switching from the Work Order tab with unsaved changes used to ask yes or no, and switched either way. It now asks <strong>Save</strong>, <strong>Don't save</strong> or <strong>Cancel</strong>, and <strong>Cancel</strong> keeps you on the tab. After <strong>Don't save</strong> your changes are still there when you come back.</p><ul><li>Leaving ioSender asks whichever tab you are on, not only from Work Order.</li><li><strong>Generate</strong> on a work order you never saved asks before it goes to the Job tab.</li><li>With auto-save on, a work order that has a file is still saved without asking, unless you set it to ask first.</li></ul></div>
+</div>
+<!-- ===== #495 ===== -->
+<div class="pr">
+<h2 id="pr495"><span class="badge">#495</span>Don't save on exit left the work order there next time</h2>
+<table class="files">
+<tr><th>File</th><th style="text-align:right">+</th><th style="text-align:right">&minus;</th></tr>
+<tr><td class="mono">CNC Controls/WorkOrderView.xaml.cs</td><td class="num add">49</td><td class="num del">12</td></tr>
+</table>
+<div class="desc"><p>ioSender keeps what is on the Work Order tab for the next start, and it did that even after you chose <strong>Don't save</strong> on the way out. The changes you turned down came back every time. Now they are dropped: a saved work order opens as you last saved it, and one that was never saved is gone.</p></div>
 </div>
 </section>
 
