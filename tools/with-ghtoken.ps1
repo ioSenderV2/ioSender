@@ -19,7 +19,7 @@
     tools\with-ghtoken.ps1 "git fetch v2 master; git rev-list --left-right --count v2/master...integration"
 
 .EXAMPLE
-    tools\with-ghtoken.ps1 gh api repos/ioSenderV2/ioSender --jq .full_name
+    tools\with-ghtoken.ps1 gh api repos/ioSenderCNC/ioSender --jq .full_name
 
 .EXAMPLE
     tools\with-ghtoken.ps1 docs\manual\publish-pages.ps1

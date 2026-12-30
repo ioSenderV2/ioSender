@@ -46,7 +46,7 @@ second one is what 3.6 describes.
 3. **Pushed all the way to remote** — `origin/integration` **and** `v2/master`. → `tools\push-all.ps1`
    (checks ahead/behind, pushes both, verifies both refs land; `-DryRun` to preview).
 3.5. **Wait for the rolling-release CI build to finish** — the push to `v2/master` triggers
-   `.github/workflows/release.yml` (`Rolling release`) on `ioSenderV2/ioSender`. It can fail for
+   `.github/workflows/release.yml` (`Rolling release`) on `ioSenderCNC/ioSender`. It can fail for
    reasons nothing local catches (clean-runner build vs. a locally cached `-restore`). Run
    `tools\wait-for-release.ps1` and **wait for it to exit** before moving on - it polls until the run
    for this push's commit completes and exits 0/1 on success/failure. **If it fails, stop and

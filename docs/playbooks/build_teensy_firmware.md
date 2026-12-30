@@ -19,7 +19,7 @@ expecting it to suddenly work — it's a missing-tool gap, not a fluke.
 ## Notes
 
 - The board and the options are in `machines\mega-v.ini`; other machines get their own file and folder.
-- Canonical build branch = `ioSenderV2/iMXRT1062 @ srw/local-build-config` (carries `machines/mega-v.ini`,
+- Canonical build branch = `ioSenderCNC/iMXRT1062 @ srw/local-build-config` (carries `machines/mega-v.ini`,
   build-stamp pre-script, and the grbl `srw/combined` overlay with the WCS/G53-rotation fixes).
 - First build downloads the platform + ARM toolchain + lib_deps (~3.5 min); rebuilds are fast.
 - **Identify firmware on a board:** run `$I`. A `[BUILD:...]` line (gated on `build_stamp.h`) means it

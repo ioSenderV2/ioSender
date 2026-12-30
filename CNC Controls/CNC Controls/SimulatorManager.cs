@@ -41,7 +41,7 @@ namespace CNC.Controls
 
         // Repo holding the sim-<sig> releases (ioSender V2 org). Its build-common-sims workflow publishes every
         // combination Signature can name, and republishes them all whenever the simulator changes.
-        public const string SimulatorRepo = "ioSenderV2/Simulator";
+        public const string SimulatorRepo = "ioSenderCNC/Simulator";
 
         // grblHAL's own default NVRAM file name - the simulator uses it when started without -e.
         private const string EepromName = "EEPROM.DAT";

@@ -242,7 +242,7 @@ that pulls the RTSP at reduced fps — `-vf fps=1` — only during the timelapse
    `data-video="pending"` slots are at lines **553, 842, 882, 933, 968** — connect, start-job, machine-setup,
    probing, tools). The lazy hook injects the iframe on click ([index.html:1381](../manual/index.html#L1381)).
 3. Run **`docs/manual/publish-pages.ps1`** to push the updated site (live at
-   https://iosenderv2.github.io/ioSender/).
+   https://iosendercnc.github.io/ioSender/).
 4. Once a few exist, repoint **Help → Video tutorials** from terjeio's playlist to the V2 playlist:
    [MainWindow.xaml.cs:904](../../ioSender%20XL/ioSender%20XL/MainWindow.xaml.cs#L904).
 

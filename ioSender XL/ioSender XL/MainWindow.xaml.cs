@@ -2344,7 +2344,7 @@ namespace GCode_Sender
                     client.DefaultRequestHeaders.UserAgent.ParseAdd("ioSender/" + Version);
                     client.Timeout = TimeSpan.FromSeconds(15);
 
-                    var httpResponse = await client.GetAsync("https://api.github.com/repos/ioSenderV2/ioSender/releases/latest");
+                    var httpResponse = await client.GetAsync("https://api.github.com/repos/ioSenderCNC/ioSender/releases/latest");
                     if (!httpResponse.IsSuccessStatusCode)
                         return null;
 
@@ -2357,7 +2357,7 @@ namespace GCode_Sender
             catch { return null; }
         }
 
-        // Check for updates: query GitHub's "latest release" for ioSenderV2/ioSender (a real,
+        // Check for updates: query GitHub's "latest release" for ioSenderCNC/ioSender (a real,
         // versioned, non-prerelease release now - .github/workflows/release.yml publishes one on
         // every push to master, tag "v<version>") and compare its version against the one this
         // binary was built with (BuildInfo.Version, stamped by that same workflow).
@@ -2369,7 +2369,7 @@ namespace GCode_Sender
                 return;
             }
 
-            const string releasesUrl = "https://api.github.com/repos/ioSenderV2/ioSender/releases/latest";
+            const string releasesUrl = "https://api.github.com/repos/ioSenderCNC/ioSender/releases/latest";
 
             try
             {
@@ -2519,11 +2519,11 @@ namespace GCode_Sender
                 ? parsed : (DateTime?)null;
         }
 
-        // Fetch every published release for ioSenderV2/ioSender that carries an installable
+        // Fetch every published release for ioSenderCNC/ioSender that carries an installable
         // ioSender.zip asset (newest first, GitHub's own array order).
         private static async Task<List<ReleaseListEntry>> FetchReleaseList()
         {
-            const string releasesUrl = "https://api.github.com/repos/ioSenderV2/ioSender/releases?per_page=30";
+            const string releasesUrl = "https://api.github.com/repos/ioSenderCNC/ioSender/releases?per_page=30";
 
             try { System.Net.ServicePointManager.SecurityProtocol |= System.Net.SecurityProtocolType.Tls12; } catch { }
 
@@ -2629,7 +2629,7 @@ namespace GCode_Sender
         // picked up automatically instead of running a stale one baked into an old build.
         private static void LaunchInstaller(string arguments)
         {
-            const string installScriptUrl = "https://raw.githubusercontent.com/ioSenderV2/ioSender/master/install.ps1";
+            const string installScriptUrl = "https://raw.githubusercontent.com/ioSenderCNC/ioSender/master/install.ps1";
             string command = string.IsNullOrEmpty(arguments)
                 ? $"& ([scriptblock]::Create((irm '{installScriptUrl}')))"
                 : $"& ([scriptblock]::Create((irm '{installScriptUrl}'))) {arguments}";

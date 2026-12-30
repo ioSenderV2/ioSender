@@ -6,7 +6,7 @@ Start Job's fixture workflow (clamp stock at a known fixture, probe once, get an
 covers most jobs. The standalone **Probing** tab (Tool length offset / Edge finder external / Edge
 finder internal / Center finder) and the **Height Map** tab predate that workflow and are largely a
 holdover from before fixtures existed. This PR is a discussion prototype for
-[issue #10](https://github.com/ioSenderV2/ioSender/issues/10): fold everything those tabs do into Start
+[issue #10](https://github.com/ioSenderCNC/ioSender/issues/10): fold everything those tabs do into Start
 Job's existing "no saved fixture, probe now" entry, so Start Job can do a corner-fence job **or** a
 one-off manual probe **or** a height map, all from one tab - without deciding up front whether Probing
 and Height Map should be hidden or removed.

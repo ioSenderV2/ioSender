@@ -1,12 +1,12 @@
 # ioSender V2 — an enhanced all-in-one grblHAL / Grbl g-code sender
 
-This is [`ioSenderV2/ioSender`](https://github.com/ioSenderV2/ioSender) — **ioSender V2**, the ongoing offshoot of the [`stevenrwood/ioSender`](https://github.com/stevenrwood/ioSender) fork (itself a one-time fork of `terjeio/ioSender`). It carries a large set of enhancements and fixes delivered as **one all-in-one build** on `master` — not a menu of separately-selectable branches. Severed from upstream at the PR-era cutoff; the original upstream is no longer tracked or submitted to.
+This is [`ioSenderCNC/ioSender`](https://github.com/ioSenderCNC/ioSender) — **ioSender V2**, the ongoing offshoot of the [`stevenrwood/ioSender`](https://github.com/stevenrwood/ioSender) fork (itself a one-time fork of `terjeio/ioSender`). It carries a large set of enhancements and fixes delivered as **one all-in-one build** on `master` — not a menu of separately-selectable branches. Severed from upstream at the PR-era cutoff; the original upstream is no longer tracked or submitted to.
 
-### 📖 [Online user manual →](https://iosenderv2.github.io/ioSender/)
+### 📖 [Online user manual →](https://iosendercnc.github.io/ioSender/)
 A task-oriented guide with **novice / intermediate / machinist** reading paths, an A–Z subject index, search, diagrams and screenshots. Inside the app, press **`F1`** to open it at the page for whatever you're looking at.
 
 ### 📋 Changelog &amp; overview
-[`Overview.pdf`](Overview.pdf) &nbsp;·&nbsp; [`Overview.html`](Overview.html) &nbsp;·&nbsp; [read it online →](https://iosenderv2.github.io/ioSender/overview.html)
+[`Overview.pdf`](Overview.pdf) &nbsp;·&nbsp; [`Overview.html`](Overview.html) &nbsp;·&nbsp; [read it online →](https://iosendercnc.github.io/ioSender/overview.html)
 — how V2 came off the PR-era archive, how the V2 repos wire together, and the **full changelog** (every feature and fix with diff stats and a description) folded in as the [`#features-and-fixes`](Overview.html#features-and-fixes) section.
 
 `master` (default) is the whole product — clone and build it (build notes below); it is consumed whole. The upstream-submittable PR-era history lives frozen in the archive repo [`stevenrwood/ioSender`](https://github.com/stevenrwood/ioSender) at tag `pr-era-cutoff`.
@@ -14,7 +14,7 @@ A task-oriented guide with **novice / intermediate / machinist** reading paths, 
 ### ⚡ Quick install (Windows, no build tools needed)
 Open PowerShell and run:
 ```powershell
-irm https://raw.githubusercontent.com/ioSenderV2/ioSender/master/install.ps1 | iex
+irm https://raw.githubusercontent.com/ioSenderCNC/ioSender/master/install.ps1 | iex
 ```
 Downloads the latest build, installs it to `%LocalAppData%\Programs\ioSender`, adds a desktop shortcut, and launches it. No admin rights needed. Re-run the same command any time to update.
 
@@ -33,7 +33,7 @@ Downloads the latest build, installs it to `%LocalAppData%\Programs\ioSender`, a
 - **ioSender XL** — an alternate main window with fully configurable, drag-to-place panels (a "main page editor") and pinnable flyouts, for a layout tuned to your machine and workflow.
 - Localized into 7 languages (see [`Locale/`](Locale)) via `x:Uid`-driven LocBaml resources.
 
-See [`Overview.html`](Overview.html) (or the [online version](https://iosenderv2.github.io/ioSender/overview.html)) for the complete, versioned changelog — every feature and fix, with a description.
+See [`Overview.html`](Overview.html) (or the [online version](https://iosendercnc.github.io/ioSender/overview.html)) for the complete, versioned changelog — every feature and fix, with a description.
 
 #### Testing without hardware
 
@@ -41,7 +41,7 @@ No board yet? Settings → Simulator builds a grblHAL simulator matched to which
 
 #### Releases
 
-Stable builds are published as versioned GitHub Releases — see the [Releases page](https://github.com/ioSenderV2/ioSender/releases) or use the [Quick install](#-quick-install-windows-no-build-tools-needed) script above, which always grabs the latest. Dev builds (unreleased, built straight off `master`) are for testing only.
+Stable builds are published as versioned GitHub Releases — see the [Releases page](https://github.com/ioSenderCNC/ioSender/releases) or use the [Quick install](#-quick-install-windows-no-build-tools-needed) script above, which always grabs the latest. Dev builds (unreleased, built straight off `master`) are for testing only.
 
 ---
 

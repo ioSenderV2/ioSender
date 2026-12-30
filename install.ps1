@@ -28,21 +28,21 @@
 
 .EXAMPLE
     From PowerShell:
-    irm https://raw.githubusercontent.com/ioSenderV2/ioSender/master/install.ps1 | iex
+    irm https://raw.githubusercontent.com/ioSenderCNC/ioSender/master/install.ps1 | iex
 
 .EXAMPLE
     From CMD (or PowerShell):
-    powershell "irm https://raw.githubusercontent.com/ioSenderV2/ioSender/master/install.ps1 | iex"
+    powershell "irm https://raw.githubusercontent.com/ioSenderCNC/ioSender/master/install.ps1 | iex"
 
 .EXAMPLE
     Passing a parameter (-Rollback, -Tag, -InstallDir) through a piped download needs the
     scriptblock form below, NOT "| iex -Rollback" - that pipes -Rollback to Invoke-Expression
     ITSELF (which has no such parameter) and throws "A parameter cannot be found that matches
     parameter name 'Rollback'", not to the downloaded script. Confirmed by testing both forms.
-    & ([scriptblock]::Create((irm https://raw.githubusercontent.com/ioSenderV2/ioSender/master/install.ps1))) -Rollback
+    & ([scriptblock]::Create((irm https://raw.githubusercontent.com/ioSenderCNC/ioSender/master/install.ps1))) -Rollback
 
 .EXAMPLE
-    & ([scriptblock]::Create((irm https://raw.githubusercontent.com/ioSenderV2/ioSender/master/install.ps1))) -Tag "2.26"
+    & ([scriptblock]::Create((irm https://raw.githubusercontent.com/ioSenderCNC/ioSender/master/install.ps1))) -Tag "2.26"
 #>
 [CmdletBinding()]
 param(
@@ -54,7 +54,7 @@ param(
 $ErrorActionPreference = 'Stop'
 [Net.ServicePointManager]::SecurityProtocol = [Net.ServicePointManager]::SecurityProtocol -bor [Net.SecurityProtocolType]::Tls12
 
-$repo = 'ioSenderV2/ioSender'
+$repo = 'ioSenderCNC/ioSender'
 $installDir = if ($InstallDir) { $InstallDir } else { Join-Path $env:LocalAppData 'Programs\ioSender' }
 $previousDir = Join-Path $installDir 'previous'
 $exePath = Join-Path $installDir 'ioSender.exe'

@@ -5,7 +5,7 @@
 
 .DESCRIPTION
   push-all.ps1 pushes to v2/master, which triggers .github/workflows/release.yml on
-  ioSenderV2/ioSender (push to master). That build can fail independently of anything checked
+  ioSenderCNC/ioSender (push to master). That build can fail independently of anything checked
   locally (build.ps1 uses -restore against local package caches; the CI runner starts clean).
   Polls `gh run list` for a run matching the given commit until it completes, then reports
   success/failure. Exits 0 on success, 1 on failure/timeout - so the wrap-up can gate on it
@@ -18,7 +18,7 @@
 [CmdletBinding()]
 param(
     [string]$Sha,
-    [string]$Repo = 'ioSenderV2/ioSender',
+    [string]$Repo = 'ioSenderCNC/ioSender',
     [string]$Workflow = 'release.yml',
     [int]$TimeoutSeconds = 300,
     [int]$PollSeconds = 15,

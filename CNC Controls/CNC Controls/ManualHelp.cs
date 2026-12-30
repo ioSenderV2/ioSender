@@ -22,8 +22,8 @@ namespace CNC.Controls
     public static class ManualHelp
     {
         // Published copy - used only when no local manual file is found. Served from the
-        // gh-pages branch of ioSenderV2/ioSender (manual content at the branch root).
-        public const string OnlineBase = "https://iosenderv2.github.io/ioSender/index.html";
+        // gh-pages branch of ioSenderCNC/ioSender (manual content at the branch root).
+        public const string OnlineBase = "https://iosendercnc.github.io/ioSender/index.html";
 
         // ViewType -> manual anchor. Keep in sync with the section ids in docs/manual/index.html
         // (see docs/manual/README.md "Anchor map"). A ViewType absent here opens the manual home.

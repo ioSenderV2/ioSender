@@ -1,4 +1,4 @@
-# Claude Code guide — ioSenderV2/ioSender
+# Claude Code guide — ioSenderCNC/ioSender
 
 **ioSender V2** — an enhanced, **all-in-one** grblHAL / Grbl g-code sender. It is the ongoing offshoot of
 `stevenrwood/ioSender` (itself a one-time fork of
@@ -69,15 +69,15 @@ Short rules that apply to every task here, so they don't have to be repeated per
   **Simulator** and iMXRT1062 **firmware** repos do build cross-platform.)
 
 ## Repos
-App, simulator and firmware all live under the `ioSenderV2` org (original names kept, full history preserved):
-- `ioSenderV2/ioSender` — this WPF sender app.
-- `ioSenderV2/Simulator` — the option-matched grblHAL simulator (`build-matched-sim` CI + `sim-<sig>` releases).
+App, simulator and firmware all live under the `ioSenderCNC` org (original names kept, full history preserved). It was called `ioSenderV2` until 2026-12-29. We still own an org with the old name, only so that GitHub keeps forwarding the old addresses that shipped copies use, and to forward the old manual address: **never create a repo there with the name of one in `ioSenderCNC`**, that breaks the forwarding. The Fusion add-in and its Downloads folder keep the name `ioSenderV2`.
+- `ioSenderCNC/ioSender` — this WPF sender app.
+- `ioSenderCNC/Simulator` — the option-matched grblHAL simulator (`build-matched-sim` CI + `sim-<sig>` releases).
 
 The grblHAL firmware moved into the org 2026-12-29 (GitHub redirects the old `stevenrwood/` addresses; **never create a repo with one of those names there**, that breaks the redirect shipped ioSender copies rely on):
-- `ioSenderV2/RP2040` — firmware for the RP23U5XBB (new CNC); build branch `master`.
-- `ioSenderV2/iMXRT1062` — firmware for the Teensy 4.1 (Mega V); build branch `srw/local-build-config`.
-- `ioSenderV2/core` — grblHAL core submodule; build branch `srw/combined` (carries the WCS-rotation fix).
-- `ioSenderV2/Plugin_networking`, `Plugin_SD_card`, `Plugin_OpenPNP`, `Plugin_WebUI` — plugin submodules with our own changes; the other plugins still come from `grblHAL`.
+- `ioSenderCNC/RP2040` — firmware for the RP23U5XBB (new CNC); build branch `master`.
+- `ioSenderCNC/iMXRT1062` — firmware for the Teensy 4.1 (Mega V); build branch `srw/local-build-config`.
+- `ioSenderCNC/core` — grblHAL core submodule; build branch `srw/combined` (carries the WCS-rotation fix).
+- `ioSenderCNC/Plugin_networking`, `Plugin_SD_card`, `Plugin_OpenPNP`, `Plugin_WebUI` — plugin submodules with our own changes; the other plugins still come from `grblHAL`.
 
 ## Branch model
 - **`master`** (default) = the whole all-in-one product. There are no composable `pr/*` branches and nothing

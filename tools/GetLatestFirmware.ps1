@@ -3,7 +3,7 @@
     Download the latest published grblHAL Teensy 4.x firmware .hex.
 
 .DESCRIPTION
-    Queries ioSenderV2/iMXRT1062's real GitHub "latest release" (public, no token needed - each build
+    Queries ioSenderCNC/iMXRT1062's real GitHub "latest release" (public, no token needed - each build
     publishes its own immutable release, tag fw-<short-sha>; GitHub's own /releases/latest resolves to
     the newest one) and downloads whatever .hex asset is attached to it. Same release ioSender's own
     Machine Setup > Machine tab "Check for Updates" compares a connected board's build against (see
@@ -27,7 +27,7 @@ param(
 $ErrorActionPreference = 'Stop'
 [Net.ServicePointManager]::SecurityProtocol = [Net.ServicePointManager]::SecurityProtocol -bor [Net.SecurityProtocolType]::Tls12
 
-$repo = 'ioSenderV2/iMXRT1062'
+$repo = 'ioSenderCNC/iMXRT1062'
 
 if (-not (Test-Path $DestinationFolder)) {
     New-Item -ItemType Directory -Path $DestinationFolder -Force | Out-Null

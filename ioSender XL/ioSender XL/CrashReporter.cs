@@ -29,7 +29,7 @@ namespace GCode_Sender
     internal static class CrashReporter
     {
         // GitHub repo that crash reports are filed against.
-        private const string IssuesNewUrl = "https://github.com/ioSenderV2/ioSender/issues/new";
+        private const string IssuesNewUrl = "https://github.com/ioSenderCNC/ioSender/issues/new";
 
         private static string CrashDir
         {

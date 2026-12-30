@@ -1,7 +1,7 @@
 # Manual update debt
 
 Living list of online-manual updates owed after shipped UI/UX changes. The manual is
-`docs/manual/index.html` (LIVE at https://iosenderv2.github.io/ioSender/), republished with
+`docs/manual/index.html` (LIVE at https://iosendercnc.github.io/ioSender/), republished with
 `docs/manual/publish-pages.ps1`. Pay this off in a focused manual session — reshoot the flagged
 screenshots (see `docs/playbooks/reimport_manual_screenshot.md`) and fix the flagged topic text,
 then `publish-pages.ps1`. Check items off as done; delete the section once a batch is fully paid.

@@ -29,7 +29,7 @@
 #>
 [CmdletBinding()]
 param(
-    [string]$Repo = 'ioSenderV2/ioSender',
+    [string]$Repo = 'ioSenderCNC/ioSender',
     [string]$Html = '',
     [int]$Through = -1
 )

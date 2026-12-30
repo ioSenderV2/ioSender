@@ -1,6 +1,6 @@
 ## ioSender changelog
 
-> **Note:** this is the legacy **upstream** (terjeio) release changelog, kept for history. The **ioSender V2** changes live in [`Overview.html`](Overview.html) (`#features-and-fixes`) and on the [online manual site](https://iosenderv2.github.io/ioSender/overview.html).
+> **Note:** this is the legacy **upstream** (terjeio) release changelog, kept for history. The **ioSender V2** changes live in [`Overview.html`](Overview.html) (`#features-and-fixes`) and on the [online manual site](https://iosendercnc.github.io/ioSender/overview.html).
 
 2026-04-29: [Release 2.0.47](https://github.com/terjeio/Grbl-GCode-Sender/releases/tag/2.0.47).
 

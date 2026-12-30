@@ -40,7 +40,7 @@
 #>
 [CmdletBinding()]
 param(
-    [string]$Repo = 'ioSenderV2/ioSender',
+    [string]$Repo = 'ioSenderCNC/ioSender',
     [string]$Html = 'Overview.html',
     [string]$NotesOut = 'release-notes.md',
     [switch]$DryRun

@@ -63,7 +63,7 @@ MDI commands hit the user's real machine mid-homing. All live-hardware testing i
 belongs to `end_of_session_wrapup.md`.
 
 **Push remote is `v2`, never bare `origin`** — `origin` is the frozen archive
-(`stevenrwood/ioSender`), `v2` is the product repo (`ioSenderV2/ioSender`).
+(`stevenrwood/ioSender`), `v2` is the product repo (`ioSenderCNC/ioSender`).
 
 **Don't self-verify visual changes** by launching + testserver + screenshot. Build clean and stop;
 the user checks for free.

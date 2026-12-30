@@ -6,7 +6,7 @@ itself never runs anything from this folder.
 itself (`SimulatorManager.Prepare`, on every connection to the simulator):
 
 - `machine.txt` - axis count, rotation, lathe words and settings of the last real controller connected to.
-- The first three name a `sim-<signature>` release of `ioSenderV2/Simulator`, which publishes every
+- The first three name a `sim-<signature>` release of `ioSenderCNC/Simulator`, which publishes every
   combination (`build-common-sims` workflow). It is downloaded when missing or different, and checked for a
   newer build once a day.
 - The settings are written to `EEPROM.DAT` when they have changed since last time.

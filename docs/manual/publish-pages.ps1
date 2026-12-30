@@ -10,7 +10,7 @@
   live site.
 
   Site URL (Pages must be enabled to serve gh-pages, path '/'):
-      https://iosenderv2.github.io/ioSender/
+      https://iosendercnc.github.io/ioSender/
 
 .PARAMETER RemoteUrl
   Push target. Defaults to the 'v2' remote of the checkout this folder lives in.
@@ -64,7 +64,7 @@ try {
     $env:GIT_TERMINAL_PROMPT = "0"
     Invoke-Git push -f $pushUrl ("{0}:{1}" -f $Branch, $Branch)
     Write-Host "Published to $Branch on $RemoteUrl" -ForegroundColor Green
-    Write-Host "Site: https://iosenderv2.github.io/ioSender/"
+    Write-Host "Site: https://iosendercnc.github.io/ioSender/"
   } finally { Pop-Location }
 } finally {
   Remove-Item $tmp -Recurse -Force -ErrorAction SilentlyContinue

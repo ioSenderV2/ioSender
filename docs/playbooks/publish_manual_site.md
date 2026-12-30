@@ -2,11 +2,11 @@
 
 **When:** you've edited the online manual and want the live site updated.
 **Script:** `docs/manual/publish-pages.ps1`.
-**Live site:** https://iosenderv2.github.io/ioSender/
+**Live site:** https://iosendercnc.github.io/ioSender/
 **Memory context:** `iosender-online-manual-plan.md`.
 
 The script copies `docs/manual` into a throwaway git repo, commits an **orphan `gh-pages`** branch,
-and force-pushes it to the `v2` remote (`ioSenderV2/ioSender`). It also copies `Overview.html` →
+and force-pushes it to the `v2` remote (`ioSenderCNC/ioSender`). It also copies `Overview.html` →
 `overview.html` so `/overview.html` stays current. Only `index.html`, `README`, and `img/` are
 published (NOT `screenshot-uploader.html`).
 
