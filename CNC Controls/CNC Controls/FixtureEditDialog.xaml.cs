@@ -385,6 +385,8 @@ namespace CNC.Controls
             b.AppendLine("G49");
             if (GrblInfo.HasToolSetter)
                 b.AppendLine(string.Format(GrblCommand.ProbeSelect, probe.ProbeType == ProbeType.ToolSetter ? 1 : 0));
+            // pvisecorner zeroes G54's offsets but not its rotation - see EmitClearG54.
+            MacroProcessor.EmitMachineFrame(l => b.AppendLine(l));
             b.AppendLine(string.Format("#<_lv_rad> = {0}", (probe.ProbeDiameter / 2d).ToInvariantString("0.0##")));
             b.AppendLine(string.Format("#<_lv_clear> = {0}", clearance.ToInvariantString("0.0##")));
             b.AppendLine(string.Format("#<_lv_searchf> = {0}", probe.ProbeFeedRate.ToInvariantString("0.0##")));
@@ -635,7 +637,7 @@ namespace CNC.Controls
             // clear G54 - the absolute Z probe below runs in machine coords, same as pcorner.macro. Via
             // EmitWcsWrite, never bare: with a rotation live on the active WCS this corrupts the parser
             // position and the next move with an unnamed axis flies to it. See EmitWcsWrite.
-            MacroProcessor.EmitWcsWrite(l => b.AppendLine(l), "G10 L2 P1 X0 Y0 Z0");
+            MacroProcessor.EmitMachineFrame(l => b.AppendLine(l));
             // Explicit main-probe-input select (Q0 - both 3D probe and Touch Plate use it, only Tool Setter
             // uses Q1, see GrblCommand.ProbeSelect's own callers) - not just relying on whatever was already
             // active. A prior interrupted tool-change leaves Q1 selected (tc.macro's own comment on this
@@ -761,9 +763,9 @@ namespace CNC.Controls
             }
         }
 
-        // grblHAL alarm substates for a G38.2 probe search that ran its full commanded travel without ever
-        // contacting anything (as opposed to a hard/soft limit, comms loss, etc.) - see ProbingView's own
-        // (commented-out) handling of the same 2 substates.
+        // grblHAL alarm substates for a failed G38.2 (as opposed to a hard/soft limit, comms loss, etc.):
+        // 4 = the probe was ALREADY triggered when the search started, 5 = the search ran its full travel
+        // without contact. Opposite faults, so they get different messages.
         private const int AlarmSubstateProbeFailInitial = 4;
         private const int AlarmSubstateProbeFailContact = 5;
 
@@ -839,7 +841,7 @@ namespace CNC.Controls
             // recovery flow settles - see RecoverFromFailedSpoilboardSearch.
             if (alarmed && (model.GrblState.Substate == AlarmSubstateProbeFailInitial || model.GrblState.Substate == AlarmSubstateProbeFailContact))
             {
-                RecoverFromFailedSpoilboardSearch(fx);
+                RecoverFromFailedSpoilboardSearch(fx, model.GrblState.Substate == AlarmSubstateProbeFailInitial);
                 return;
             }
 
@@ -858,10 +860,12 @@ namespace CNC.Controls
         // saved reference Z, then (once that retract genuinely finishes) prompt the operator to jog closer and
         // retry. A short delay after $X lets the controller's Idle state actually land before the retract macro
         // starts - same reasoning as JobControl.ResetAndUnlock's own post-unlock delay.
-        private void RecoverFromFailedSpoilboardSearch(Fixture fx)
+        private void RecoverFromFailedSpoilboardSearch(Fixture fx, bool alreadyTriggered)
         {
             double savedZ = new Position(fx.Coords).Z;
-            model.Message = "Test position failed - the search never made contact. Unlocking and retracting...";
+            model.Message = alreadyTriggered
+                ? "Test position failed - the probe was already triggered when a search started. Unlocking and retracting..."
+                : "Test position failed - the search never made contact. Unlocking and retracting...";
             model.ExecuteCommand(GrblConstants.CMD_UNLOCK);
 
             var timer = new System.Windows.Threading.DispatcherTimer { Interval = TimeSpan.FromMilliseconds(400) };
@@ -876,7 +880,7 @@ namespace CNC.Controls
                 b.AppendLine(string.Format("G53G0Z{0}", savedZ.ToInvariantString("0.0##")));
 
                 var started = new RunStarted();
-                var handler = WatchAsyncCompletion(() => PromptRetryCloserToSpoilboard(savedZ), started);
+                var handler = WatchAsyncCompletion(() => { if (alreadyTriggered) PromptProbeStuck(); else PromptRetryCloserToSpoilboard(savedZ); }, started);
                 bool ran = MacroProcessor.Run(model, "Test position recovery", b.ToString(), false);
                 if (ran)
                     started.Value = true;
@@ -888,6 +892,21 @@ namespace CNC.Controls
                 }
             };
             timer.Start();
+        }
+
+        // ALARM:4 - the probe input was on before a search began. Nothing to do with the saved Z.
+        private void PromptProbeStuck()
+        {
+            SetBusy(false);
+
+            AppDialogs.Show(
+                "Test position failed - the probe was already triggered when a search was about to start, so the " +
+                "search could not run. The alarm has been cleared and the machine returned to the saved Z.\n\n" +
+                "Check that nothing is touching the probe or the touch plate, and that its wires are not " +
+                "shorted. The probe light should be off. Then press Test position again.",
+                "Test position", MessageBoxButton.OK, MessageBoxImage.Warning);
+
+            model.Message = "Test position failed - the probe was already triggered. Check it, then press Test position again.";
         }
 
         // The machine is back at the saved Z and unlocked - explain why it failed and what to do about it.

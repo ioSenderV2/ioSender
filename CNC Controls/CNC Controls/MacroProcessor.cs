@@ -1282,6 +1282,32 @@ namespace CNC.Controls
             L("G53 G0 X[#<_abs_x>] Y[#<_abs_y>] Z[#<_abs_z>]");    // no-op move; resyncs the parser from the steppers
         }
 
+        /// <summary>
+        /// Zero G54 - offsets AND rotation - so work coordinates are machine coordinates.
+        /// </summary>
+        /// <remarks>
+        /// The probing macros mix G53 moves with single-axis work moves aimed at numbers read back as machine
+        /// coordinates, so any rotation left on G54 turns those moves. G10 L2 without an R word does not clear
+        /// one. Seen on hardware 2026-12-29: after a Setup had stored 0.4041 deg, a fixture's Test position
+        /// touched the X face at X131.813 and its 4 mm back-off went to X132.818 instead of X127.813 - further
+        /// INTO the touch plate - and the re-probe started already triggered (ALARM:4).
+        /// The R word is error:20 on firmware without rotation, which cannot be holding one anyway.
+        /// </remarks>
+        public static void EmitClearG54(System.Action<string> L)
+        {
+            EmitWcsWrite(L, "G10 L2 P1 X0 Y0 Z0" + (GrblInfo.RotationSupported ? " R0" : string.Empty));
+        }
+
+        /// <summary>
+        /// Select G54 and zero it. For the standalone probing programs: pcorner, pcenter and pvisecorner only
+        /// ever zero G54, so with any other system active they would run in that system's frame.
+        /// </summary>
+        public static void EmitMachineFrame(System.Action<string> L)
+        {
+            L("G54");
+            EmitClearG54(L);
+        }
+
         // ---- tool length offset for the tool ALREADY in the spindle ------------------------------------
         //
         // Moved here from StartJobView 2026-09-14, unchanged, so the stepper-calibration wizards can use the

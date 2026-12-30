@@ -623,8 +623,14 @@ namespace CNC.Controls
             }
             // XY origin is computed (no touch-off needed), so (re)set it every time - this picks up any offset
             // / leg changes and lets ReuseZ0 reuse just the Z touch-off.
-            lines.Add(string.Format("G10 L2 P1 X{0} Y{1}", F(ox), F(oy)));
+            // R0 and the resync: a rotation left on G54 by Setup would turn the holes, and writing G54 while it
+            // carries one corrupts the parser position the Z-only lift below relies on. See EmitWcsWrite.
+            string origin = string.Format("G10 L2 P1 X{0} Y{1}", F(ox), F(oy));
             lines.Add("G54");
+            if (GrblInfo.RotationSupported)
+                MacroProcessor.EmitWcsWrite(lines.Add, origin + " R0");
+            else
+                lines.Add(origin);
             // Retract Z to the top of travel BEFORE any XY move, so the tool travels over the bed fully
             // raised and only descends once it is above a hole (each Drill/DryHole drops to safe Z there).
             lines.Add("G53 G0 Z" + F(zTop));

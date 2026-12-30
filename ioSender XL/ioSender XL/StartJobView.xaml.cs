@@ -3266,8 +3266,7 @@ namespace GCode_Sender
                 // and only THEN does it traverse to the inset XY. Starting from Z0 that height change is a
                 // DESCENT, so the whole crossing happened at puck+25 with a clamp or a vise anywhere in the
                 // way. Reported on hardware 2026-10-31. maxz still governs the rest of this call's own probe
-                // sequence, which stays within the footprint it was measured over - same structure as the
-                // mid-run TLO detour's override on corner 2 below.
+                // sequence, which stays within the footprint it was measured over.
                 EmitCall(id1, refX, refY, "0", c1maxz, "0");
             }
             L(string.Format("#<_ls_topx> = {0}", N(topClearance)));   // restore for corners 2-4's default (non-exact) path below
@@ -3308,8 +3307,7 @@ namespace GCode_Sender
                 // pre-top-probe estimate with this tighter, ACTUALLY-MEASURED height, same mechanism the vise
                 // path already uses for its own centre probe. Confirmed with the operator this clears the
                 // fence/clamp hardware between corners on this setup before wiring it in. Used uniformly for
-                // every corner including corner 2 - the G30-detour's OWN full retract is now its own explicit
-                // step above (see setTloRef), not folded into a corner-2-specific maxz override.
+                // every corner including corner 2.
                 const string maxz = "#<c1_maxz>";
 
                 // Corner 2's exact-mode waypoints (all three - top-probe, X-face-seek start, Y-face-seek start -
@@ -3347,12 +3345,9 @@ namespace GCode_Sender
                 }
 
                 L(string.Format("(--- corner 2 = {0} (X-neighbour) ---)", Name(xn)));
-                // setTloRef: the TLO-ref detour just parked at G30 (an arbitrary, possibly-distant point
-                // not verified clear - see the comment above) and retracted to Z0. maxz (#<c1_maxz>) is
-                // only trusted WITHIN the fixture's footprint, so override just this call's first height
-                // change to Z0 (pcorner.macro's #<_ls_appz>) - same structure as every other corner
-                // (straight to the inset XY, then drop for the probe), just approaching at Z0 instead.
-                EmitCall(CornerId(xn), refX2, refY2, "#<_start_z>", maxz, setTloRef ? "0" : "9999");
+                // Crosses at maxz like corners 3 and 4. The tool setter visit happens BEFORE corner 1, so
+                // nothing between corner 1 and here leaves the fixture's footprint.
+                EmitCall(CornerId(xn), refX2, refY2, "#<_start_z>", maxz);
                 L("#<c2x> = #<_corner_x>");
                 L("#<c2y> = #<_corner_y>");
                 L("(WAITIDLE)");   // abort the whole run on an alarmed probe here - see the same note after corner 1
@@ -3570,6 +3565,8 @@ namespace GCode_Sender
             L(wcs + "  (assert this program's WCS before anything else - see comment)");
             if (GrblInfo.HasToolSetter)
                 L(string.Format(GrblCommand.ProbeSelect, p.ProbeType == ProbeType.ToolSetter ? 1 : 0));
+            if (GrblInfo.RotationSupported)
+                EmitRotationWrite(L, string.Format("G10 L2 {0} R0", pCode(wcsP)));   // clear any stale rotation - see BuildProgram
             L(string.Format("#<_ls_rad> = {0}", N(r)));
             L(string.Format("#<_ls_spacer> = {0}", N(0d)));
             L(string.Format("#<_ls_thickness> = {0}", N(thicknessMm)));
@@ -3870,7 +3867,7 @@ namespace GCode_Sender
             // Clear G54 so the Z probe below runs in machine coordinates (same reasoning as pcorner.macro).
             // Through EmitWcsWrite - the offset-write door onto the same parser corruption EmitRotationWrite
             // guards the rotation-write door onto. No R word is needed to trigger it; see EmitWcsWrite.
-            MacroProcessor.EmitWcsWrite(L, "G10 L2 P1 X0 Y0 Z0");
+            MacroProcessor.EmitClearG54(L);
             L("G90");
 
             L("(--- stock top Z, probed at the footprint centre ---)");
@@ -4194,8 +4191,8 @@ namespace GCode_Sender
         // travels any higher than necessary. Always emitted (never left to a stale value from a prior call).
         // appz: OPTIONAL machine Z override for ONLY this call's very first height change (pcorner.macro's
         // #<_ls_appz>, see its file header) - everything else this call still uses maxz. For a corner reached
-        // via a detour that left the fixture's footprint entirely (the TLO-reference park at G30 below), so
-        // that one return crossing happens at Z0 instead of the footprint-scoped maxz, without losing the
+        // from outside the fixture's footprint (corner 1, coming from the G30 park or the tool setter), so
+        // that one crossing happens at Z0 instead of the footprint-scoped maxz, without losing the
         // trusted height for the rest of this corner's own probe sequence. "9999" (default) = no override -
         // NOT "0": Z0 (machine top) is itself a legitimate override value, so it can't double as "unset".
         private static void EmitPcornerCall(System.Action<string> L, int cornerId, string refx, string refy, string startz, string maxz = "0", string appz = "9999", bool inside = false, int faces = 0)
