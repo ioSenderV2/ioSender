@@ -3291,14 +3291,35 @@ namespace CNC.Controls
 
         public static bool OkToExit(bool closing = false)
         {
+            if (!exitAnswered)
+                dontSave = false;
             bool ok = exitAnswered || showing == null || showing.SaveBeforeLeaving(WorkOrderLeaving.App);
             exitAnswered = ok && !closing;
             exitUnderWay = ok && closing;
+            if (exitUnderWay && dontSave)
+                showing?.DropUnsavedChanges();
             return ok;
         }
 
+        // "Don't save" on the way out. The tab's content is kept between runs, so without this the changes
+        // just declined would be back at the next start. Only once ioSender really is closing: an update or a
+        // restart asks first and may still be called off.
+        private static bool dontSave;
+
+        private void DropUnsavedChanges()
+        {
+            WorkOrder saved;
+            string error;
+
+            if (currentFilePath == null)
+                ResetToBlankWorkOrder();
+            else if (ReadWorkOrderFile(currentFilePath, out saved, out error))
+                ShowSavedWorkOrder(saved);
+            // else the saved copy can't be read, and what is on the tab is the only one there is: keep it.
+        }
+
         // The close that was asked about didn't happen: the next one asks again.
-        public static void ExitAbandoned() { exitAnswered = false; }
+        public static void ExitAbandoned() { exitAnswered = dontSave = false; }
 
         private bool SaveBeforeLeaving(WorkOrderLeaving leaving)
         {
@@ -3311,7 +3332,10 @@ namespace CNC.Controls
                 if (!AskToSave(leaving, out path))
                     return false;
                 if (path == null)
+                {
+                    dontSave = leaving == WorkOrderLeaving.App;
                     return true;
+                }
             }
             if (!WriteWorkOrderFile(path))
                 return false;
@@ -4365,36 +4389,49 @@ namespace CNC.Controls
                 btnLoad_Click(sender, null);
         }
 
-        private void OpenWorkOrderFile(string file)
+        private static bool ReadWorkOrderFile(string file, out WorkOrder loaded, out string error)
         {
-            WorkOrder loaded;
+            loaded = null;
+            error = null;
             try
             {
                 var serializer = new System.Xml.Serialization.XmlSerializer(typeof(WorkOrder));
                 using (var reader = new System.IO.StreamReader(file))
                     loaded = (WorkOrder)serializer.Deserialize(reader);
             }
-            catch (Exception ex)
-            {
-                AppDialogs.Show("Could not read that work order:\n" + ex.Message, "Work order", MessageBoxButton.OK, MessageBoxImage.Error);
-                return;
-            }
-
-            if (loaded == null)
-                return;
+            catch (Exception ex) { error = ex.Message; }
 
             // The file may come from an install with a different tool list: match its tools by name.
-            loaded.ReconcileToolIds();
+            loaded?.ReconcileToolIds();
+            return loaded != null;
+        }
+
+        private void OpenWorkOrderFile(string file)
+        {
+            WorkOrder loaded;
+            string error;
+            if (!ReadWorkOrderFile(file, out loaded, out error))
+            {
+                if (error != null)
+                    AppDialogs.Show("Could not read that work order:\n" + error, "Work order", MessageBoxButton.OK, MessageBoxImage.Error);
+                return;
+            }
 
             // Loading REPLACES what's on the tab, and the tab is auto-persisted, so an unsaved composition
             // would be gone for good.
             if (!OkToLeaveWorkOrder("opening " + System.IO.Path.GetFileNameWithoutExtension(file)))
                 return;
 
-            workOrder = loaded;
             currentFilePath = file;
             sidecarCheckedFor = currentFilePath;
             LoadSidecarHeightMap(currentFilePath);
+            ShowSavedWorkOrder(loaded);
+        }
+
+        // Put what was just read from currentFilePath on the tab.
+        private void ShowSavedWorkOrder(WorkOrder loaded)
+        {
+            workOrder = loaded;
             pendingName = null;
             AppConfig.Settings.Base.LastWorkOrderFilePath = currentFilePath;
             AppConfig.Settings.Base.LastWorkOrderName = null;
