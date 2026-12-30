@@ -133,8 +133,11 @@ jobs:
           GH_TOKEN: ${{ secrets.RELEASE_TOKEN }}
         run: |
           $tag = "vbeta-pr${{ github.event.pull_request.number }}"
-          gh release delete $tag --repo ${{ github.repository }} --yes --cleanup-tag
-          if ($LASTEXITCODE -ne 0) {
-            Write-Host "No beta release found for $tag - nothing to clean up."
-          }
-          exit 0
+          # The secret carries a character gh sends as part of the token, and GitHub answers 401 - see the
+          # same strip in tools/cut-release.ps1. That 401 used to be reported here as "nothing to clean up",
+          # which left vbeta-pr20 listed after 3.0 shipped. So: only a missing release is not an error.
+          $env:GH_TOKEN = [regex]::Replace($env:GH_TOKEN, '[^\x21-\x7E]', '')
+          $out = gh release delete $tag --repo ${{ github.repository }} --yes --cleanup-tag 2>&1 | Out-String
+          if ($LASTEXITCODE -eq 0) { Write-Host "Deleted $tag."; exit 0 }
+          if ($out -match 'release not found') { Write-Host "No beta release $tag - nothing to clean up."; exit 0 }
+          throw "Could not delete ${tag}: $out"
