@@ -36,18 +36,25 @@
             <!-- Right-click: the file-level operations this tab never had (user request 2026-08-08).
                  Rename/Delete need an actual .workorder file - the Opened handler greys them out for an
                  untitled work order rather than hiding them, so the capability stays discoverable. -->
-            <TextBlock x:Name="txtWorkOrderName" Grid.Row="1" Margin="0,0,0,8" FontWeight="SemiBold" Background="Transparent"
-                       Text="(untitled)" ToolTip="Not yet saved" TextTrimming="CharacterEllipsis">
-                <TextBlock.ContextMenu>
-                    <ContextMenu Opened="WorkOrderNameMenu_Opened">
-                        <MenuItem x:Uid="mi_worename" x:Name="miWoRename" Header="Rename..." Click="MenuRenameWorkOrder_Click"/>
-                        <MenuItem x:Uid="mi_woopencopy" x:Name="miWoOpenCopy" Header="Open Copy..." Click="MenuOpenCopyWorkOrder_Click"/>
-                        <MenuItem x:Uid="mi_woclose" x:Name="miWoClose" Header="Close" Click="MenuCloseWorkOrder_Click"/>
-                        <Separator/>
-                        <MenuItem x:Uid="mi_wodelete" x:Name="miWoDelete" Header="Delete..." Click="MenuDeleteWorkOrder_Click"/>
-                    </ContextMenu>
-                </TextBlock.ContextMenu>
-            </TextBlock>
+            <Border Grid.Row="1" Margin="0,0,0,6" MinHeight="34" Background="#FFF3F4F6" BorderBrush="#D0D7DE" BorderThickness="1" CornerRadius="4">
+                <DockPanel>
+                    <Button x:Uid="btn_woclose" x:Name="btnWorkOrderClose" DockPanel.Dock="Right" Content="&#x2715;" FontSize="14" Width="38" Visibility="Collapsed"
+                            Background="Transparent" BorderThickness="0" Click="MenuCloseWorkOrder_Click"
+                            ToolTip="Close this work order. Asks to save it if it has changed."/>
+                    <TextBlock x:Name="txtWorkOrderName" FontSize="14" FontWeight="SemiBold" VerticalAlignment="Center" Padding="8,6" Background="Transparent"
+                               Text="(untitled)" ToolTip="Not yet saved" TextTrimming="CharacterEllipsis">
+                        <TextBlock.ContextMenu>
+                            <ContextMenu Opened="WorkOrderNameMenu_Opened">
+                                <MenuItem x:Uid="mi_worename" x:Name="miWoRename" Header="Rename..." Click="MenuRenameWorkOrder_Click"/>
+                                <MenuItem x:Uid="mi_woopencopy" x:Name="miWoOpenCopy" Header="Open Copy..." Click="MenuOpenCopyWorkOrder_Click"/>
+                                <MenuItem x:Uid="mi_woclose" x:Name="miWoClose" Header="Close" Click="MenuCloseWorkOrder_Click"/>
+                                <Separator/>
+                                <MenuItem x:Uid="mi_wodelete" x:Name="miWoDelete" Header="Delete..." Click="MenuDeleteWorkOrder_Click"/>
+                            </ContextMenu>
+                        </TextBlock.ContextMenu>
+                    </TextBlock>
+                </DockPanel>
+            </Border>
             <Border Grid.Row="2" BorderBrush="#D0D7DE" BorderThickness="1" CornerRadius="4" SnapsToDevicePixels="True">
                 <TreeView x:Name="treeToolpaths" BorderThickness="0" Background="Transparent"
                           SelectedItemChanged="treeToolpaths_SelectedItemChanged" PreviewKeyDown="TreeToolpaths_PreviewKeyDown"/>
@@ -108,6 +115,8 @@
                         <UniformGrid x:Name="pnlGuideShapes" Columns="1" SizeChanged="GuideGrid_SizeChanged"/>
                         <TextBlock x:Uid="txt_woguideexample" FontSize="13" Foreground="#4A525A" TextWrapping="Wrap" Margin="0,8,0,0"
                                    Text="Example: a counterbored screw hole is one circle with two cuts, a shallow bore for the head and a drill all the way through. Give it a pattern and it becomes four holes."/>
+                        <TextBlock x:Uid="txt_woguideorder" FontSize="13" Foreground="#4A525A" TextWrapping="Wrap" Margin="0,8,0,0"
+                                   Text="Cutting order: the list on the left, top to bottom. With Group operations by tool checked, each tool makes all the cuts it can, going down the list, before the next tool goes in. The cuts on one shape always stay in their own order. Right-click a row to move it up or down."/>
                         <TextBlock x:Name="txtGuideEdit" x:Uid="txt_woguideedit" FontSize="13" Foreground="#4A525A" TextWrapping="Wrap" Margin="0,8,0,0"
                                    Text="To change something you already have, click it in the list on the left."/>
                     </StackPanel>

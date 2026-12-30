@@ -3808,7 +3808,7 @@ namespace CNC.Controls
 
         public static WorkOrder SectionConfig;
 
-        // App-exit safety net (MainWindow.Window_Closing) - separate from AutoSaveIfEnabled/Activate(false)
+        // App-exit safety net (MainWindow.Window_Closing) - separate from OkToLeaveWorkOrder/Activate(false)
         // because those are INSTANCE methods on the tab, and MainWindow only calls Activate(false) on
         // whichever tab is CURRENTLY showing at shutdown. If the operator closes the app from a different
         // tab, Work Order's own Activate(false) never runs, so an AutoSaveWorkOrderOnExit operator would
@@ -3849,7 +3849,8 @@ namespace CNC.Controls
 
         protected override void ApplyConfig(WorkOrder config)
         {
-            workOrder = config ?? new WorkOrder();
+            // An empty one has no choices in it worth keeping: it starts from today's defaults.
+            workOrder = config == null || config.Toolpaths.Count == 0 && AppConfig.Settings.Base.LastWorkOrderFilePath == null ? new WorkOrder() : config;
             // The work order CONTENT is this fragment, auto-persisted by ConfigPanel<T> on every edit - but
             // which file it came from (or the New dialog's chosen name) was never part of it, just a private
             // field, so it reset to null every restart even though the content itself came back fine. See
@@ -3893,11 +3894,7 @@ namespace CNC.Controls
                     DefaultExt = ".workorder",
                     InitialDirectory = WorkOrdersFolder(),
                     FileName = SuggestedFileName(),
-                    // The needsSave prompt above already says "this overwrites <file>" up front when there's
-                    // an existing association - the native replace-confirm here would just be a second,
-                    // redundant "are you sure" on top of that one for the (rare) case of picking an existing
-                    // filename on a true first save.
-                    OverwritePrompt = false
+                    OverwritePrompt = true      // a first save: nothing before this said which file it would replace
                 };
                 if (dlg.ShowDialog() != true)
                     return false;
@@ -4024,22 +4021,27 @@ namespace CNC.Controls
             return name;
         }
 
-        // If AutoSaveWorkOrderOnExit is on, saves the current work order the same way LEAVING the tab
-        // already would (Activate(false), above) - PromptBeforeAutoSaveWorkOrder still asks a plain Yes/No
-        // first if that sub-option is also on. Called before New/Load's own "discard/replace" check so an
-        // operator who's turned autosave on never sees that prompt for content that's about to be saved
-        // anyway - the button is just a different trigger than a tab switch for the exact same situation.
-        private void AutoSaveIfEnabled()
+        // Asked before anything takes the current work order off the tab: Close, New and Load. True = go ahead.
+        // Only asks when something would be LOST - a work order saved to disk and not touched since has
+        // nothing here that isn't in its file. The auto-save setting answers Save without asking, unless it
+        // was told to ask first.
+        private bool OkToLeaveWorkOrder(string before)
         {
-            bool wouldLoseChanges = workOrder.Toolpaths.Count > 0
-                && (currentFilePath == null || AppConfig.Settings.Base.WorkOrderDirty);
-            if (!wouldLoseChanges || !AppConfig.Settings.Base.AutoSaveWorkOrderOnExit)
-                return;
+            if (workOrder.Toolpaths.Count == 0 || (currentFilePath != null && !AppConfig.Settings.Base.WorkOrderDirty))
+                return true;
 
-            bool doSave = !AppConfig.Settings.Base.PromptBeforeAutoSaveWorkOrder
-                || AppDialogs.Show("Save these work order changes now?", "Work order", MessageBoxButton.YesNo, MessageBoxImage.Question) == MessageBoxResult.Yes;
-            if (doSave)
-                SaveToDisk();
+            if (AppConfig.Settings.Base.AutoSaveWorkOrderOnExit && !AppConfig.Settings.Base.PromptBeforeAutoSaveWorkOrder)
+                return SaveToDisk();
+
+            string name = currentFilePath != null ? System.IO.Path.GetFileNameWithoutExtension(currentFilePath)
+                        : string.IsNullOrEmpty(pendingName) ? "this work order" : pendingName;
+            switch (AppDialogs.Show(string.Format("Save the changes to {0} before {1}?", name, before), "Work order",
+                                    MessageBoxButton.YesNoCancel, MessageBoxImage.Question, MessageBoxResult.Yes, "LeaveWorkOrder", "Save", "Don't save"))
+            {
+                case MessageBoxResult.Yes: return SaveToDisk();     // backing out of the file dialog backs out of this too
+                case MessageBoxResult.No: return true;
+                default: return false;
+            }
         }
 
         // Clears the tab to a blank, untitled work order - the top-level command Load/Save were missing a
@@ -4049,21 +4051,8 @@ namespace CNC.Controls
         // for what might stay empty.
         private void MenuNew_Click(object sender, RoutedEventArgs e)
         {
-            AutoSaveIfEnabled();
-
-            // Only worth confirming if there's something that would actually be LOST - a work order that's
-            // already saved to disk (currentFilePath set, WorkOrderDirty false) has nothing on this tab that
-            // isn't also sitting safely in that file, so starting fresh needs no gate. Same dirty check
-            // Activate(false) already uses for its own "unsaved changes" prompt.
-            bool wouldLoseChanges = workOrder.Toolpaths.Count > 0
-                && (currentFilePath == null || AppConfig.Settings.Base.WorkOrderDirty);
-            if (wouldLoseChanges &&
-                AppDialogs.Show(string.Format("Discard the current work order ({0} toolpath{1}) and start a new one?",
-                        workOrder.Toolpaths.Count, workOrder.Toolpaths.Count == 1 ? "" : "s"),
-                    "Work order", MessageBoxButton.YesNo, MessageBoxImage.Question) != MessageBoxResult.Yes)
-                return;
-
-            ResetToBlankWorkOrder();
+            if (OkToLeaveWorkOrder("starting a new one"))
+                ResetToBlankWorkOrder();
         }
 
         // Clear the tab to a blank, untitled work order - New's reset, shared with the title menu's
@@ -4114,6 +4103,9 @@ namespace CNC.Controls
         // is visible at a glance instead of only discoverable by trying to Load/New and seeing whether it asks.
         private void UpdateTitleBar()
         {
+            // Nothing to close on an empty, unnamed work order.
+            Show(btnWorkOrderClose, currentFilePath != null || !string.IsNullOrEmpty(pendingName) || workOrder.Toolpaths.Count > 0);
+
             string suffix = AppConfig.Settings.Base.WorkOrderDirty ? " *" : string.Empty;
             if (currentFilePath != null)
             {
@@ -4233,17 +4225,8 @@ namespace CNC.Controls
         // something-would-be-lost gate (a saved, clean work order closes silently - its file has it all).
         private void MenuCloseWorkOrder_Click(object sender, RoutedEventArgs e)
         {
-            AutoSaveIfEnabled();
-
-            bool wouldLoseChanges = workOrder.Toolpaths.Count > 0
-                && (currentFilePath == null || AppConfig.Settings.Base.WorkOrderDirty);
-            if (wouldLoseChanges &&
-                AppDialogs.Show(string.Format("Discard the current work order ({0} toolpath{1}) and close it?",
-                        workOrder.Toolpaths.Count, workOrder.Toolpaths.Count == 1 ? "" : "s"),
-                    "Work order", MessageBoxButton.YesNo, MessageBoxImage.Question) != MessageBoxResult.Yes)
-                return;
-
-            ResetToBlankWorkOrder();
+            if (OkToLeaveWorkOrder("closing it"))
+                ResetToBlankWorkOrder();
         }
 
         // Delete = remove the .workorder file from disk AND close it on the tab. One confirm covers both
@@ -4299,19 +4282,9 @@ namespace CNC.Controls
             if (loaded == null)
                 return;
 
-            AutoSaveIfEnabled();
-
-            // Loading REPLACES what's on the tab, and the tab is auto-persisted, so an unsaved composition is
-            // gone for good - worth a confirmation while there's something to lose. A work order that's
-            // already saved (currentFilePath set, WorkOrderDirty false) has nothing here that isn't also
-            // sitting safely in that file already, so skip the prompt - same dirty check Activate(false)
-            // already uses for its own "unsaved changes" prompt.
-            bool wouldLoseChanges = workOrder.Toolpaths.Count > 0
-                && (currentFilePath == null || AppConfig.Settings.Base.WorkOrderDirty);
-            if (wouldLoseChanges &&
-                AppDialogs.Show(string.Format("Replace the current work order ({0} toolpath{1}) with the one in\n{2}?",
-                        workOrder.Toolpaths.Count, workOrder.Toolpaths.Count == 1 ? "" : "s", System.IO.Path.GetFileName(dlg.FileName)),
-                    "Work order", MessageBoxButton.YesNo, MessageBoxImage.Question) != MessageBoxResult.Yes)
+            // Loading REPLACES what's on the tab, and the tab is auto-persisted, so an unsaved composition
+            // would be gone for good.
+            if (!OkToLeaveWorkOrder("opening " + System.IO.Path.GetFileNameWithoutExtension(dlg.FileName)))
                 return;
 
             workOrder = loaded;

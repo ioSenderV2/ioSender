@@ -2046,7 +2046,7 @@ namespace CNC.Controls
 
         // The order operations are emitted in.
         //
-        // Tree order by default. With GroupByTool, operations are grouped onto as few tool changes as possible
+        // Tree order when GroupByTool is off. With it on (the default), operations are grouped onto as few tool changes as possible
         // WITHOUT ever reordering the operations within a toolpath - that order is a real dependency chain
         // (rough leaves stock for the finishing pass; the chamfer breaks an edge that has to exist first), so a
         // plain sort by tool number would happily put a T1 chamfer ahead of the T2 pocket it's meant to

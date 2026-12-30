@@ -647,11 +647,11 @@ namespace CNC.Controls
         // reused for a different job on a different WCS after this one's origin was actually established.
         public int Wcs = 0;
 
-        // Emit operations grouped by tool rather than strictly in tree order, to cut down tool changes. Off by
-        // default: the default program order is exactly what the tree shows, which is easier to reason about
-        // when something cuts wrong. Grouping NEVER reorders operations within a toolpath - see
-        // WorkOrderCompiler.Schedule.
-        public bool GroupByTool = false;
+        // Emit operations grouped by tool rather than strictly in tree order, to cut down tool changes. On by
+        // default (2026-12-30): with one tool it changes nothing, and with several nobody wants the extra tool
+        // changes. Saved work orders carry their own answer. Grouping NEVER reorders operations within a
+        // toolpath - see WorkOrderCompiler.Schedule.
+        public bool GroupByTool = true;
 
         // Assume the program's FIRST tool is already in the spindle, so its M6 is left out. The usual case:
         // that tool was just used to establish the Setup reference, so making tc.macro rapid to G30, prompt for

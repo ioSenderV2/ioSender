@@ -1582,7 +1582,11 @@
       separate files. Tool order is chosen, not stumbled into: each candidate ordering is scored by
       simulating it to completion, so a job with many sections and only a few distinct tools still does the
       minimum number of real tool changes — the compiler tracks what's already in the spindle rather than
-      revisiting a tool because of where it happened to sit in the tree.</li>
+      revisiting a tool because of where it happened to sit in the tree. <strong>Group operations by
+      tool</strong> is on for a new work order; untick it to cut strictly in list order. Either way the
+      operations on one toolpath keep their own order.</li>
+      <li><strong>Close</strong> — the ✕ beside the work order's name. If there are unsaved changes it asks
+      whether to save them first, as do New and Load.</li>
       <li><strong>Run</strong> — sends the generated program to the <a href="#job">Job</a> tab as the actual
       loaded job (see below), then streams it through the normal run pipeline.</li>
     </ul>
